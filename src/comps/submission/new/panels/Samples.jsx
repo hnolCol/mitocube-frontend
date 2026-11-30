@@ -30,12 +30,12 @@ export function SamplesTab({ submission, setSubmission, setComponentKey, compone
     return (
         <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden" }}>
                 <h3>Samples</h3>
-                    <p>Sample attributes describe each sample, for example its <span className="h1-span">Genotype</span>, <span className="h2-span">Treatment</span>, or <span className="h0-span">Timepoint</span>.
+                    {/* <p>Sample attributes describe each sample, for example its <span className="h1-span">Genotype</span>, <span className="h2-span">Treatment</span>, or <span className="h0-span">Timepoint</span>.
                         They are used for statistics and visualization, so please define them carefully. If an attribute you need is missing, contact the administrator.</p>
                     <p>To get started, create a sample attribute in the table header and assign an attribute such as <span className="h1-span">Genotype</span> or <span className="h2-span">Treatment</span> to it.
                         Then assign values to your samples by right-clicking the table cells and choosing a value from the drop-down menu. To assign the same value to several samples, select the rows first and then pick the value.</p>
                     <p>Each attribute can be used only once, and its values must include at least <span className="h0-span">two unique values</span>.
-                                Attributes that do not meet this requirement belong in the dataset attributes above.</p>
+                                Attributes that do not meet this requirement belong in the dataset attributes above.</p> */}
                     <NumericValueInput
                             hint="Number of replicates"
                             placeholder="Number of replicates"
