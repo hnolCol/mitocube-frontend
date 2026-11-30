@@ -296,7 +296,7 @@ export function SampleAttributeTableWrapper({ submission, updateSubmission, numb
     const [alertProps, setAlertProps] = useState({ isOpen: false, children: <div></div> })
 
     const update = changes => 
-        updateSubmission(prevValues => { return { ...prevValues, ...changes, rerenderTableDependency: [Math.random()] } })
+        updateSubmission(prevValues => { return { ...prevValues, ...changes, rerenderTableDependency: Math.random() } })
 
     const addSampleAttr = () => {
         //adds a new sample attribute

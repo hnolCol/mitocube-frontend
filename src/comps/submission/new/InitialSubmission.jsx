@@ -71,26 +71,26 @@ function InitialSubmission({
     
     const preDefinedSampleNames = sampleNames.length > 0 
     //check if submission is from an existing file...
-    const submitExistingData = _.isObject(loadingFileProps) && _.has(loadingFileProps,"dataArray") && _.isArray(loadingFileProps.dataArray) && loadingFileProps.dataArray.length > 0 
     const redirect = useNavigate()
     const [submission, setSubmission] = useState({ ...initSubmissionState, sampleNames, attributes : {sampleNumber : sampleNames.length}})
     const [alertProps, setAlertProps] = useState({isOpen : false, children : <div></div>})
-    
+    const [loaded, setLoaded] = useState(false)
+
     const { mutate: postSubmission, isLoading: submissionLoading, isError: submissionFailed, error: submissionError } = api.submissions.core.usePostSubmission()
     const { data: metatext } = api.submissions.metatexts.useGetSubmissionMetatext({}) 
     const { data: submission_tag, isSuccess : submissionIDSuccess, isLoading: submissionIDLoading, error: submissionAPIError, isError: submissionIsError, refetch : refetchSubmissionID } = api.submissions.core.useGetSubmissionTag({},{enabled : false})
     const { data: submissionPermission, isSuccess : permissionIsSuccess } = api.submissions.permissions.useGetSubmissionPermissions()
     const { mutate: shareSubmissionWithConsortium } = api.consortiums.useShareSubmissionWithConsortium()
-    
-    
+        
     useEffect(() => {
         loadSubmission()
+        setLoaded(true)
     }, [])
 
 
     useEffect(() => {
-        if (submissionIDSuccess && _.isString(submission_tag.tag) && submission_tag.tag.length > 0) {
-            setSubmission(prevValues => { return { ...prevValues, tag: submission_tag.tag } })
+        if (submissionIDSuccess && _.isString(submission_tag?.tag) && submission_tag.tag.length > 0) {
+            setSubmission(prev => prev.tag ? prev : { ...prev, tag: submission_tag.tag })
         }
     }, [submissionIDSuccess, submission_tag])
 
@@ -110,49 +110,74 @@ function InitialSubmission({
      } , [submission.tag])
 
 
-    useEffect(() => {
-        //handle changes that effect the samples names 
-        const sampleNumber = parseInt(submission.sampleNumber)
-        if (!_.isNumber(sampleNumber)) return 
-        if (!_.isString(submission.tag)) return
-        //adjust attribute table 
-        let attributeTable = submission.attributeTable
-        const sampleReferenceIDs = ensureRandomIDArray(submission.referenceIDs, sampleNumber)
-        _.forEach(_.range(attributeTable.length), idx => {
-            if (_.isArray(attributeTable[idx]) && attributeTable[idx].length > 0) {
-                attributeTable[idx] = attributeTable[idx].filter(attr => _.has(attr, "id") && attr.id === sampleReferenceIDs[idx])
-            }
-        })
-        if (sampleNumber > attributeTable.length) {
-            //add rows 
-            const diff = sampleNumber - attributeTable.length
-            _.forEach(_.range(diff), () => {
-                attributeTable.push( [] ) //Object.fromEntries(_.map(existingAttributeTags, groupingAttributeTag => [[groupingAttributeTag],[]])))
-            })
-                }
-        _.forEach(sampleReferenceIDs, (refID, idx) => {
-            if (_.isArray(attributeTable[idx]) && attributeTable[idx].length > 0) {
-                if (_.has(attributeTable[idx], 'id') && attributeTable[idx].id !== refID) {
-                    attributeTable[idx] = addIDToHierarchy(attributeTable[idx], refID)
-                }
-            }
-        })
+    // useEffect(() => {
+    //     //handle changes that effect the samples names 
+    //     const sampleNumber = parseInt(submission.sampleNumber)
+    //     if (!_.isNumber(sampleNumber)) return 
+    //     if (!_.isString(submission.tag)) return
+    //     //adjust attribute table 
+    //     let attributeTable = submission.attributeTable
+    //     const sampleReferenceIDs = ensureRandomIDArray(submission.referenceIDs, sampleNumber)
+    //     _.forEach(_.range(attributeTable.length), idx => {
+    //         if (_.isArray(attributeTable[idx]) && attributeTable[idx].length > 0) {
+    //             attributeTable[idx] = attributeTable[idx].filter(attr => _.has(attr, "id") && attr.id === sampleReferenceIDs[idx])
+    //         }
+    //     })
+    //     if (sampleNumber > attributeTable.length) {
+    //         //add rows 
+    //         const diff = sampleNumber - attributeTable.length
+    //         _.forEach(_.range(diff), () => {
+    //             attributeTable.push( [] ) //Object.fromEntries(_.map(existingAttributeTags, groupingAttributeTag => [[groupingAttributeTag],[]])))
+    //         })
+    //             }
+    //     _.forEach(sampleReferenceIDs, (refID, idx) => {
+    //         if (_.isArray(attributeTable[idx]) && attributeTable[idx].length > 0) {
+    //             if (_.has(attributeTable[idx], 'id') && attributeTable[idx].id !== refID) {
+    //                 attributeTable[idx] = addIDToHierarchy(attributeTable[idx], refID)
+    //             }
+    //         }
+    //     })
 
-        const constructedSampleNames = !preDefinedSampleNames ? constructSampleNames({submission_tag : submission.tag, sampleNumber : sampleNumber, referenceIDs : sampleReferenceIDs}) : sampleNames
+    //     const constructedSampleNames = !preDefinedSampleNames ? constructSampleNames({submission_tag : submission.tag, sampleNumber : sampleNumber, referenceIDs : sampleReferenceIDs}) : sampleNames
 
-        setSubmission(prevValues => {
-            return {
-                ...prevValues,
-                sampleNames: constructedSampleNames,
-                referenceIDs : sampleReferenceIDs,
-                attributeTable,
-                tag: prevValues.tag,
-                rerenderTableDependency: [Math.random()]
-            }
-        })
+    //     setSubmission(prevValues => {
+    //         return {
+    //             ...prevValues,
+    //             sampleNames: constructedSampleNames,
+    //             referenceIDs : sampleReferenceIDs,
+    //             attributeTable,
+    //             tag: prevValues.tag,
+    //             rerenderTableDependency: Math.random()
+    //         }
+    //     })
 
-    }, [submission.sampleNumber, submission.tag ])
+    // }, [submission.sampleNumber, submission.tag ])
+useEffect(() => {
+    if (!loaded) return
 
+    setSubmission(prev => {
+        const sampleNumber = parseInt(prev.sampleNumber)
+        if (!_.isFinite(sampleNumber) || !_.isString(prev.tag)) return prev
+
+        const referenceIDs = ensureRandomIDArray(prev.referenceIDs, sampleNumber)
+
+        // copy, don't mutate
+        let attributeTable = (prev.attributeTable ?? []).map(row => _.isArray(row) ? [...row] : [])
+
+        // keep only attributes belonging to the sample's referenceID (as in your original filter)
+        attributeTable = attributeTable.map((row, idx) =>
+            row.length > 0 ? row.filter(attr => _.has(attr, "id") && attr.id === referenceIDs[idx]) : row
+        )
+
+        while (attributeTable.length < sampleNumber) attributeTable.push([])
+
+        const sampleNames = !preDefinedSampleNames
+            ? constructSampleNames({ submission_tag: prev.tag, sampleNumber, referenceIDs })
+            : sampleNames
+
+        return { ...prev, sampleNames, referenceIDs, attributeTable, rerenderTableDependency: Math.random() }
+    })
+}, [loaded, submission.sampleNumber, submission.tag])
 
     const onSubmissionRequest = () => {
         // check the submisison before sending it to the API 
@@ -338,14 +363,11 @@ function InitialSubmission({
     }
 
     const loadSubmission = () => {
-        // load a submission from the submission.
-        const {itemFound, itemValue : submission} = getItemFromLocalStorage({itemName : "submission", parseJson : true})
-        if (itemFound && _.isObject(submission)) {
-   
-            setSubmission(prevValues => {return {...prevValues, ...submission, tag : submission.tag}}) //...prevValues, 
-        }
-        else {
-            setSubmission(initSubmissionState)
+        const { itemFound, itemValue: stored } = getItemFromLocalStorage({ itemName: "submission", parseJson: true })
+        if (itemFound && _.isObject(stored)) {
+            setSubmission(prev => ({ ...prev, ...stored }))
+        } else {
+            setSubmission({ ...initSubmissionState, sampleNames, attributes: { sampleNumber: sampleNames.length } })
             refetchSubmissionID()
         }
     }

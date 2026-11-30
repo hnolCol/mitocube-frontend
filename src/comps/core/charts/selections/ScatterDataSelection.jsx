@@ -130,9 +130,9 @@ export function ScatterDataSelection({
                         fileNames={fileNames}
                         itemIsAttribute={itemIsAttribute} />
                     {_.isFunction(setTriggerResetAxisZoom) ?
-                        <button style={{ border: "none", backgroundColor: "transparent" }} onClick={() => setTriggerResetAxisZoom(chartIdx)}>
-                            <ResetZoomSVG active={zoomActive} />
-                        </button>
+                        // <button style={{ border: "none", backgroundColor: "transparent" }} onClick={() => setTriggerResetAxisZoom(chartIdx)}>
+                        <ResetZoomSVG active={zoomActive} onClick={() => setTriggerResetAxisZoom(chartIdx)}/>
+                        // </button>
                         : null}
                 </div>
             </div>

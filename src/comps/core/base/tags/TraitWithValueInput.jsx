@@ -100,7 +100,7 @@ function TraitWithValueInputComponent({
                 <motion.div
                     style={{ backgroundColor: backgroundColor, color: fontColor, fontSize: "0.75rem", position : "relative", width : "100%" }}
                     className="flex center-items padding--tiny cursor--default div--round margin-right--tiny"
-                    whileHover={{ backgroundColor: backgroundColor ? "#313030" : "#efefef" }}>
+                    whileHover={{ backgroundColor: backgroundColor === "#466688" ? "#313030" : "#efefef" }}>
                 
                     <div className="flex center-items" >
                         {attributeIsSuccess ?
@@ -119,7 +119,7 @@ function TraitWithValueInputComponent({
                                             referenceID,
                                             checkAttributeRequiredTraits,
                                             selected_proteome_tags,
-                                            highlight
+                                            highlight,
                                         }} /> : null}
                         </div> : 
                             <div className="flex flex-column" style={{ width: "100%", marginRight: "1rem" }}>

@@ -10,6 +10,8 @@ const CHUNK_SIZE = 1024 * 1024 * 5; // 5MB per chunk (balanced for memory and ne
 const MAX_PARALLEL_UPLOADS = 4; // Number of concurrent uploads
 const MAX_RETRIES = 3; // Maximum retries per chunk
 const RETRY_DELAY_BASE = 1000; // Base delay in ms for exponential backoff
+const ROWS_PER_CHUNK = 20000;
+const READ_SIZE = 4 * 1024 * 1024;
 
 /**
  * Quantification type configurations.
@@ -268,6 +270,56 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
         );
     }, [file, headers, columnIndex, uploadStatus, type, quantificationExists, overwriteChecked]);
 
+
+    
+
+    const parseChunks = useCallback(
+        async function* (selectedFile, colIndex) {
+            const decoder = new TextDecoder("utf-8");
+            const size = selectedFile.size;
+            let position = 0;
+            let buffer = "";
+            let isFirstRead = true;
+            let chunkIndex = 0;
+            let rows = [];
+            let bytes = 0; // approximate file bytes represented by `rows`
+
+            while (position < size && !cancelledRef.current) {
+                const end = Math.min(position + READ_SIZE, size);
+                const buf = await selectedFile.slice(position, end).arrayBuffer();
+                const readBytes = end - position;
+                position = end;
+
+                // stream:true keeps multi-byte characters split across slices intact
+                buffer += decoder.decode(buf, { stream: position < size });
+                const lines = buffer.split(/\r?\n/);
+                buffer = lines.pop() ?? "";
+
+                if (isFirstRead && lines.length > 0) {
+                    lines.shift(); // header
+                    isFirstRead = false;
+                }
+
+                const bytesPerLine = readBytes / Math.max(lines.length, 1);
+                for (const line of lines) {
+                    if (line.trim() === "") continue;
+                    rows.push(type.parseLine(line.split(/\t|,/), colIndex));
+                    bytes += bytesPerLine;
+                    if (rows.length >= ROWS_PER_CHUNK) {
+                        yield { index: chunkIndex++, data: rows, bytes };
+                        rows = [];
+                        bytes = 0;
+                    }
+                }
+            }
+
+            if (!cancelledRef.current) {
+                if (buffer.trim() !== "") rows.push(type.parseLine(buffer.split(/\t|,/), colIndex));
+                if (rows.length > 0) yield { index: chunkIndex++, data: rows, bytes };
+            }
+        },
+        [type]
+    );
     /**
      * Process file in chunks using a streaming approach.
      * Reads the file in small slices to avoid memory issues.
@@ -343,7 +395,7 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
     const uploadChunkWithRetry = useCallback(
         async (chunk, retryCount = 0) => {
             if (cancelledRef.current) {
-                activeUploadsRef.current--;
+                // activeUploadsRef.current--;
                 return { success: false, chunkIndex: chunk.index, error: "Upload cancelled" };
             }
 
@@ -371,6 +423,70 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
         [submission_tag, mutateAsync]
     );
 
+    const uploadFile = useCallback(async () => {
+        if (!file || !canUpload || uploadStatus !== "idle") return;
+
+        setUploadStatus("uploading");
+        setErrorMessage(null);
+        setUploadedChunks(0);
+        setFailedChunks([]);
+        setProgress(0);
+        cancelledRef.current = false;
+        const startTime = Date.now();
+
+        try {
+            const iterator = parseChunks(file, columnIndex)[Symbol.asyncIterator]();
+            const failed = [];
+            let uploadedBytes = 0;
+            let uploadedCount = 0;
+            let totalLines = 0;
+
+            const worker = async () => {
+                while (!cancelledRef.current && failed.length === 0) {
+                    const { value: chunk, done } = await iterator.next();
+                    if (done) return;
+
+                    const result = await uploadChunkWithRetry(chunk);
+                    if (!result.success) {
+                        failed.push({ ...result, chunk }); // keep data so a retry can resend it
+                        return;
+                    }
+
+                    uploadedBytes += chunk.bytes;
+                    uploadedCount++;
+                    totalLines += chunk.data.length;
+
+                    setUploadedChunks(uploadedCount);
+                    setProgress(Math.min(99, Math.round((uploadedBytes / file.size) * 100)));
+                    const elapsed = (Date.now() - startTime) / 1000;
+                    if (elapsed > 0 && uploadedBytes > 0) {
+                        const bytesPerSec = uploadedBytes / elapsed;
+                        setEta((file.size - uploadedBytes) / bytesPerSec);
+                        setUploadSpeed(uploadedCount / elapsed);
+                    }
+                }
+            };
+
+            await Promise.all(Array.from({ length: MAX_PARALLEL_UPLOADS }, worker));
+
+            if (cancelledRef.current) { setUploadStatus("idle"); return; }
+
+            if (failed.length > 0) {
+                setUploadStatus("error");
+                setFailedChunks(failed);
+                setErrorMessage(`${failed.length} chunk(s) failed to upload. Check your connection and try again.`);
+            } else {
+                setTotalChunks(uploadedCount);
+                setUploadStatus("completed");
+                setProgress(100);
+                if (type.updateStatsAfterUpload) updateStats({ tag: submission_tag });
+                alert(`Upload complete! ${totalLines} ${quantification_type} quantifications uploaded.`);
+            }
+        } catch (error) {
+            setUploadStatus("error");
+            setErrorMessage(`Upload failed: ${error.message}`);
+        }
+    }, [file, canUpload, uploadStatus, columnIndex, parseChunks, uploadChunkWithRetry, updateStats, submission_tag, type, quantification_type]);
     /**
      * Upload chunks in parallel batches
      */
@@ -379,39 +495,32 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
             const totalCount = chunks.length;
             const uploaded = [];
             const failed = [];
+            const phaseStart = Date.now(); // ETA should exclude the parsing phase
+            let nextIndex = 0;
 
-            for (let i = 0; i < chunks.length && !cancelledRef.current; i += MAX_PARALLEL_UPLOADS) {
-                const batch = chunks.slice(i, i + MAX_PARALLEL_UPLOADS);
-
-                const batchPromises = batch.map((chunk) => {
-                    activeUploadsRef.current++;
-                    return uploadChunkWithRetry(chunk);
-                });
-
-                const batchResults = await Promise.all(batchPromises);
-
-                batchResults.forEach((result) => {
-                    if (result.success) {
-                        uploaded.push(result);
-                    } else {
-                        failed.push(result);
-                    }
-                });
-
-                const completedChunks = uploaded.length + failed.length;
-                setUploadedChunks(completedChunks);
-                setProgress(50 + Math.round((completedChunks / totalCount) * 50));
-
-                const elapsed = (Date.now() - uploadStartTimeRef.current) / 1000;
-                if (elapsed > 0 && completedChunks > 0) {
-                    const chunksPerSecond = completedChunks / elapsed;
-                    setEta((totalCount - completedChunks) / chunksPerSecond);
+            const reportProgress = () => {
+                const completed = uploaded.length + failed.length;
+                setUploadedChunks(completed);
+                setProgress(50 + Math.round((completed / totalCount) * 50));
+                const elapsed = (Date.now() - phaseStart) / 1000;
+                if (elapsed > 0 && completed > 0) {
+                    const chunksPerSecond = completed / elapsed;
+                    setEta((totalCount - completed) / chunksPerSecond);
                     setUploadSpeed(chunksPerSecond);
                 }
+            };
 
-                await new Promise((resolve) => setTimeout(resolve, 0));
-            }
+            const worker = async () => {
+                while (!cancelledRef.current) {
+                    const i = nextIndex++;
+                    if (i >= totalCount) return;
+                    const result = await uploadChunkWithRetry(chunks[i]);
+                    (result.success ? uploaded : failed).push(result);
+                    reportProgress();
+                }
+            };
 
+            await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL_UPLOADS, totalCount) }, worker));
             return { uploaded, failed };
         },
         [uploadChunkWithRetry]
@@ -420,7 +529,7 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
     /**
      * Main upload function
      */
-    const uploadFile = useCallback(async () => {
+    const uploadFile2 = useCallback(async () => {
         if (!file || !canUpload || uploadStatus !== "idle") return;
 
         setUploadStatus("uploading");

@@ -76,7 +76,7 @@ export function EditSample({ submission_tag, onClose}) {
             replicates: samplesData.map(s => s.replicate ?? undefined),
             genotypes,
             datasetAttributeValues: {},
-            rerenderTableDependency: [Math.random()],
+            rerenderTableDependency: Math.random(),
             n_replicates: _.uniq(samplesData.map(s => s.replicate)).filter(Boolean).length,
         });
     }, [isSuccess, samplesData]);
@@ -132,7 +132,7 @@ export function EditSample({ submission_tag, onClose}) {
                             ...next,
                             sampleNames: prev.sampleNames,
                             replicates: fixedReplicates,
-                            rerenderTableDependency: [Math.random()]
+                            rerenderTableDependency: Math.random()
                         };
                     });
                 }}

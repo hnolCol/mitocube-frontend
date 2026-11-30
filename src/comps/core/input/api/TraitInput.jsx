@@ -3,7 +3,7 @@ import { api } from "@/api"
 import _ from "lodash"
 import { useEffect, useState } from "react";
 import useDebounce from "../../../../hooks/useDebounce";
-import { Button, Menu, MenuItem } from "@blueprintjs/core";
+import { Button, Icon, Menu, MenuItem } from "@blueprintjs/core";
 
 
 
@@ -80,7 +80,7 @@ export function TraitInput({ attribute_tag, text = "", onItemSelect, selected_tr
                 popoverProps={{ popoverClassName: "default_bp_menu"}}
                 >
                 
-                <Button variant="minimal" text={text} loading={isLoading} icon={"chevron-down"} style={highlight ? { color: "#fff" } : undefined}/>
+                <Button variant="minimal" text={text} loading={isLoading} icon={<Icon icon="chevron-down" style={highlight ? { color: "#fff" } : undefined} />} style={highlight ? { color: "#fff" } : undefined}/>
             
             </Select>
         </div>

@@ -10,7 +10,7 @@ import { MinimalTextInput } from '../../input/MinimalTextInput'
 import { FeatureInput } from '../../input/api/FeatureInput'
 import { Trait } from '../traits/Trait'
 import { RemoveButton } from "../buttons/RemoveButton";
-
+import { motion } from "framer-motion"
 
 
 const AMINO_ACID_ATTRIBUTES = new Set(["att_aa_substitution"])
@@ -293,7 +293,7 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
 
             
                         
-                        <div style={{marginTop : "0.1rem", paddingTop : "0.5rem", width : "100%", backgroundColor : highlight ? "rgba(255,255,255,0.12)" : "#f5f5f5f2", color : highlight ? "#fff" : undefined, borderRadius : "0.2rem", marginBottom : "0.5rem", paddingLeft : "0.5rem", paddingRight : "0.5rem"}}>
+                        <motion.div whileHover={{backgroundColor: "#466688"}} style={{marginTop : "0.1rem", paddingTop : "0.5rem", width : "100%", backgroundColor : highlight ? "#466688" : "#f5f5f5f2", color : highlight ? "#fff" : undefined, borderRadius : "0.2rem", marginBottom : "0.5rem", paddingLeft : "0.5rem", paddingRight : "0.5rem"}}>
                             <TraitInput
                                 attribute_tag={attribute_tag}
                                 highlight={highlight}
@@ -326,7 +326,7 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
                                         
                                     </div> )  : null}
                             </div>
-                    </div> 
+                    </motion.div> 
                     }
 
 
