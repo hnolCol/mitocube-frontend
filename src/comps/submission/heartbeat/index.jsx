@@ -219,9 +219,28 @@ function SubmissionHeartbeatView({
     submissionTitleMap = new Map(),
     areTitlesReady = false
 }) {
-    const stateTags = useMemo(() => STATE_ORDER, []);
+    // prefetch the texts of the main states and of every state actually present in
+    // the lanes (e.g. paused or canceled submissions)
+    const stateTags = useMemo(() => _.uniq([
+        ...STATE_ORDER,
+        ...laneRows.flatMap((row) => [
+            ..._.map(row.segments, "state_tag"),
+            ..._.map(row.markers, "state_tag")
+        ])
+    ]).sort((a, b) => a - b), [laneRows]);
     const { isReady, nameOf, colorOf } = usePrefetchStateTexts(stateTags);
-    const tickFormat = (value) => moment(value).format("DD MMM");
+    const now = useMemo(() => Date.now(), []);
+    // shared time domain of both charts so their x axes align exactly
+    const domain = useMemo(() => [
+        now - days * 86400000,
+        now + Math.max(days * 86400000 * 0.02, 2 * 86400000)
+    ], [now, days]);
+    const tickFormat = (value) => {
+        const label = moment(value).format("DD MMM");
+        const days = _.round((now - value) / 86400000);
+        if (days < 1) return `${label} (today)`;
+        return `${label} (${days} day${days === 1 ? "" : "s"} ago)`;
+    };
 
     const [chartAreaWidth, setChartAreaWidth] = useState(null)
     const chartAreaRef = useRef(null)
@@ -243,7 +262,7 @@ function SubmissionHeartbeatView({
     return (
         <div ref={chartAreaRef}>
             <div className="flex flex--wrap center-items" style={{ gap: "0.75rem", marginBottom: "0.75rem" }}>
-                {STATE_ORDER.map((state_tag) => (
+                {stateTags.map((state_tag) => (
                     <StateLegendEntry key={state_tag} state_tag={state_tag} colorOf={colorOf} nameOf={nameOf} />
                 ))}
             </div>
@@ -252,6 +271,7 @@ function SubmissionHeartbeatView({
                     rows={laneRows}
                     width={chartWidth}
                     days={days}
+                    domain={domain}
                     sizeBySampleCount={sizeBySampleCount}
                     colorOf={colorOf}
                     tickFormat={tickFormat}
@@ -270,6 +290,7 @@ function SubmissionHeartbeatView({
                 <HeartbeatCumulativeChart
                     cumulative={cumulative}
                     width={chartWidth}
+                    domain={domain}
                     stateOrder={CUMULATIVE_STATE_ORDER}
                     colorOf={colorOf}
                     tickFormat={tickFormat}
@@ -301,9 +322,19 @@ function SubmissionHeartbeat({ userRole = 0 }) {
         [data, days, showCompleted, now]
     );
     const laneTags = useMemo(() => laneRows.map((row) => row.tag), [laneRows]);
-    const cumulative = useMemo(() => (_.isArray(data?.cumulative) ? data.cumulative : []).map(
-        (row) => ({ date: moment.utc(row.date).valueOf(), counts: row.counts })
-    ), [data]);
+    const cumulative = useMemo(() => {
+        const rows = (_.isArray(data?.cumulative) ? data.cumulative : []).map(
+            (row) => ({ date: moment.utc(row.date).valueOf(), counts: row.counts })
+        );
+        // extend the last day to now so the stacked area ends exactly at today
+        // like the lane plot, instead of at the last UTC midnight
+        if (rows.length > 0) {
+            const last = _.last(rows);
+            const now = Date.now();
+            if (last.date < now) rows.push({ date: now, counts: last.counts });
+        }
+        return rows;
+    }, [data]);
 
     if (!isCurator) {
         return <RestrictedAreaCallout nounPlural="submission heartbeat" operations="it" />
