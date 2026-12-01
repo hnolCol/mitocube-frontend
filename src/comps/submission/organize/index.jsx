@@ -12,6 +12,7 @@ import { OptionButton } from "@/comps/core/base/buttons/OptionButton"
 import { CreatedAt } from "@/comps/core/metrics/CreatedAt"
 import { StateHeader } from "../view/StateHeader"
 import { UserFullName } from "@/comps/core/input/api/UserInput"
+import { TinyXButton } from "@/comps/modularprocedures/Shared"
 
 const CURATOR_ROLE = 2 // must match the backend user role encoding; curators and admins are >= 2
 const DEFAULT_VISIBLE_PER_STATE = 8

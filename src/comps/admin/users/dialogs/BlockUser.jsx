@@ -12,6 +12,7 @@ export function BlockUserDialog({ tag, isOpen, onClose }) {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["getUserActive", tag] })
             queryClient.invalidateQueries({ queryKey: ["getPublicUserByLabel", tag] })
+            queryClient.invalidateQueries({ queryKey: ["getAdminUsers"] })
             setBlockError(undefined)
             if (_.isFunction(onClose)) onClose(true)
         },
