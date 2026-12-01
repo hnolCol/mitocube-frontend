@@ -1,8 +1,12 @@
 import { Outlet } from "react-router";
+import _ from "lodash";
 import Tabs from "../core/navigation/tabs";
 
 
-function SubmissionHeader({ }) {
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend
+
+
+function SubmissionHeader({ userRole = 0 }) {
 
     const tabs = [
         { text: "Submissions", to: "/submissions" },
@@ -13,6 +17,10 @@ function SubmissionHeader({ }) {
         { text: "Statistics", to: "/submissions/statistics" },
         // { text : "Help", to : "/submissions/help"}]
     ]
+
+    if (_.isNumber(userRole) && userRole >= CURATOR_ROLE) {
+        tabs.push({ text: "Heartbeat", to: "/submissions/heartbeat" })
+    }
 
     return (
         <div className="no-scroll div--expand">
