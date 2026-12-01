@@ -19,13 +19,14 @@ function SectionHeader({ children, action }) {
 MaintenanceSparePart.propTypes = {
     tag: PropTypes.string.isRequired,
     onSparePartChange: PropTypes.func.isRequired,
-    maintenance_event_tag: PropTypes.string.isRequired
+    maintenance_event_tag: PropTypes.string.isRequired,
+    canEdit: PropTypes.bool
 }
 
 /**
  * Displays a single spare part used in a maintenance event, with +/- controls for its count.
  */
-export function MaintenanceSparePart({ tag, onSparePartChange, maintenance_event_tag }) {
+export function MaintenanceSparePart({ tag, onSparePartChange, maintenance_event_tag, canEdit = false }) {
     const { data: sparepart, isSuccess } = api.maintenance.spareparts.querySpareParts.useGetSparePartByTag({ tag })
     const { data: count, refetch: refetchCount } = api.maintenance.core.useGetSparePartCountByMaintenanceEvent({ maintenance_event_tag, sparepart_tag: tag })
 
@@ -39,11 +40,15 @@ export function MaintenanceSparePart({ tag, onSparePartChange, maintenance_event
         <Tooltip content={<div>{sparepart.description}</div>}>
             <div className="flex center-items margin--little padding--little bg--grey div--round" style={{ gap: "0.5rem" }}>
                 <div>{sparepart.text} (<strong>{sparepart.product_id}</strong>)</div>
-                <div className="flex center-items" style={{ gap: "0.15rem" }}>
-                    <ReduceButton onReduce={() => handleChange(false, true)} />
+                {canEdit ? (
+                    <div className="flex center-items" style={{ gap: "0.15rem" }}>
+                        <ReduceButton onReduce={() => handleChange(false, true)} />
+                        <strong style={{ minWidth: "1.2rem", textAlign: "center" }}>{count}</strong>
+                        <IncreaseButton onIncrease={() => handleChange(true, false)} />
+                    </div>
+                ) : (
                     <strong style={{ minWidth: "1.2rem", textAlign: "center" }}>{count}</strong>
-                    <IncreaseButton onIncrease={() => handleChange(true, false)} />
-                </div>
+                )}
             </div>
         </Tooltip>
     )
@@ -52,10 +57,11 @@ export function MaintenanceSparePart({ tag, onSparePartChange, maintenance_event
 MaintenanceSpareParts.propTypes = {
     maintenance_event: PropTypes.object.isRequired,
     refetch: PropTypes.func.isRequired,
-    refetchCosts: PropTypes.func
+    refetchCosts: PropTypes.func,
+    canEdit: PropTypes.bool
 }
 
-export function MaintenanceSpareParts({ maintenance_event, refetch, refetchCosts }) {
+export function MaintenanceSpareParts({ maintenance_event, refetch, refetchCosts, canEdit = false }) {
     const maintenance_event_tag = maintenance_event.tag
     const { mutate: deleteSparePart } = api.maintenance.core.useDeleteSparePartToMaintenanceEvent()
     const { mutate: addSparePart } = api.maintenance.core.usePostSparePartToMaintenanceEvent()
@@ -82,9 +88,9 @@ export function MaintenanceSpareParts({ maintenance_event, refetch, refetchCosts
 
     return (
         <div className="flex flex-column">
-            <SectionHeader action={maintenance_event.sparepart_tags ?
+            <SectionHeader action={canEdit && maintenance_event.sparepart_tags ? (
                 <SparePartInput selectedItems={maintenance_event.sparepart_tags} onItemSelect={sparepart_tag => handleSparePartSelect(sparepart_tag)} />
-                : null}>
+            ) : null}>
                 Spare parts
             </SectionHeader>
             <div className="flex" style={{ flexWrap: "wrap" }}>
@@ -95,6 +101,7 @@ export function MaintenanceSpareParts({ maintenance_event, refetch, refetchCosts
                             tag={sparepart_tag}
                             onSparePartChange={handleSparePartSelect}
                             maintenance_event_tag={maintenance_event_tag}
+                            canEdit={canEdit}
                         />
                     ) : null}
             </div>

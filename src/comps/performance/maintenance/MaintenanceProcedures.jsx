@@ -15,14 +15,14 @@ function SectionHeader({ children, action }) {
     )
 }
 
-export function MaintenanceProcedure({ tag, onRemove }) {
+export function MaintenanceProcedure({ tag, onRemove, showRemove = false }) {
     const { data: procedure, isSuccess } = api.maintenance.procedures.queryMaintenanceProcedures.useGetMaintenanceProcedureByTag({ procedure_tag: tag })
     if (!isSuccess) return null
     return (
         <Tooltip content={<div>{procedure.description}</div>}>
             <div className="flex center-items margin--little padding--little bg--grey div--round">
                 <div>{procedure.text}</div>
-                <RemoveButton onRemove={() => onRemove(tag)} />
+                {showRemove ? <RemoveButton onRemove={() => onRemove(tag)} /> : null}
             </div>
         </Tooltip>
     )
@@ -33,9 +33,10 @@ export function MaintenanceProcedure({ tag, onRemove }) {
  * @param {Object} props 
  * @param {import("@mitocube/api-hooks/src/hooks/maintenance/types").MaintenanceEvent} props.maintenance_event 
  * @param {Function} props.refetch Function to be called once the update of the procedures has finished.  
+ * @param {Boolean} [props.canEdit] Whether the current user may edit the event (curator/admin only).
  * @returns 
  */
-export function MaintenanceProcedures({ maintenance_event, refetch }) {
+export function MaintenanceProcedures({ maintenance_event, refetch, canEdit = false }) {
     const maintenance_event_tag = maintenance_event.tag
     const procedureTags = maintenance_event.maintenance_procedure_tags
 
@@ -57,15 +58,15 @@ export function MaintenanceProcedures({ maintenance_event, refetch }) {
 
     return (
         <div className="flex flex-column">
-            <SectionHeader action={
+            <SectionHeader action={canEdit ? (
                 <MaintenanceProcedureInput selectedItems={procedureTags} onItemSelect={handleProcedureSelect} />
-            }>
+            ) : null}>
                 Procedures
             </SectionHeader>
             <div className="flex" style={{ flexWrap: "wrap" }}>
                 {_.isArray(procedureTags) && procedureTags.length > 0 ?
                     procedureTags.map((procedure_tag, idx) =>
-                        <MaintenanceProcedure key={`${idx}-${procedure_tag}`} tag={procedure_tag} onRemove={handleProcedureSelect} />
+                        <MaintenanceProcedure key={`${idx}-${procedure_tag}`} tag={procedure_tag} onRemove={handleProcedureSelect} showRemove={canEdit} />
                     ) : null}
             </div>
         </div>

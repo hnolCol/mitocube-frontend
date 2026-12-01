@@ -186,8 +186,11 @@ export function AuthorList({ submission_tag, emailSubject = "" }) {
     
 
     const { data: users, isLoading, isFetching } = api.submissions.users.useGetSubmissionUsers({ tag: submission_tag })
+    const { data: viewer_tags } = api.submissions.users.useGetSubmissionViewers({ tag: submission_tag }, { enabled: _.isString(submission_tag), staleTime: 30000, retry: false })
     const [isEditOpen, setIsEditOpen] = useState(false)
+    const [isViewerOpen, setIsViewerOpen] = useState(false)
     const n_users = _.isArray(users) ? users.length : 0
+    const n_viewers = _.isArray(viewer_tags) ? viewer_tags.length : 0
     return (
         <div className="flex flex-column center-items">
             <div className="flex center-items">

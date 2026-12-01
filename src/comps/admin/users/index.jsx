@@ -11,6 +11,7 @@ import { UserRoleSelection } from "./UserRoleSelection"
 
 const ROLE_FILTER_NONE = -1
 const LIMIT_OPTIONS = [10, 25, 50, 100]
+const GROUP_CURATOR_ROLE = 2 // must match UserRolesEnum.GROUP_CURATOR in the backend; adding users requires role >= 2
 
 export function UsersAdminView({ authenticationStatus }) {
 
@@ -31,6 +32,7 @@ export function UsersAdminView({ authenticationStatus }) {
     })
 
     const isAdmin = _.toNumber(authenticationStatus?.role) === 4
+    const canAddUser = _.isFinite(_.toNumber(authenticationStatus?.role)) && _.toNumber(authenticationStatus?.role) >= GROUP_CURATOR_ROLE
 
     return (
         <div className="div--expand padding--medium flex-column--full-height">
@@ -58,7 +60,7 @@ export function UsersAdminView({ authenticationStatus }) {
                             }}
                         />
                     </Dialog>
-                    <AddButton onSelect={() => setDialogState({ isOpen: true })} />
+                    {canAddUser ? <AddButton onSelect={() => setDialogState({ isOpen: true })} /> : null}
                 </div>
                 <div className="flex flex-column div--expand padding--medium" style={{ gap: "0.4rem", minHeight: 0 }}>
                     <input

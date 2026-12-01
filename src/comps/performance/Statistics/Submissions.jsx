@@ -19,16 +19,22 @@ function SubmissionStateBadge({ state_tag }) {
 
 export function SubmissionRow({ submission }) {
     const redirect = useNavigate()
+    const masked = !_.isString(submission.submission_title) || submission.submission_title.trim().length === 0
     return (
         <div
-            onClick={() => redirect(`/submissions/${submission.submission_tag}`)}
+            onClick={() => { if (!masked) redirect(`/submissions/${submission.submission_tag}`) }}
             className="flex justify-between center-items div--round"
-            style={{ cursor: "pointer", fontSize: "0.85rem", padding: "0.5rem", gap: "1rem" }}
-            onMouseEnter={e => (e.currentTarget.style.backgroundColor = "#f5f5f5")}
+            style={{ cursor: masked ? "default" : "pointer", fontSize: "0.85rem", padding: "0.5rem", gap: "1rem" }}
+            onMouseEnter={e => { if (!masked) e.currentTarget.style.backgroundColor = "#f5f5f5" }}
             onMouseLeave={e => (e.currentTarget.style.backgroundColor = "transparent")}
         >
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {submission.submission_title || submission.submission_tag}
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>
+                {masked ? (
+                    <span
+                        title="Submission not in your scope"
+                        style={{ display: "inline-block", height: "0.7em", width: "7em", borderRadius: "4px", backgroundColor: "#d9d9d9", verticalAlign: "middle" }}
+                    />
+                ) : (submission.submission_title || submission.submission_tag)}
             </span>
             <div className="flex center-items" style={{ gap: "0.75rem", flexShrink: 0 }}>
                 <span style={{ fontSize: "0.8rem", color: "#888", whiteSpace: "nowrap" }}>{submission.sample_count} samples</span>

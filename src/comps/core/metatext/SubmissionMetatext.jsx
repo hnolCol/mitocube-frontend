@@ -6,6 +6,8 @@ import hooks from "@mitocube/api-hooks"
 import { api } from "@/api"
 import { AddButton } from "../base/buttons/AddButton"
 
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend; curators and admins are >= 3
+
 
 /**
  * Displays metatexts for a submission. If permission allows editing and deleting.
@@ -93,6 +95,7 @@ export function Metatexts({ submission_tag, fill = false }) {
             }
         })
     }
+    const isCuratorOrAdmin = isSuccessPermissions && _.isFinite(_.toNumber(permissions?.role)) && _.toNumber(permissions.role) >= CURATOR_ROLE
     if (permissions?.view !== true) return <div className="margin--medium">You do not have permission to view this submission.</div>
     return (
         <div>
@@ -116,7 +119,7 @@ export function Metatexts({ submission_tag, fill = false }) {
                 <MetatextBox tag={metatext_tag}
                     forceUpdate={forceUpdate.tag === metatext_tag ? forceUpdate.value : undefined}
                     onDelete={handleDelete}
-                    showDelete={isSuccessPermissions && permissions.edit}
+                    showDelete={isCuratorOrAdmin}
                     showEdit={isSuccessPermissions && permissions.edit}
                     onEdit={handleEdit} {...{ width: fill ? "100%" : undefined }} />
 
@@ -125,4 +128,3 @@ export function Metatexts({ submission_tag, fill = false }) {
             </div>
             </div>
     )}
-

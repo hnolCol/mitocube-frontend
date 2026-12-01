@@ -7,15 +7,38 @@ import { SubmissionLink } from "@/comps/core/links/Submission"
 import { UserFullName } from "@/comps/core/input/api/UserInput"
 import { ResearchGroupTitle } from "@/comps/core/input/api/ResearchGroupInput"
 
+/**
+ * @description Pending collaboration requests the current user can approve, restricted to
+ * submissions of the current user or of the research groups they head (as PI): requests that
+ * members of the users groups filed on submissions of other groups are excluded here and are
+ * only listed in the Pending requests tab of the share dialog.
+ * @param {Object} [useQueryOptions] Options forwarded to the pending requests query
+ * @returns {Object} The react-query result with the filtered requests as data
+ */
+export function useIncomingPendingCollaborationRequests(useQueryOptions = {}) {
+    const requestsQuery = api.collaborations.useGetPendingCollaborationRequests({}, { staleTime: 30000, retry: false, ...useQueryOptions })
+    const overviewQuery = api.researchgroups.useGetMySharedSubmissionsOverview({}, { staleTime: 30000, retry: false })
+    const mySubmissionTags = new Set(
+        (_.isArray(overviewQuery.data) ? overviewQuery.data : [])
+            .filter(entry => _.isObject(entry) && _.isString(entry.submission_tag))
+            .map(entry => entry.submission_tag)
+    )
+    const data = !_.isArray(requestsQuery.data) || !_.isArray(overviewQuery.data)
+        ? requestsQuery.data
+        : requestsQuery.data.filter(request => _.isObject(request) && mySubmissionTags.has(request.submission_tag))
+    return { ...requestsQuery, data, isLoading: requestsQuery.isLoading || overviewQuery.isLoading }
+}
+
+
 PendingCollaborationRequestsList.propTypes = {
     isDialogTitle: PropTypes.bool
 }
 
 /**
- * @description Lists the pending collaboration requests the current user can approve
+ * @description Lists the pending access requests the current user can approve
  * (submission owner, head (PI) of the owner's research group or curator). On approval
  * the requesting user (or all members of the requested research group) becomes a
- * collaborator of the submission. Returns nothing visible if there are no pending
+ * read-only viewer of the submission. Returns nothing visible if there are no pending
  * requests (unless used inside a dialog).
  */
 export function PendingCollaborationRequestsList({ isDialogTitle = false }) {

@@ -475,7 +475,7 @@ function App() {
             <Route path="/admin/genotypes" element={<AdminGenotypes />} />
             <Route path="/admin/proteomes" element={<AdminProteomes />} />
             {/* <Route path="/admin/sets" element={<AdminFilterSets />} /> */}
-            <Route path="/admin/researchgroup" element={<AdminResearchGroup />} />
+            <Route path="/admin/researchgroup" element={<AdminResearchGroup authenticationStatus={authenticationStatus} />} />
             <Route path="/admin/consortiums" element={<AdminConsortium userRole={authenticationStatus.role} />} />
             <Route path="/admin/phenotypes" element={<AdminPhenotypeAssociations />} />
             <Route path="/admin/symptoms" element={<AdminSymptoms userRole={authenticationStatus.role} />} />

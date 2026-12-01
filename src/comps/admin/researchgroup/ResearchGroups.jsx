@@ -1,23 +1,26 @@
 import { Button } from "@blueprintjs/core";
 import { AddResearchGroupDialog } from "./AddGroup";
 import { useState } from "react";
+import _ from "lodash";
 import { ResearchGroupView } from "./View";
 import { EditResearchGroupUsersDialog } from "./EditGroupUsers";
 import { EditResearchGroupDialog } from "./EditGroup";
 import { EditResearchGroupPIDialog } from "./EditGroupPI";
 
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend; group edits require curator/admin
 
 /**
  * @description Displays the research groups and allows to modify them. 
  * @returns 
  */
-export function AdminResearchGroup({ }) {
+export function AdminResearchGroup({ authenticationStatus }) {
     const [refetchTrigger, setRefetchTrigger] = useState(undefined)
     const [isAddDialogOpen, setIsOpen] = useState(false)
     const [editUsersDialog, setEditUsersDialog] = useState({ isOpen: false, tag: undefined, title: undefined })
     const [editDialog, setEditDialog] = useState({ isOpen: false, tag: undefined })
     const [editPIDialog, setEditPIDialog] = useState({ isOpen: false, tag: undefined })
-    
+
+    const canEdit = _.isFinite(_.toNumber(authenticationStatus?.role)) && _.toNumber(authenticationStatus?.role) >= CURATOR_ROLE
     const handleAddDialogClose = () => {
         setIsOpen(false)
         setRefetchTrigger(Math.random())
@@ -43,11 +46,13 @@ export function AdminResearchGroup({ }) {
 
         <h2>Research Groups</h2>
 
-        <Button
-            minimal={true}
-            onClick={() => setIsOpen(prevValue => !prevValue)}
-            icon={"plus"} />
+        {canEdit ? (
+            <Button
+                minimal={true}
+                onClick={() => setIsOpen(prevValue => !prevValue)}
+                icon={"plus"} />
+        ) : null}
         
-        <ResearchGroupView refetchTrigger={refetchTrigger} setEditUsersDialog={setEditUsersDialog} setEditDialog={setEditDialog} setEditPIDialog={setEditPIDialog} />
+        <ResearchGroupView refetchTrigger={refetchTrigger} setEditUsersDialog={setEditUsersDialog} setEditDialog={setEditDialog} setEditPIDialog={setEditPIDialog} canEdit={canEdit} />
     </div>
 }

@@ -41,7 +41,7 @@ function SamplesStat({ instrument_tag }) {
         { tag: instrument_tag },
         { enabled: _.isString(instrument_tag), staleTime: 300000 }
     )
-    return <HeaderStat label="Samples" value={isSuccess ? data : "–"} />
+    return <HeaderStat label="Samples" value={isSuccess ? data : "\u2013"} />
 }
 
 function Tabs({ selected, onChange }) {
@@ -104,6 +104,9 @@ export function InstrumentView() {
     const [searchParams, setSearchParams] = useSearchParams()
     const activeTab = searchParams.get("tab") === "stats" ? "stats" : "maintenance"
 
+    const { data: permissions, isSuccess: isSuccessPermissions } = api.instruments.permissions.useGetInstrumentPermissions()
+    const canCreateMaintenanceEvent = isSuccessPermissions && permissions?.edit === true
+
     const { data: instrument, isSuccess, error, isError, isLoading } = api.instruments.core.useGetInstrument(
         { tag: instrument_tag },
         { enabled: _.isString(instrument_tag) }
@@ -140,11 +143,10 @@ export function InstrumentView() {
                     <InstrumentCosts tag={instrument_tag} />
                     <SamplesStat instrument_tag={instrument_tag} />
                 </div>
-                    
 
                 <div className="flex" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
                     <Tabs selected={activeTab} onChange={tab => setSearchParams({ tab })} />
-                    {activeTab === "maintenance" && _.isString(instrument_tag)
+                    {activeTab === "maintenance" && _.isString(instrument_tag) && canCreateMaintenanceEvent
                         ? <InsertMaintenanceEvent instrument_tag={instrument_tag} />
                         : null}
                 </div>
