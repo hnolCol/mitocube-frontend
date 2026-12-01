@@ -221,7 +221,13 @@ function SubmissionHeartbeatView({
 }) {
     const stateTags = useMemo(() => STATE_ORDER, []);
     const { isReady, nameOf, colorOf } = usePrefetchStateTexts(stateTags);
-    const tickFormat = (value) => moment(value).format("DD MMM");
+    const now = useMemo(() => Date.now(), []);
+    const tickFormat = (value) => {
+        const label = moment(value).format("DD MMM");
+        const days = _.round((now - value) / 86400000);
+        if (days < 1) return `${label} (today)`;
+        return `${label} (${days} day${days === 1 ? "" : "s"} ago)`;
+    };
 
     const [chartAreaWidth, setChartAreaWidth] = useState(null)
     const chartAreaRef = useRef(null)
