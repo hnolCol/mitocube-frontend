@@ -12,9 +12,11 @@ import { WithSubmissionTitles } from "./WithSubmissionTitles";
 
 const CURATOR_ROLE = 3; // must match UserRolesEnum.CURATOR in the backend
 const DONE_STATE = 4; // states >= 4 (done, active, published) count as done
+const isTerminalState = (state_tag) => state_tag >= DONE_STATE || state_tag < 0; // negative states (paused, canceled/failed) are terminal as well
 const STATE_ORDER = [0, 1, 2, 3, 4];
 const CUMULATIVE_STATE_ORDER = [0, 1, 2, 3]; // done and later are excluded: the chart shows the peaks of work
 const DAY_OPTIONS = [30, 90, 180, 365];
+const OVERVIEW_DAYS = 365; // the bottom overview chart always shows the last year
 const { HeartbeatLaneChart, HeartbeatCumulativeChart } = viz.charts.heartbeat;
 
 /**
@@ -38,7 +40,7 @@ function getLaneRows(submissions, windowStart, windowEnd, showCompleted, now) {
     for (const submission of submissions) {
         const history = _.isArray(submission.history) ? submission.history : [];
         if (history.length === 0) continue;
-        const completedAt = _.get(history.find((event) => event.state_tag >= DONE_STATE), "since", null);
+        const completedAt = _.get(history.find((event) => isTerminalState(event.state_tag)), "since", null);
         if (history[0].since > windowEnd) continue; // started after the window
         if (_.isNumber(completedAt) && completedAt < windowStart) continue; // finished before the window
         if (!showCompleted && _.isNumber(completedAt) && completedAt <= windowEnd) continue; // completion lies in the window
@@ -48,7 +50,7 @@ function getLaneRows(submissions, windowStart, windowEnd, showCompleted, now) {
         history.forEach((event, idx) => {
             const end = Math.min(idx + 1 < history.length ? history[idx + 1].since : windowEnd, windowEnd);
             if (event.since > windowEnd || end <= event.since || end <= windowStart) return;
-            const isDone = event.state_tag >= DONE_STATE;
+            const isDone = isTerminalState(event.state_tag);
             segments.push({ state_tag: event.state_tag, start: event.since, end, faded: isDone });
             if (event.since >= windowStart && event.since <= windowEnd) {
                 markers.push({ state_tag: event.state_tag, since: event.since, faded: isDone });
@@ -168,7 +170,7 @@ function LaneTooltipContent({ datum, submissionTitleMap, nameOf, colorOf }) {
     const title = submissionTitleMap.get(row.tag);
     const history = _.isArray(row.history) ? row.history : [];
     const queueWait = _.get(history.find((event) => event.state_tag === 0), "durationDays", null);
-    const doneAt = _.get(history.find((event) => event.state_tag >= DONE_STATE), "since", null);
+    const doneAt = _.get(history.find((event) => isTerminalState(event.state_tag)), "since", null);
     const turnaround = _.isFinite(doneAt) && history.length > 0
         ? _.round((doneAt - history[0].since) / 86400000, 1)
         : null;
@@ -285,6 +287,8 @@ function SubmissionHeartbeatView({
         const pad = Math.max((end - start) * 0.02, 2 * 86400000);
         return [start, end + pad];
     }, [windowStart, windowEnd, now, days]);
+    // the bottom overview chart always shows the last year
+    const overviewDomain = useMemo(() => [now - OVERVIEW_DAYS * 86400000, now], [now]);
     const tickFormat = (value) => {
         const label = moment(value).format("DD MMM");
         const days = _.round((now - value) / 86400000);
@@ -322,6 +326,7 @@ function SubmissionHeartbeatView({
                     width={chartWidth}
                     days={days}
                     domain={domain}
+                    windowStart={windowStart}
                     windowEnd={windowEnd}
                     sizeBySampleCount={sizeBySampleCount}
                     colorOf={colorOf}
@@ -336,13 +341,14 @@ function SubmissionHeartbeatView({
                     )}
                 />
             </Card>
-            <h4>Submissions in the open states per day</h4>
-            <p>History of the number of submissions in each open state at a given day, showing the peaks of work. Done and later states are excluded.</p>
+            <h4>Submission overview (last {OVERVIEW_DAYS} days)</h4>
+            <p>History of the number of submissions in each open state at a given day, showing the peaks of work. The x axis always spans the last {OVERVIEW_DAYS} days; the highlighted rectangle marks the time frame shown in the plot above - drag a new one to change it.</p>
             <Card style={{ padding: "0.5rem" }}>
                 <HeartbeatCumulativeChart
                     cumulative={cumulative}
                     width={chartWidth}
-                    domain={domain}
+                    domain={overviewDomain}
+                    selection={[windowStart, windowEnd]}
                     stateOrder={CUMULATIVE_STATE_ORDER}
                     colorOf={colorOf}
                     tickFormat={tickFormat}
@@ -367,7 +373,7 @@ function SubmissionHeartbeat({ userRole = 0 }) {
 
     const isCurator = _.isNumber(userRole) && userRole >= CURATOR_ROLE;
     const { data, isLoading, isError, error } = api.stats.submissionDurations.useGetSubmissionHeartbeat(
-        { days }, { enabled: isCurator, staleTime: 0 }
+        { days: OVERVIEW_DAYS }, { enabled: isCurator, staleTime: 0 }
     );
 
     const now = useMemo(() => Date.now(), [data]);
@@ -393,7 +399,7 @@ function SubmissionHeartbeat({ userRole = 0 }) {
         submissions.forEach((submission) => {
             const history = _.isArray(submission.history) ? submission.history : [];
             const start = _.get(history, [0, "since"]);
-            const doneAt = _.get(history.find((event) => event.state_tag >= DONE_STATE), "since");
+            const doneAt = _.get(history.find((event) => isTerminalState(event.state_tag)), "since");
             if (!_.isFinite(start) || !_.isFinite(doneAt)) return;
             const durationDays = (doneAt - start) / 86400000;
             databaseDurations.push(durationDays);
