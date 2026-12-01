@@ -1,44 +1,36 @@
 import { useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import _ from "lodash";
+import moment from "moment";
+import viz from "@mitocube/viz";
 import { Card, HTMLSelect, Spinner, Switch, Callout } from "@blueprintjs/core";
 import { api } from "@/api";
 import { useViewport } from "@/hooks/useViewport";
+import { usePrefetchStateTexts } from "@/api/orchestrated/states";
 import { RestrictedAreaCallout } from "../../core/base/callouts/RestrictedAreaCallout";
-import { LaneChart, getStateChangeDateLabel } from "./LaneChart";
-import { CumulativeChart, STATE_ORDER } from "./CumulativeChart";
+import { WithSubmissionTitles } from "./WithSubmissionTitles";
 
 const CURATOR_ROLE = 3; // must match UserRolesEnum.CURATOR in the backend
 const DONE_STATE = 4; // states >= 4 (done, active, published) count as done
+const STATE_ORDER = [0, 1, 2, 3, 4];
 const DAY_OPTIONS = [30, 90, 180, 365];
+const { HeartbeatLaneChart, HeartbeatCumulativeChart } = viz.charts.heartbeat;
 
 /**
- * @description Legend entry for one submission state: a circle in the state color and
- * the state name (the names and colors are fetched from the API like everywhere else).
+ * @description Formats a timestamp as 12.11.2026 (4 days ago), referencing today.
  */
-function StateLegendEntry({ state_tag }) {
-    const { data: stateName } = api.states.useGetStateName({ tag: state_tag });
-    const { data: stateColor } = api.states.useGetStateColor({ tag: state_tag });
-    return (
-        <span className="flex center-items" style={{ gap: "0.3rem" }}>
-            <span
-                style={{
-                    width: "10px", height: "10px", borderRadius: "50%",
-                    backgroundColor: _.isString(stateColor) ? stateColor : "#cfcfcf",
-                    display: "inline-block"
-                }}
-            />
-            {_.isString(stateName) ? _.capitalize(stateName) : `State ${state_tag}`}
-        </span>
-    );
+function getStateChangeDateLabel(timestamp, now) {
+    const formatted = moment(timestamp).format("DD.MM.YYYY");
+    const days = _.round((now - timestamp) / 86400000);
+    if (days < 1) return `${formatted} (today)`;
+    return `${formatted} (${days} day${days === 1 ? "" : "s"} ago)`;
 }
 
-StateLegendEntry.propTypes = { state_tag: PropTypes.number.isRequired };
-
 /**
- * @description Prepares the lane plot rows: one row per visible submission, with the
- * state segments clipped to the selected time window (ending today) and the markers
- * at the state-change dates. The newest submission is the first row (top).
+ * @description Prepares the lane plot rows for the generic viz lane chart: one row per
+ * visible submission, with the state segments clipped to the selected time window
+ * (ending today) and the markers at the state-change dates. The newest submission is
+ * the first row (top).
  */
 function getLaneRows(submissions, days, showCompleted, now) {
     const windowStart = now - days * 86400000;
@@ -47,7 +39,6 @@ function getLaneRows(submissions, days, showCompleted, now) {
         const history = _.isArray(submission.history) ? submission.history : [];
         if (history.length === 0) continue;
         const completedAt = _.get(history.find((event) => event.state_tag >= DONE_STATE), "since", null);
-        const completedInWindow = _.isNumber(completedAt) && completedAt >= windowStart;
         if (_.isNumber(completedAt) && completedAt < windowStart) continue; // finished before the window
         if (!showCompleted && completedAt !== null) continue; // completed submissions are toggled
 
@@ -55,37 +46,170 @@ function getLaneRows(submissions, days, showCompleted, now) {
         const markers = [];
         history.forEach((event, idx) => {
             const end = idx + 1 < history.length ? history[idx + 1].since : now;
-            if (event.since > now || end <= event.since) return;
+            if (event.since > now || end <= event.since || end <= windowStart) return;
             const isDone = event.state_tag >= DONE_STATE;
-            const clampedStart = Math.max(event.since, windowStart);
-            if (clampedStart <= now) {
-                segments.push({
-                    state_tag: event.state_tag,
-                    start: event.since,
-                    end,
-                    faded: isDone
-                });
-                if (event.since >= windowStart) {
-                    markers.push({ state_tag: event.state_tag, since: event.since, faded: isDone });
-                }
+            segments.push({ state_tag: event.state_tag, start: event.since, end, faded: isDone });
+            if (event.since >= windowStart) {
+                markers.push({ state_tag: event.state_tag, since: event.since, faded: isDone });
             }
         });
         if (segments.length === 0) continue;
         rows.push({
+            key: submission.submission_tag,
             tag: submission.submission_tag,
-            created_at: submission.created_at,
             sample_count: submission.sample_count,
-            segments: segments.map((segment) => ({
-                ...segment,
-                dateLabel: getStateChangeDateLabel(segment.start, now)
-            })),
-            markers: markers.map((marker) => ({
-                ...marker,
-                dateLabel: getStateChangeDateLabel(marker.since, now)
-            }))
+            value: submission.sample_count,
+            segments,
+            markers
         });
     }
     return rows;
+}
+
+/**
+ * @description Legend entry for one submission state: a circle in the state color and
+ * the state name (names and colors are prefetched by the view).
+ */
+function StateLegendEntry({ state_tag, colorOf, nameOf }) {
+    return (
+        <span className="flex center-items" style={{ gap: "0.3rem" }}>
+            <span
+                style={{
+                    width: "10px", height: "10px", borderRadius: "50%",
+                    backgroundColor: colorOf(state_tag),
+                    display: "inline-block"
+                }}
+            />
+            {_.capitalize(nameOf(state_tag) || `State ${state_tag}`)}
+        </span>
+    );
+}
+
+StateLegendEntry.propTypes = {
+    state_tag: PropTypes.number.isRequired,
+    colorOf: PropTypes.func.isRequired,
+    nameOf: PropTypes.func.isRequired
+}
+
+/**
+ * @description Tooltip content of a lane segment or marker: the submission title
+ * (resolved from the prefetched title map by tag, as everywhere else in the app),
+ * the state, the sample count and the state-change date such as 12.11.2026 (4 days ago).
+ */
+function LaneTooltipContent({ datum, submissionTitleMap, nameOf, now }) {
+    const title = submissionTitleMap.get(datum.row.tag);
+    return (
+        <div>
+            <div style={{ fontWeight: 600 }}>{_.isString(title) ? title : datum.row.tag}</div>
+            <div>{_.capitalize(nameOf(datum.state_tag) || `State ${datum.state_tag}`)}</div>
+            <div>{getStateChangeDateLabel(datum.since ?? datum.start, now)}</div>
+            {_.isFinite(datum.row.sample_count) ? <div>{datum.row.sample_count} samples</div> : null}
+        </div>
+    );
+}
+
+LaneTooltipContent.propTypes = {
+    datum: PropTypes.object.isRequired,
+    submissionTitleMap: PropTypes.object.isRequired,
+    nameOf: PropTypes.func.isRequired,
+    now: PropTypes.number.isRequired
+}
+
+/**
+ * @description Tooltip content of the cumulative chart: the date and the number of
+ * submissions in each state (up to done) on that day.
+ */
+function CumulativeTooltipContent({ datum, nameOf }) {
+    return (
+        <div>
+            <div style={{ fontWeight: 600 }}>{moment(datum.date).format("DD.MM.YYYY")}</div>
+            {STATE_ORDER.map((state_tag) => (
+                <div key={state_tag}>
+                    {_.capitalize(nameOf(state_tag) || `State ${state_tag}`)}: {_.get(datum.counts, String(state_tag), 0)}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+CumulativeTooltipContent.propTypes = {
+    datum: PropTypes.object.isRequired,
+    nameOf: PropTypes.func.isRequired
+}
+
+SubmissionHeartbeatView.propTypes = {
+    laneRows: PropTypes.array.isRequired,
+    cumulative: PropTypes.array,
+    days: PropTypes.number,
+    showCompleted: PropTypes.bool,
+    sizeBySampleCount: PropTypes.bool,
+    width: PropTypes.number,
+    submissionTitleMap: PropTypes.object,
+    areTitlesReady: PropTypes.bool
+}
+
+/**
+ * @description Inner view rendering the charts: the generic viz heartbeat charts with
+ * the prefetched state names/colors and submission titles passed in.
+ */
+function SubmissionHeartbeatView({
+    laneRows = [],
+    cumulative = [],
+    days = 180,
+    showCompleted = false,
+    sizeBySampleCount = false,
+    width = 900,
+    submissionTitleMap = new Map(),
+    areTitlesReady = false
+}) {
+    const stateTags = useMemo(() => STATE_ORDER, []);
+    const { isReady, nameOf, colorOf } = usePrefetchStateTexts(stateTags);
+    const now = useMemo(() => Date.now(), []);
+    const chartWidth = Math.min(Math.max(width - 80, 400), 1400);
+    const tickFormat = (value) => moment(value).format("DD MMM");
+
+    if (!isReady) return <Spinner />;
+
+    return (
+        <>
+            <div className="flex flex--wrap center-items" style={{ gap: "0.75rem", marginBottom: "0.75rem" }}>
+                {STATE_ORDER.map((state_tag) => (
+                    <StateLegendEntry key={state_tag} state_tag={state_tag} colorOf={colorOf} nameOf={nameOf} />
+                ))}
+            </div>
+            <Card style={{ marginBottom: "0.75rem", padding: "0.5rem" }}>
+                <HeartbeatLaneChart
+                    rows={laneRows}
+                    width={chartWidth}
+                    days={days}
+                    sizeBySampleCount={sizeBySampleCount}
+                    colorOf={colorOf}
+                    tickFormat={tickFormat}
+                    renderTooltip={(datum) => (
+                        <LaneTooltipContent
+                            datum={datum}
+                            submissionTitleMap={submissionTitleMap}
+                            nameOf={nameOf}
+                            now={now}
+                        />
+                    )}
+                />
+            </Card>
+            <h4>Submissions per state per day</h4>
+            <p>Cumulative history of the number of submissions in each state (up to done) at a given day.</p>
+            <Card style={{ padding: "0.5rem" }}>
+                <HeartbeatCumulativeChart
+                    cumulative={cumulative}
+                    width={chartWidth}
+                    stateOrder={STATE_ORDER}
+                    colorOf={colorOf}
+                    tickFormat={tickFormat}
+                    renderTooltip={(datum) => <CumulativeTooltipContent datum={datum} nameOf={nameOf} />}
+                />
+            </Card>
+            {areTitlesReady ? null : <div style={{ fontSize: "0.75rem", color: "#999999" }}>Loading submission titles ...</div>}
+        </>
+    );
 }
 
 SubmissionHeartbeat.propTypes = {
@@ -108,6 +232,10 @@ function SubmissionHeartbeat({ userRole = 0 }) {
         () => _.isArray(data?.submissions) ? getLaneRows(data.submissions, days, showCompleted, now) : [],
         [data, days, showCompleted, now]
     );
+    const laneTags = useMemo(() => laneRows.map((row) => row.tag), [laneRows]);
+    const cumulative = useMemo(() => (_.isArray(data?.cumulative) ? data.cumulative : []).map(
+        (row) => ({ date: moment.utc(row.date).valueOf(), counts: row.counts })
+    ), [data]);
 
     if (!isCurator) {
         return <RestrictedAreaCallout nounPlural="submission heartbeat" operations="it" />
@@ -141,9 +269,6 @@ function SubmissionHeartbeat({ userRole = 0 }) {
                     checked={sizeBySampleCount}
                     onChange={(event) => setSizeBySampleCount(event.currentTarget.checked)}
                 />
-                <span className="flex center-items" style={{ gap: "0.75rem", marginLeft: "auto" }}>
-                    {STATE_ORDER.map((state_tag) => <StateLegendEntry key={state_tag} state_tag={state_tag} />)}
-                </span>
             </div>
 
             <Card style={{ marginBottom: "0.75rem", padding: "0.5rem" }}>
@@ -163,24 +288,18 @@ function SubmissionHeartbeat({ userRole = 0 }) {
             {isError ? <Callout intent="danger" title="Could not load the heartbeat data">{_.get(error, "message", "")}</Callout> : null}
 
             {_.isArray(data?.submissions) ? (
-                <>
-                    <Card style={{ marginBottom: "0.75rem", padding: "0.5rem" }}>
-                        <LaneChart
-                            rows={laneRows}
-                            width={Math.min(Math.max(viewportWidth - 80, 400), 1400)}
-                            days={days}
-                            sizeBySampleCount={sizeBySampleCount}
-                        />
-                    </Card>
-                    <h4>Submissions per state per day</h4>
-                    <p>Cumulative history of the number of submissions in each state (up to done) at a given day.</p>
-                    <Card style={{ padding: "0.5rem" }}>
-                        <CumulativeChart
-                            cumulative={_.isArray(data.cumulative) ? data.cumulative : []}
-                            width={Math.min(Math.max(viewportWidth - 80, 400), 1400)}
-                        />
-                    </Card>
-                </>
+                <WithSubmissionTitles
+                    Component={SubmissionHeartbeatView}
+                    submission_tags={laneTags}
+                    {...{
+                        laneRows,
+                        cumulative,
+                        days,
+                        showCompleted,
+                        sizeBySampleCount,
+                        width: viewportWidth
+                    }}
+                />
             ) : null}
         </div>
     );
