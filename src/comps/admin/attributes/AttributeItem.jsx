@@ -1,5 +1,5 @@
 import { api } from "@/api"
-import _ from "lodash" 
+import _ from "lodash"
 import { motion } from "framer-motion"
 import PropTypes from "prop-types";
 import { Code } from "@blueprintjs/core";
@@ -7,6 +7,7 @@ import { AttributeMinState } from "./AttributeMinState";
 import { useNavigate } from "react-router";
 import { useState } from "react";
 import { TraitCount } from "./TraitCount";
+import "../../welcome/welcome.css";
 
 
 
@@ -19,6 +20,7 @@ AdminAttributeItem.propTypes = {
  * AdminAttributeItem component 
  * @param {Object} props 
  * @param {String} props.tag - attribute tag 
+ * @param {Function} props.onEditClick - called when the Edit button is clicked
  * @returns {JSX.Element} The attribute item component  
  */
 export function AdminAttributeItem({ tag, onEditClick }) {
@@ -29,20 +31,17 @@ export function AdminAttributeItem({ tag, onEditClick }) {
         <motion.div
             onMouseEnter={() => setMouseIsOver(true)}
             onMouseLeave={() => setMouseIsOver(false)}
+            className="submission-item-btn"
             style={{
                 display: "grid",
-                gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr",
+                gridTemplateColumns: "2fr 1fr 1fr 1fr",
                 gap: "16px",
                 alignItems: "center",
                 width: "100%",
-                padding: "8px 12px",
-                borderBottom: "1px solid #f0f0f0",
-                backgroundColor: "#fff",
-                cursor: "pointer",
+                cursor: "default",
             }}
-            whileHover={{ backgroundColor: "#f5f5f5" }}
-            transition={{ duration: 0.1 }}
-            onClick={() => redirect(`/admin/attributes/${tag}`)}
+            whileHover={{ scale: 1.01 }}
+            transition={{ duration: 0.2 }}
         >
             {_.isObject(attribute) && isSuccess && (
                 <>
@@ -54,11 +53,34 @@ export function AdminAttributeItem({ tag, onEditClick }) {
                     }}>
                         {attribute.text}
                     </span>
-                    <div>{mouseIsOver ? <TraitCount tag={tag} text="Traits" /> : null}</div> 
-                    <div>{mouseIsOver ? <AttributeMinState tag={tag} /> : null}</div>
-                    <div>{mouseIsOver ? <div>allow input: <Code>{attribute.allow_input ? "TRUE" : "FALSE"}</Code></div> : null}</div>
-                    <div>{mouseIsOver ? <span>priority: {attribute.priority}</span> : null}</div>
-                    <div>{mouseIsOver && _.isFunction(onEditClick) ? <button className="basic-button" onClick={(e) => { e.stopPropagation(); onEditClick(tag); }}>Edit</button> : null}</div>
+                    <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+                        <button
+                            className="basic-button--small"
+                            title="Edit this attribute"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                if (_.isFunction(onEditClick)) onEditClick(tag);
+                            }}
+                        >
+                            Edit
+                        </button>
+                        <button
+                            className="basic-button--small"
+                            title="Show the traits of this attribute"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                redirect(`/admin/attributes/${tag}`);
+                            }}
+                        >
+                            Traits
+                        </button>
+                    </div>
+                    <div>{mouseIsOver ? <TraitCount tag={tag} text="Traits" /> : null}</div>
+                    <div style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
+                        {mouseIsOver ? <AttributeMinState tag={tag} /> : null}
+                        {mouseIsOver ? <span>allow input: <Code>{attribute.allow_input ? "TRUE" : "FALSE"}</Code></span> : null}
+                        {mouseIsOver ? <span>priority: {attribute.priority}</span> : null}
+                    </div>
                 </>
             )}
         </motion.div>

@@ -5,9 +5,11 @@ import { useState } from "react"
 import _ from "lodash"
 import { CreatedAt } from "../../core/metrics/CreatedAt"
 import { BlockUserDialog } from "./dialogs/BlockUser"
+import { UnblockUserDialog } from "./dialogs/UnblockUser"
 import { EditUserRoleDialog } from "./dialogs/EditUserRole"
 import { ResetAccountDialog } from "./dialogs/ResetAccount"
 import { ResetMfaDialog } from "./dialogs/ResetMfa"
+import moment from "moment"
 
 const ROLE_LABELS = {
     1: "Standard",
@@ -24,6 +26,7 @@ const ROLE_INTENTS = {
 export function UserItem({ tag, redirectOnClick = true, onClick, canBlock = false, canEditRole = false, canReset = false }) {
     const redirect = useNavigate()
     const [isBlockDialogOpen, setIsBlockDialogOpen] = useState(false)
+    const [isUnblockDialogOpen, setIsUnblockDialogOpen] = useState(false)
     const [isEditRoleDialogOpen, setIsEditRoleDialogOpen] = useState(false)
     const [isResetAccountDialogOpen, setIsResetAccountDialogOpen] = useState(false)
     const [isResetMfaDialogOpen, setIsResetMfaDialogOpen] = useState(false)
@@ -31,6 +34,10 @@ export function UserItem({ tag, redirectOnClick = true, onClick, canBlock = fals
     const { data: isUserActive } = api.users.active.useGetUserIsActive({ tag }, { enabled: _.isString(tag) && tag.length > 0 })
     const { data: userRole } = api.users.roles.useGetUserRoleByTag(
         { tag }, { enabled: _.isString(tag) && tag.length > 0, retry: false })
+    // admin only: full user information incl. last login and MFA status
+    const { data: adminUsers } = api.users.core.useGetAdminUsers(
+        { enabled: _.isBoolean(canReset) ? canReset : false, staleTime: 60000 })
+    const adminUser = _.isArray(adminUsers?.users) ? adminUsers.users.find(u => u.tag === tag) : undefined
 
     if (isLoading) return <div>Loading user...</div>
     if (isError) return <div>Error loading user: {error.message}</div>
@@ -51,6 +58,10 @@ export function UserItem({ tag, redirectOnClick = true, onClick, canBlock = fals
                      {_.isNumber(user.created_at) ?
                         <CreatedAt createdat={user.created_at} addFromNow={false} /> : null}
                                         <span className="padding-left--little">{"|\u00a0"}{`${user.firstname} ${user.lastname}`} </span>
+                        {isUserActive === false ?
+                            <span className="padding-left--little font-color--error" title="This user is blocked and cannot login">
+                                {"|\u00a0"}(blocked)
+                            </span> : null}
                     </div>
                 </div>
             </motion.button>
@@ -71,6 +82,22 @@ export function UserItem({ tag, redirectOnClick = true, onClick, canBlock = fals
                 >
                     {isUserActive ? "Active" : "Blocked"}
                 </Tag>
+                {_.isObject(adminUser) ? (
+                    <Tag
+                        minimal
+                        intent={adminUser.mfa_enabled ? "success" : "none"}
+                        title={adminUser.mfa_enabled ? "Multi-factor authentication is enabled for this user" : "Multi-factor authentication is not enabled for this user"}
+                    >
+                        {adminUser.mfa_enabled ? "MFA" : "No MFA"}
+                    </Tag>
+                ) : null}
+                {_.isObject(adminUser) ? (
+                    <span className="font-size--small" style={{ color: "#666" }} title="Last login of this user">
+                        {_.isNumber(adminUser.last_login)
+                            ? `Last login: ${moment(_.toNumber(adminUser.last_login)).format("DD.MM.YYYY HH:mm")}`
+                            : "Last login: never"}
+                    </span>
+                ) : null}
                 {canEditRole ? (
                     <button
                         className="basic-button--small"
@@ -91,6 +118,17 @@ export function UserItem({ tag, redirectOnClick = true, onClick, canBlock = fals
                         }}
                     >
                         Block
+                    </button>
+                ) : null}
+                {isUserActive === false && canBlock ? (
+                    <button
+                        className="basic-button--small"
+                        onClick={(e) => {
+                            e.stopPropagation()
+                            setIsUnblockDialogOpen(true)
+                        }}
+                    >
+                        Unblock
                     </button>
                 ) : null}
                 {isUserActive && canReset ? (
@@ -120,6 +158,11 @@ export function UserItem({ tag, redirectOnClick = true, onClick, canBlock = fals
                 tag={tag}
                 isOpen={isBlockDialogOpen}
                 onClose={() => setIsBlockDialogOpen(false)}
+            />
+            <UnblockUserDialog
+                tag={tag}
+                isOpen={isUnblockDialogOpen}
+                onClose={() => setIsUnblockDialogOpen(false)}
             />
             {canEditRole ? (
                 <EditUserRoleDialog
