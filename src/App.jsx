@@ -38,6 +38,7 @@ import SubmissionHeader from "./comps/submission";
 import SubmissionView from "./comps/submission/view";
 import SubmissionHelp from "./comps/submission/help";
 import SubmissionStatistics from "./comps/submission/statistics";
+import SubmissionHeartbeat from "./comps/submission/heartbeat";
 import { OrganizeSubmissions } from "./comps/submission/organize";
 import { ModularProcesses } from "./comps/submission/organize/ModularProcesses";
 import InitialSubmission from "./comps/submission/new/InitialSubmission";
@@ -391,7 +392,7 @@ function App() {
             path="/submissions"
             element={
               <ProtectedRoute isAuthenticated={authenticationStatus.isAuth} isLoadingToken={tokenValidIsFetching || tokenValidIsLoading}>
-                <SubmissionHeader />
+                <SubmissionHeader userRole={authenticationStatus.role} />
               </ProtectedRoute>
             }
           >
@@ -403,6 +404,7 @@ function App() {
             />
             <Route path="/submissions/existing" element={<AddExistingSubmission {...{ authenticationStatus, logout }} />} />
             <Route path="/submissions/organize" element={<OrganizeSubmissions userRole={authenticationStatus.role} />} />
+            <Route path="/submissions/heartbeat" element={<SubmissionHeartbeat userRole={authenticationStatus.role} />} />
             {/* <Route path="/submissions/modular-processes" element={<ModularProcesses userRole={authenticationStatus.role} userTag={authenticationStatus.tag} />} /> */}
             <Route path="/submissions/help" element={<SubmissionHelp authStatus={authenticationStatus} />} />
             <Route
