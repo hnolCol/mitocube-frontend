@@ -81,6 +81,7 @@ function ExploreSubmissionRow({ submission, user_tag }) {
         </div>
         {isRequestOpen ? <CollaborationRequestForm
             submission={submission}
+            user_tag={user_tag}
             userResearchGroups={userResearchGroups}
             message={message}
             setMessage={setMessage}
@@ -96,6 +97,7 @@ function ExploreSubmissionRow({ submission, user_tag }) {
 
 CollaborationRequestForm.propTypes = {
     submission: PropTypes.object.isRequired,
+    user_tag: PropTypes.string,
     userResearchGroups: PropTypes.array,
     message: PropTypes.string,
     setMessage: PropTypes.func,
@@ -114,7 +116,7 @@ CollaborationRequestForm.propTypes = {
  * case all group members become read-only viewers on approval.
  * @returns {JSX.Element} The access request form.
  */
-function CollaborationRequestForm({ submission, userResearchGroups, message, setMessage, selectedGroup, setSelectedGroup, isPending, isError, error, onSubmit, onCancel }) {
+function CollaborationRequestForm({ submission, user_tag, userResearchGroups, message, setMessage, selectedGroup, setSelectedGroup, isPending, isError, error, onSubmit, onCancel }) {
     return <div className="flex flex-column margin-top--little padding--little bg--white div--round width--full">
         <span className="font-size--small">Request read-only access to "{submission.title}"</span>
         {_.isArray(userResearchGroups) && userResearchGroups.length > 0 ?
@@ -122,6 +124,7 @@ function CollaborationRequestForm({ submission, userResearchGroups, message, set
                 <ResearchGroupInput
                     selected_rg_tags={_.isString(selectedGroup) ? [selectedGroup] : []}
                     onSelect={(rg_tag) => setSelectedGroup(prev => prev === rg_tag ? null : rg_tag)}
+                    api_hook_params={{ user_tags: user_tag }}
                     placeholder={_.isString(selectedGroup) ? "For me / change research group" : "For me / select research group"} />
                 {_.isString(selectedGroup) ?
                     <div className="flex align-center margin-top--little" style={{ alignSelf: "flex-start", gap: "0.25rem" }}>
