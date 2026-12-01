@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from "react"
 import _ from "lodash"
 import { Dialog, DialogBody, DialogFooter, Button } from "@blueprintjs/core"
-import { api } from "@/api"
-import { PendingCollaborationRequestsList } from "@/comps/submission/view/PendingCollaborationRequests"
+import { useIncomingPendingCollaborationRequests, PendingCollaborationRequestsList } from "@/comps/submission/view/PendingCollaborationRequests"
 
 /**
  * @description Dialog that shows pending collaboration requests once after login
  * if the logged-in user can approve them (submission owner, head (PI) of the
- * owner's research group or curator). The backend endpoint returns only the
- * requests the current user can approve.
+ * owner's research group or curator). Only requests on submissions of the current
+ * user or their headed research groups are considered; requests filed by group
+ * members on submissions of other groups are only listed in the share dialog.
+ * The backend endpoint returns only the requests the current user can approve.
  */
 export function PendingCollaborationRequestDialog() {
     const [isOpen, setIsOpen] = useState(false)
     const hasShown = useRef(false)
-    const { data: pendingRequests, isLoading, isSuccess, isError } = api.collaborations.useGetPendingCollaborationRequests(
-        {}, { staleTime: 0, retry: false }
+    const { data: pendingRequests, isLoading, isSuccess, isError } = useIncomingPendingCollaborationRequests(
+        { staleTime: 0, retry: false }
     )
     useEffect(() => {
         if (!hasShown.current && isSuccess && !isError && _.isArray(pendingRequests) && pendingRequests.length > 0) {

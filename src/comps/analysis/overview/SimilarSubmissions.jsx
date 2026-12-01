@@ -143,6 +143,7 @@ function SimilarSubmissionItem({ similar, user_tag }) {
                         <ResearchGroupInput
                             selected_rg_tags={_.isString(selectedGroup) ? [selectedGroup] : []}
                             onSelect={(rg_tag) => setSelectedGroup(prev => prev === rg_tag ? null : rg_tag)}
+                            api_hook_params={{ user_tags: user_tag }}
                             placeholder={_.isString(selectedGroup) ? "For me / change research group" : "For me / select research group"} />
                     </div> : null}
                 <textarea

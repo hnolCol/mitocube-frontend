@@ -50,6 +50,8 @@ MaintenanceEventItem.propTypes = {
  */
 export function MaintenanceEventItem({ maintenance_event_tag, instrument_tag, showInstrument = false, setRefetchInstrumentStateTrigger, accentColor, isOpen = false }) {
     const { data: maintenance_event, isLoading, isError, error, refetch } = api.maintenance.core.useGetMaintenanceEventByTag({ tag: maintenance_event_tag })
+    const { data: permissions, isSuccess: isSuccessPermissions } = api.instruments.permissions.useGetInstrumentPermissions()
+    const canEdit = isSuccessPermissions && permissions?.edit === true
     const { data: currentInstrumentTags } = api.instruments.core.useGetStatesOfAnInstrument(
         { tag: instrument_tag, limit: 1 },
         { enabled: isOpen && _.isString(instrument_tag) }
@@ -121,7 +123,7 @@ export function MaintenanceEventItem({ maintenance_event_tag, instrument_tag, sh
                 </div>
 
                 <div className="flex flex-column">
-                    <SectionHeader action={<SymptomInput selectedItems={maintenance_event.symptom_tags} onItemSelect={handleSymptomSelect} />}>
+                    <SectionHeader action={canEdit ? <SymptomInput selectedItems={maintenance_event.symptom_tags} onItemSelect={handleSymptomSelect} /> : null}>
                         Symptoms
                     </SectionHeader>
                     <div className="flex" style={{ flexWrap: "wrap" }}>
@@ -132,9 +134,9 @@ export function MaintenanceEventItem({ maintenance_event_tag, instrument_tag, sh
                     </div>
                 </div>
 
-                <MaintenanceProcedures maintenance_event={maintenance_event} refetch={refetch} />
-                <MaintenanceSpareParts maintenance_event={maintenance_event} refetch={refetch} refetchCosts={refetchCosts} />
-                <MaintenanceExternalServices maintenance_event={maintenance_event} refetch={refetch} refetchCosts={refetchCosts} />
+                <MaintenanceProcedures maintenance_event={maintenance_event} refetch={refetch} canEdit={canEdit} />
+                <MaintenanceSpareParts maintenance_event={maintenance_event} refetch={refetch} refetchCosts={refetchCosts} canEdit={canEdit} />
+                <MaintenanceExternalServices maintenance_event={maintenance_event} refetch={refetch} refetchCosts={refetchCosts} canEdit={canEdit} />
 
                 <div className="flex center-items" style={{ gap: "0.5rem", borderTop: "1px solid #e1e5ea", paddingTop: "0.5rem" }}>
                     <span style={labelStyle}>Event status</span>

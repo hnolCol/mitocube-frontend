@@ -34,6 +34,9 @@ export function MaintenanceEventState({ maintenance_event_tag, instrument_tag, o
     const [instrumentStateDialog, setInstrumentStateDialog] = useState({ isOpen: false, me_state_tag: null })
     const queryClient = useQueryClient()
 
+    const { data: permissions, isSuccess: isSuccessPermissions } = api.instruments.permissions.useGetInstrumentPermissions()
+    const canEditEventState = isSuccessPermissions && permissions?.edit === true
+
     const { mutate: changeEventState } = api.maintenance.core.usePostMaintenanceEventState()
     const { data } = api.maintenance.states.useGetMaintenanceEventStates({}, {})
     const { data: maintenance_event_state } = api.maintenance.core.useGetMaintenanceEventState(
@@ -78,6 +81,8 @@ export function MaintenanceEventState({ maintenance_event_tag, instrument_tag, o
         setInstrumentStateDialog({ isOpen: false, me_state_tag: null })
     }
 
+    const currentStateText = (_.isArray(data) ? data.find(s => s.tag === currentEventState)?.text : null) ?? currentEventState
+
     return (
         <div>
             <Dialog title="Instrument State" isOpen={instrumentStateDialog.isOpen} style={{ minWidth: "800px" }} onClose={handleCloseDialog}>
@@ -89,7 +94,7 @@ export function MaintenanceEventState({ maintenance_event_tag, instrument_tag, o
                     />
                 </div>
             </Dialog>
-            {_.isArray(data) && data.length > 0 ? data.map(meState => (
+            {canEditEventState && _.isArray(data) && data.length > 0 ? data.map(meState => (
                 <OptionButton
                     key={meState.tag}
                     isSelected={meState.tag === currentEventState}
@@ -100,7 +105,11 @@ export function MaintenanceEventState({ maintenance_event_tag, instrument_tag, o
                 >
                     <span>{meState.text}</span>
                 </OptionButton>
-            )) : null}
+            )) : (
+                <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "#394b59" }}>
+                    {currentStateText ?? "\u2014"}
+                </span>
+            )}
         </div>
     )
 }

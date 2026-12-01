@@ -1,4 +1,3 @@
-
 import { motion } from "framer-motion"
 import { useEffect, useState } from "react"
 import { copyTextToClipboard } from "../../../services/clipboard"
@@ -26,7 +25,7 @@ export function MetatextBox({ tag, onEdit, onDelete, width = "25vw", showEdit = 
         <motion.div onMouseEnter={() => setMouseIn(true)} onMouseLeave={() => setMouseIn(false)} className="margin--little">
         <div className="flex margin--little justify-space-between">
                 <div className="flex flex-column"><div><h3>{metatext.title}</h3></div></div>
-                <div className="flex flex-column" style={{ opacity: mouseIn ? 1 : 0, alignItems: "flex-end"}}>  
+                <div className="flex flex-column" style={{ opacity: mouseIn ? 1 : 0, alignItems: "flex-end" }}>  
                     <div className="flex center-items" style={{ marginRight: "8px", gap: "8px" }}>
                         <div>
                             <CreatedAt createdat={_.isNumber(metatext.updated_at) ? metatext.updated_at : metatext.created_at} showOnlyFromNow={true} />
@@ -40,7 +39,7 @@ export function MetatextBox({ tag, onEdit, onDelete, width = "25vw", showEdit = 
                             icon="clipboard"
                             small={true}
                             minimal={true}
-                            onClick={() => copyTextToClipboard(`${metatext.title}\n\n${metatext.text}`)} />
+                            onClick={() => copyTextToClipboard(`${metatext.title}\\n\\n${metatext.text}`)} />
                         
                         {showEdit && _.isFunction(onEdit) ?
                             <Button small={true} minimal={true} icon="edit" onClick={() => onEdit(tag, metatext.title, metatext.text)} /> : null}

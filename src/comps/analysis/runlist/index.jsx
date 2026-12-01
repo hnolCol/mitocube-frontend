@@ -5,6 +5,7 @@ import { api } from "@/api"
 import _ from "lodash"
 // the runlist can be measured with multiple instruments (e.g. LC system + mass spectrometer)
 const instrumentsText = (rl) => (rl.instruments || []).map(i => i.text).filter(Boolean).join(" \u00b7 ") || null
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend; curators and admins are >= 3
 import APIError from "../../core/error/APIerror"
 import Loading from "../../core/base/loading"
 import { WellPosition } from "../../core/plate/wellplate"
@@ -15,9 +16,9 @@ import { CreatedAt } from "../../core/metrics/CreatedAt"
 // Sort key for runs. Returns a tuple of [sample_index, fraction_index] for sorting purposes. 
 const runSortKey = (name) => {
     const p = name.split("_")
-    const isNum = (t) => /^\d+$/.test(t ?? "")
+    const isNum = (t) => /^\\d+$/.test(t ?? "")
     const sample = isNum(p[3]) ? parseInt(p[3], 10) : isNum(p[4]) ? parseInt(p[4], 10) : Infinity
-    const fracToken = p.find(t => /^frac-\d+$/.test(t))
+    const fracToken = p.find(t => /^frac-\\d+$/.test(t))
     const frac = fracToken ? parseInt(fracToken.slice(5), 10) : 0
     return [sample, frac]
 }
@@ -49,9 +50,11 @@ function Run({ run }) {
 
 function Runlist() {
     
-    const { submission_tag } = useOutletContext()
+    const { submission_tag, authenticationStatus } = useOutletContext()
     const [dialogOpen, setDialogOpen] = useState(false)
     const [selectedRlTag, setSelectedRlTag] = useState(null)
+
+    const canCreateRunlist = _.isFinite(_.toNumber(authenticationStatus?.role)) && _.toNumber(authenticationStatus?.role) >= CURATOR_ROLE
 
     const { data: runlists, isLoading, isFetching, isSuccess, isError, error, refetch } =
         api.submissions.runlist.useGetRunlists({ tag: submission_tag })
@@ -120,7 +123,7 @@ function Runlist() {
             ignoreKeys: ["runs"]
         })
         const runString = arrayObjectsToString({ array: runlist.runs })
-        downloadTxtFile(`${infoString}\n\n\n${runString}`, `${submission_tag}-${runlist.tag}-${runlist.n_runs}-runs.txt`)
+        downloadTxtFile(`${infoString}\\n\\n\\n${runString}`, `${submission_tag}-${runlist.tag}-${runlist.n_runs}-runs.txt`)
     }
 
     const handleDeleteRunlist = (rl_tag) => {
@@ -181,13 +184,15 @@ function Runlist() {
         <div className="padding--medium">
             <div className="flex center-items justify-space-between">
                 <h2>Runlists</h2>
-                <button
-                    className="basic-button--small"
-                    onClick={() => setDialogOpen(true)}
-                    disabled={!submission}
-                >
-                    Create Runlist
-                </button>
+                {canCreateRunlist ? (
+                    <button
+                        className="basic-button--small"
+                        onClick={() => setDialogOpen(true)}
+                        disabled={!submission}
+                    >
+                        Create Runlist
+                    </button>
+                ) : null}
             </div>
             <p>Find the analytical runs associated with the project below. A submission can have several runlists e.g. if the same samples are measured with two different setups.</p>
 
@@ -212,8 +217,8 @@ function Runlist() {
                                     id={rl.tag}
                                     title={<span>
                                         <strong>{instrumentsText(rl) ?? "No instrument"}</strong>
-                                        {` · ${rl.n_runs} runs`}
-                                        {rl.fractionated ? ` · ${rl.n_fractions} fractions` : ""}
+                                        {` \u00b7 ${rl.n_runs} runs`}
+                                        {rl.fractionated ? ` \u00b7 ${rl.n_fractions} fractions` : ""}
                                     </span>}
                                 />
                             ))}
@@ -224,16 +229,16 @@ function Runlist() {
                                 <div className="flex center-items justify-space-between margin-bottom--medium">
                                     <div>
                                         <h3 className="margin--none" style={{ fontSize: "1rem" }}>
-                                        {instrumentsText(activeRunlist) ?? "No instrument"} · {activeRunlist.n_runs} runs
+                                        {instrumentsText(activeRunlist) ?? "No instrument"} \u00b7 {activeRunlist.n_runs} runs
                                         </h3>
                                         <div className="text--muted" style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}>
-                                            {activeRunlist.n_plates} plate{activeRunlist.n_plates > 1 ? 's' : ''} •
-                                            {activeRunlist.scrambled ? ' Scrambled' : ' Sequential'} •
+                                            {activeRunlist.n_plates} plate{activeRunlist.n_plates > 1 ? 's' : ''} \u2022
+                                            {activeRunlist.scrambled ? ' Scrambled' : ' Sequential'} \u2022
                                             {activeRunlist.fractionated ? ` ${activeRunlist.n_fractions} fractions` : ' No fractionation'}
-                                            {activeRunlist.aggregated_on ? ` • Pooled on ${activeRunlist.aggregated_on.replace(/^att_/, "")}` : ''}
+                                            {activeRunlist.aggregated_on ? ` \u2022 Pooled on ${activeRunlist.aggregated_on.replace(/^att_/, "")}` : ''}
                                         </div>
                                         <div className="text--muted" style={{ fontSize: "0.8rem" }}>
-                                            Created by {activeRunlist.user_firstname} {activeRunlist.user_lastname} • <CreatedAt createdat={activeRunlist.created_at} />                               </div>  
+                                            Created by {activeRunlist.user_firstname} {activeRunlist.user_lastname} \u2022 <CreatedAt createdat={activeRunlist.created_at} />                               </div>  
                                     </div>
                                     <div className="flex center-items">
                                         <button

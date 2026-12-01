@@ -137,7 +137,7 @@ export function SubmissionFilterSelection({
     </div>
             {fixedState ? null : <StateSelection {...{ submissionFilter, setSubmissionFilter }} />} 
     
-        <div style={{ height: "1fr", overflowY: "scroll", paddingRight: "1rem" }}>
+            <div style={{ paddingRight: "1rem" }}>
             <GenotypeDatasetFilter {...{setSubmissionFilter, submissionFilter}} />
 
         <div className="margin-top--medium">

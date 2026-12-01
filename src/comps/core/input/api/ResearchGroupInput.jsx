@@ -35,14 +35,16 @@ export function ResearchGroupTitle({ tag }) {
 ResearchGroupInput.propTypes = {
     selected_rg_tags: PropTypes.arrayOf(PropTypes.string),
     onSelect: PropTypes.func.isRequired,
-    placeholder: PropTypes.string
+    placeholder: PropTypes.string,
+    api_hook_params: PropTypes.object
 }
 
-export function ResearchGroupInput({ selected_rg_tags = [], onSelect, placeholder = "Select Research Group" }) {
+export function ResearchGroupInput({ selected_rg_tags = [], onSelect, placeholder = "Select Research Group", api_hook_params = {} }) {
     return <BaseInput
         selected_tags={selected_rg_tags}
         render_children={(rg_tag) => <ResearchGroupTitle tag={rg_tag} />}
         api_hook={api.researchgroups.useGetResearchGroupsByQuery}
+        api_hook_params={api_hook_params}
         onSelect={onSelect}
         placeholder={placeholder} />
 }

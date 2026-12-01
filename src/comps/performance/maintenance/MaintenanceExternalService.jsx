@@ -17,7 +17,7 @@ function SectionHeader({ children, action }) {
     )
 }
 
-function ExternalService({ tag, onRemove }) {
+function ExternalService({ tag, onRemove, showRemove = false }) {
     const { data: service, isSuccess } =
         api.maintenance.externalservice.queryExternalService.useGetExternalServiceByTag({ tag })
 
@@ -29,12 +29,12 @@ function ExternalService({ tag, onRemove }) {
                 <div>{service.description}</div>
                 <strong>{_.has(service, "costs") && service.costs > 0 ? `${service.costs} €` : "n/a"}</strong>
             </div>
-            <RemoveButton onRemove={() => onRemove(tag)} />
+            {showRemove ? <RemoveButton onRemove={() => onRemove(tag)} /> : null}
         </div>
     )
 }
 
-export function MaintenanceExternalServices({ maintenance_event, refetch, refetchCosts }) {
+export function MaintenanceExternalServices({ maintenance_event, refetch, refetchCosts, canEdit = false }) {
     const [isDialogOpen, setDialogOpen] = useState(false)
 
     const { mutate: addExternalService } = api.maintenance.core.usePostExternalServiceToMaintenanceEvent()
@@ -70,13 +70,15 @@ export function MaintenanceExternalServices({ maintenance_event, refetch, refetc
 
     return (
         <div className="flex flex-column">
-            <SectionHeader action={<Button icon="plus" small minimal intent="primary" onClick={() => setDialogOpen(true)} />}>
+            <SectionHeader action={canEdit ? (
+                <Button icon="plus" small minimal intent="primary" onClick={() => setDialogOpen(true)} />
+            ) : null}>
                 External services
             </SectionHeader>
 
             <div className="flex" style={{ flexWrap: "wrap" }}>
                 {maintenance_event.external_service_tag?.map((tag) => (
-                    <ExternalService key={tag} tag={tag} onRemove={handleRemoveService} />
+                    <ExternalService key={tag} tag={tag} onRemove={handleRemoveService} showRemove={canEdit} />
                 ))}
             </div>
 
@@ -92,5 +94,6 @@ export function MaintenanceExternalServices({ maintenance_event, refetch, refetc
 MaintenanceExternalServices.propTypes = {
     maintenance_event: PropTypes.object.isRequired,
     refetch: PropTypes.func.isRequired,
-    refetchCosts: PropTypes.func
+    refetchCosts: PropTypes.func,
+    canEdit: PropTypes.bool
 }
