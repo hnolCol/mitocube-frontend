@@ -12,6 +12,7 @@ import { SubmissionTitle } from "./SubmissionTitle";
 
 import { api } from "@/api";
 import "../../welcome/welcome.css";
+import { UserFullName } from "@/comps/core/input/api/UserInput";
 
 MinimalSubmissionItem.propTypes = {
     tag: PropTypes.string.isRequired,
@@ -46,10 +47,11 @@ export function SubmissionStateColorLine({ state_tag }) {
  * @description A minimal submission item that displays the created at date and the title of the submission.
  * @returns {JSX.Element} A minimal submission item that displays the created at date and the title of the submission.
  */
-export function MinimalSubmissionItem({ tag, state_tag, onClick, redirectOnClick = true, showCreatedAt = true, showStateHeaders = true }) {
+export function MinimalSubmissionItem({ tag, state_tag, onClick, redirectOnClick = true, showCreatedAt = true, showStateHeaders = true, showUserName = true }) {
     const redirect = useNavigate()
     const { data: created_at } = api.submissions.core.useGetSubmissionCreatedAt({ tag }, { enabled: _.isString(tag) && tag.length > 0 })
     const { data: fetchedStateTag } = api.submissions.states.useGetSubmissionState({ tag }, { enabled: showStateHeaders && state_tag == null && _.isString(tag) && tag.length > 0 })
+    const { data: submissionOwner } = api.submissions.users.useGetSubmissionOwner({ tag }, { enabled: showUserName && _.isString(tag) && tag.length > 0 })
     const effectiveStateTag = state_tag != null ? state_tag : fetchedStateTag
     return (
         <div className="flex width--full">
@@ -63,6 +65,7 @@ export function MinimalSubmissionItem({ tag, state_tag, onClick, redirectOnClick
                 }} whileHover={{ scale: 1.01 }} className="submission-item-btn width--expand">
                 <div className="flex">
                     <div>{_.isNumber(created_at) && showCreatedAt ? <div className="flex justify-space-between" style={{ width: "6rem" }}><CreatedAt createdat={created_at} addFromNow={false} /> <span>|</span></div> : null}</div>
+                    {showUserName && submissionOwner ? <div className="flex justify-space-between" style={{ width: "8rem",  paddingLeft : "1rem"}}><UserFullName tag={submissionOwner} /> <span>|</span></div> : null}
                     <span className="padding-left--little"> <SubmissionTitle tag={tag} showEdit={false} showCopyToClipboard={false} /> </span>
                 </div>
             </motion.button>
