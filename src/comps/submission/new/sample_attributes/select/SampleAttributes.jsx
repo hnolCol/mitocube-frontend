@@ -74,23 +74,29 @@ const getGroupingInfoByColumnIndex = (columnIndex, groupings) => groupings[getSa
 const getGroupingAttributeByColumnIndex = (columnIndex, groupings) => getGroupingInfoByColumnIndex(columnIndex, groupings);
 
 /**
- * @description Collects the direct child-attribute branches of a selected trait node with their
+ * @description Collects all descendant trait branches of a selected trait node with their
  * values, e.g. [{attribute_tag: "att_concentration", trait_tag: "µM", value: 20},
  * {attribute_tag: "att_duration", trait_tag: "h", value: 15}] - used to label "Used in other rows"
- * entries as e.g. "EtBr (20 µM, 15 h)".
+ * entries as e.g. "EtBr (20 µM, 15 h)". The walk is recursive, so child traits selected under
+ * deeper child attributes are collected too; each branch carries the full trait path from the
+ * top trait down, so deeply nested setups are labeled completely and distinctly.
  * @param {Object} traitNode - A selected trait node of an attribute.
- * @returns {{attribute_tag: String, trait_tag: String, value: *}[]}
+ * @returns {{attribute_tag: String, trait_tag: String, value: *, path: {trait_tag: String, value: *}[]}[]}
  */
 const collectSubtreeBranches = (traitNode) => {
     const branches = []
-    _.forEach(traitNode.children, childAttr => {
-        if (!_.isObject(childAttr) || childAttr.type !== "attribute") return
-        _.forEach(childAttr.children, childTrait => {
-            if (_.isObject(childTrait) && childTrait.type === "trait") {
-                branches.push({ attribute_tag: childAttr.tag, trait_tag: childTrait.tag, value: childTrait.value })
-            }
+    const walk = (node, path) => {
+        _.forEach(node.children, childAttr => {
+            if (!_.isObject(childAttr) || childAttr.type !== "attribute") return
+            _.forEach(childAttr.children, childTrait => {
+                if (!_.isObject(childTrait) || childTrait.type !== "trait") return
+                const childPath = [...path, { trait_tag: childTrait.tag, value: childTrait.value }]
+                branches.push({ attribute_tag: childAttr.tag, trait_tag: childTrait.tag, value: childTrait.value, path: childPath })
+                walk(childTrait, childPath)
+            })
         })
-    })
+    }
+    walk(traitNode, [])
     return branches
 }
 
