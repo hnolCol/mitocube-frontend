@@ -3,7 +3,7 @@ import PropTypes from "prop-types";
 import _ from "lodash";
 import moment from "moment";
 import viz from "@mitocube/viz";
-import { Card, HTMLSelect, Spinner, Switch, Callout } from "@blueprintjs/core";
+import { Button, ButtonGroup, Card, Spinner, Switch, Callout } from "@blueprintjs/core";
 import { api } from "@/api";
 import { getUserFullName } from "@/services/format/user";
 import { usePrefetchStateTexts } from "@/api/orchestrated/states";
@@ -33,24 +33,24 @@ function getStateChangeDateLabel(timestamp, now) {
  * (ending today) and the markers at the state-change dates. The newest submission is
  * the first row (top).
  */
-function getLaneRows(submissions, days, showCompleted, now) {
-    const windowStart = now - days * 86400000;
+function getLaneRows(submissions, windowStart, windowEnd, showCompleted, now) {
     const rows = [];
     for (const submission of submissions) {
         const history = _.isArray(submission.history) ? submission.history : [];
         if (history.length === 0) continue;
         const completedAt = _.get(history.find((event) => event.state_tag >= DONE_STATE), "since", null);
+        if (history[0].since > windowEnd) continue; // started after the window
         if (_.isNumber(completedAt) && completedAt < windowStart) continue; // finished before the window
-        if (!showCompleted && completedAt !== null) continue; // completed submissions are toggled
+        if (!showCompleted && _.isNumber(completedAt) && completedAt <= windowEnd) continue; // completion lies in the window
 
         const segments = [];
         const markers = [];
         history.forEach((event, idx) => {
-            const end = idx + 1 < history.length ? history[idx + 1].since : now;
-            if (event.since > now || end <= event.since || end <= windowStart) return;
+            const end = Math.min(idx + 1 < history.length ? history[idx + 1].since : windowEnd, windowEnd);
+            if (event.since > windowEnd || end <= event.since || end <= windowStart) return;
             const isDone = event.state_tag >= DONE_STATE;
             segments.push({ state_tag: event.state_tag, start: event.since, end, faded: isDone });
-            if (event.since >= windowStart) {
+            if (event.since >= windowStart && event.since <= windowEnd) {
                 markers.push({ state_tag: event.state_tag, since: event.since, faded: isDone });
             }
         });
@@ -198,8 +198,11 @@ SubmissionHeartbeatView.propTypes = {
     laneRows: PropTypes.array.isRequired,
     cumulative: PropTypes.array,
     days: PropTypes.number,
+    windowStart: PropTypes.number,
+    windowEnd: PropTypes.number,
     showCompleted: PropTypes.bool,
     sizeBySampleCount: PropTypes.bool,
+    onBrushEnd: PropTypes.func,
     submissionTitleMap: PropTypes.object,
     areTitlesReady: PropTypes.bool
 }
@@ -214,8 +217,11 @@ function SubmissionHeartbeatView({
     laneRows = [],
     cumulative = [],
     days = 180,
+    windowStart = undefined,
+    windowEnd = undefined,
     showCompleted = false,
     sizeBySampleCount = false,
+    onBrushEnd = undefined,
     submissionTitleMap = new Map(),
     areTitlesReady = false
 }) {
@@ -230,11 +236,14 @@ function SubmissionHeartbeatView({
     ]).sort((a, b) => a - b), [laneRows]);
     const { isReady, nameOf, colorOf } = usePrefetchStateTexts(stateTags);
     const now = useMemo(() => Date.now(), []);
-    // shared time domain of both charts so their x axes align exactly
-    const domain = useMemo(() => [
-        now - days * 86400000,
-        now + Math.max(days * 86400000 * 0.02, 2 * 86400000)
-    ], [now, days]);
+    // shared time domain of both charts so their x axes align exactly: the visualized
+    // window with a little padding on the right
+    const domain = useMemo(() => {
+        const start = _.isFinite(windowStart) ? windowStart : now - days * 86400000;
+        const end = _.isFinite(windowEnd) ? windowEnd : now;
+        const pad = Math.max((end - start) * 0.02, 2 * 86400000);
+        return [start, end + pad];
+    }, [windowStart, windowEnd, now, days]);
     const tickFormat = (value) => {
         const label = moment(value).format("DD MMM");
         const days = _.round((now - value) / 86400000);
@@ -272,6 +281,7 @@ function SubmissionHeartbeatView({
                     width={chartWidth}
                     days={days}
                     domain={domain}
+                    windowEnd={windowEnd}
                     sizeBySampleCount={sizeBySampleCount}
                     colorOf={colorOf}
                     tickFormat={tickFormat}
@@ -294,6 +304,7 @@ function SubmissionHeartbeatView({
                     stateOrder={CUMULATIVE_STATE_ORDER}
                     colorOf={colorOf}
                     tickFormat={tickFormat}
+                    onBrushEnd={onBrushEnd}
                     renderTooltip={(datum) => <CumulativeTooltipContent datum={datum} nameOf={nameOf} />}
                 />
             </Card>
@@ -310,6 +321,7 @@ function SubmissionHeartbeat({ userRole = 0 }) {
     const [days, setDays] = useState(180);
     const [showCompleted, setShowCompleted] = useState(false);
     const [sizeBySampleCount, setSizeBySampleCount] = useState(false);
+    const [brushedDomain, setBrushedDomain] = useState(null);
 
     const isCurator = _.isNumber(userRole) && userRole >= CURATOR_ROLE;
     const { data, isLoading, isError, error } = api.stats.submissionDurations.useGetSubmissionHeartbeat(
@@ -317,11 +329,39 @@ function SubmissionHeartbeat({ userRole = 0 }) {
     );
 
     const now = useMemo(() => Date.now(), [data]);
+    // the visualized window: the selected day window ending today, or the brushed range
+    const windowStart = useMemo(
+        () => (brushedDomain ? brushedDomain[0] : now - days * 86400000),
+        [brushedDomain, now, days]
+    );
+    const windowEnd = useMemo(
+        () => (brushedDomain ? brushedDomain[1] : now),
+        [brushedDomain, now]
+    );
     const laneRows = useMemo(
-        () => _.isArray(data?.submissions) ? getLaneRows(data.submissions, days, showCompleted, now) : [],
-        [data, days, showCompleted, now]
+        () => _.isArray(data?.submissions) ? getLaneRows(data.submissions, windowStart, windowEnd, showCompleted, now) : [],
+        [data, windowStart, windowEnd, showCompleted, now]
     );
     const laneTags = useMemo(() => laneRows.map((row) => row.tag), [laneRows]);
+    // average time in days from submission to the first done (or later) state
+    const { averageDaysToDoneDatabase, averageDaysToDoneWindow } = useMemo(() => {
+        const submissions = _.isArray(data?.submissions) ? data.submissions : [];
+        const databaseDurations = [];
+        const windowDurations = [];
+        submissions.forEach((submission) => {
+            const history = _.isArray(submission.history) ? submission.history : [];
+            const start = _.get(history, [0, "since"]);
+            const doneAt = _.get(history.find((event) => event.state_tag >= DONE_STATE), "since");
+            if (!_.isFinite(start) || !_.isFinite(doneAt)) return;
+            const durationDays = (doneAt - start) / 86400000;
+            databaseDurations.push(durationDays);
+            if (doneAt >= windowStart && doneAt <= windowEnd + 86400000) {
+                windowDurations.push(durationDays);
+            }
+        });
+        const mean = (values) => values.length > 0 ? _.round(_.mean(values), 1) : null;
+        return { averageDaysToDoneDatabase: mean(databaseDurations), averageDaysToDoneWindow: mean(windowDurations) };
+    }, [data, windowStart, windowEnd]);
     const cumulative = useMemo(() => {
         const rows = (_.isArray(data?.cumulative) ? data.cumulative : []).map(
             (row) => ({ date: moment.utc(row.date).valueOf(), counts: row.counts })
@@ -347,17 +387,28 @@ function SubmissionHeartbeat({ userRole = 0 }) {
                 Time trajectory of the submissions and the time they stay in each submission state.
                 The x axis ends today; hovering a segment shows the date the state was changed
                 (referenced to today). The newest submission is at the top.
+                Drag a rectangle on the bottom chart to visualize a specific time frame in both plots.
             </p>
 
             <div className="flex flex--wrap center-items" style={{ gap: "1rem", marginBottom: "0.75rem" }}>
                 <span className="flex center-items" style={{ gap: "0.4rem" }}>
                     Time window
-                    <HTMLSelect
-                        value={days}
-                        onChange={(event) => setDays(_.toNumber(event.target.value))}
-                        options={DAY_OPTIONS.map((d) => ({ value: d, label: `${d} days` }))}
-                    />
+                    <ButtonGroup>
+                        {DAY_OPTIONS.map((d) => (
+                            <Button
+                                key={d}
+                                small
+                                active={days === d && _.isNull(brushedDomain)}
+                                onClick={() => { setDays(d); setBrushedDomain(null); }}
+                            >
+                                {`${d}d`}
+                            </Button>
+                        ))}
+                    </ButtonGroup>
                 </span>
+                {_.isArray(brushedDomain) ? (
+                    <Button small icon="zoom-to-fit" text="Reset zoom" onClick={() => setBrushedDomain(null)} />
+                ) : null}
                 <Switch
                     label="Show completed projects"
                     checked={showCompleted}
@@ -371,10 +422,18 @@ function SubmissionHeartbeat({ userRole = 0 }) {
             </div>
 
             <Card style={{ marginBottom: "0.75rem", padding: "0.5rem" }}>
-                <div className="flex center-items" style={{ gap: "2rem" }}>
+                <div className="flex flex--wrap center-items" style={{ gap: "2rem" }}>
                     <div>
                         <div style={{ fontSize: "1.4rem", fontWeight: 600 }}>{_.isFinite(data?.total_submissions) ? data.total_submissions : "—"}</div>
                         <div>total submissions in the database</div>
+                    </div>
+                    <div>
+                        <div style={{ fontSize: "1.4rem", fontWeight: 600 }}>{averageDaysToDoneDatabase !== null ? `${averageDaysToDoneDatabase} d` : "—"}</div>
+                        <div>average time from submission to done (database)</div>
+                    </div>
+                    <div>
+                        <div style={{ fontSize: "1.4rem", fontWeight: 600 }}>{averageDaysToDoneWindow !== null ? `${averageDaysToDoneWindow} d` : "—"}</div>
+                        <div>average time from submission to done (finished in the window)</div>
                     </div>
                     <div>
                         <div style={{ fontSize: "1.4rem", fontWeight: 600 }}>{laneRows.length}</div>
@@ -394,8 +453,11 @@ function SubmissionHeartbeat({ userRole = 0 }) {
                         laneRows,
                         cumulative,
                         days,
+                        windowStart,
+                        windowEnd,
                         showCompleted,
-                        sizeBySampleCount
+                        sizeBySampleCount,
+                        onBrushEnd: setBrushedDomain
                     }}
                 />
             ) : null}
