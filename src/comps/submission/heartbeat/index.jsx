@@ -1,11 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import _ from "lodash";
 import moment from "moment";
 import viz from "@mitocube/viz";
 import { Card, HTMLSelect, Spinner, Switch, Callout } from "@blueprintjs/core";
 import { api } from "@/api";
-import { useViewport } from "@/hooks/useViewport";
 import { usePrefetchStateTexts } from "@/api/orchestrated/states";
 import { RestrictedAreaCallout } from "../../core/base/callouts/RestrictedAreaCallout";
 import { WithSubmissionTitles } from "./WithSubmissionTitles";
@@ -143,14 +142,15 @@ SubmissionHeartbeatView.propTypes = {
     days: PropTypes.number,
     showCompleted: PropTypes.bool,
     sizeBySampleCount: PropTypes.bool,
-    width: PropTypes.number,
     submissionTitleMap: PropTypes.object,
     areTitlesReady: PropTypes.bool
 }
 
 /**
  * @description Inner view rendering the charts: the generic viz heartbeat charts with
- * the prefetched state names/colors and submission titles passed in.
+ * the prefetched state names/colors and submission titles passed in. The charts fill
+ * the full width of the chart area (measured via a ResizeObserver, like the other
+ * full-width charts of the app).
  */
 function SubmissionHeartbeatView({
     laneRows = [],
@@ -158,20 +158,33 @@ function SubmissionHeartbeatView({
     days = 180,
     showCompleted = false,
     sizeBySampleCount = false,
-    width = 900,
     submissionTitleMap = new Map(),
     areTitlesReady = false
 }) {
     const stateTags = useMemo(() => STATE_ORDER, []);
     const { isReady, nameOf, colorOf } = usePrefetchStateTexts(stateTags);
     const now = useMemo(() => Date.now(), []);
-    const chartWidth = Math.min(Math.max(width - 80, 400), 1400);
     const tickFormat = (value) => moment(value).format("DD MMM");
+
+    const [chartAreaWidth, setChartAreaWidth] = useState(null)
+    const chartAreaRef = useRef(null)
+
+    useEffect(() => {
+        const el = chartAreaRef.current
+        if (!el || typeof ResizeObserver === "undefined") return
+        const update = () => setChartAreaWidth(el.clientWidth)
+        update()
+        const observer = new ResizeObserver(update)
+        observer.observe(el)
+        return () => observer.disconnect()
+    }, [])
+
+    const chartWidth = Math.max(chartAreaWidth || 600, 400)
 
     if (!isReady) return <Spinner />;
 
     return (
-        <>
+        <div ref={chartAreaRef}>
             <div className="flex flex--wrap center-items" style={{ gap: "0.75rem", marginBottom: "0.75rem" }}>
                 {STATE_ORDER.map((state_tag) => (
                     <StateLegendEntry key={state_tag} state_tag={state_tag} colorOf={colorOf} nameOf={nameOf} />
@@ -208,7 +221,7 @@ function SubmissionHeartbeatView({
                 />
             </Card>
             {areTitlesReady ? null : <div style={{ fontSize: "0.75rem", color: "#999999" }}>Loading submission titles ...</div>}
-        </>
+        </div>
     );
 }
 
@@ -220,7 +233,6 @@ function SubmissionHeartbeat({ userRole = 0 }) {
     const [days, setDays] = useState(180);
     const [showCompleted, setShowCompleted] = useState(false);
     const [sizeBySampleCount, setSizeBySampleCount] = useState(false);
-    const { width: viewportWidth } = useViewport();
 
     const isCurator = _.isNumber(userRole) && userRole >= CURATOR_ROLE;
     const { data, isLoading, isError, error } = api.stats.submissionDurations.useGetSubmissionHeartbeat(
@@ -296,8 +308,7 @@ function SubmissionHeartbeat({ userRole = 0 }) {
                         cumulative,
                         days,
                         showCompleted,
-                        sizeBySampleCount,
-                        width: viewportWidth
+                        sizeBySampleCount
                     }}
                 />
             ) : null}
