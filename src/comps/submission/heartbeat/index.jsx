@@ -70,7 +70,8 @@ function getLaneRows(submissions, windowStart, windowEnd, showCompleted, now) {
                     state_tag: event.state_tag,
                     since: event.since,
                     dateLabel: getStateChangeDateLabel(event.since, now),
-                    durationLabel: `${_.round(durationDays)} day${_.round(durationDays) === 1 ? "" : "s"}`
+                    durationLabel: `${_.round(durationDays)} day${_.round(durationDays) === 1 ? "" : "s"}`,
+                    durationDays: _.round(durationDays, 1)
                 };
             })
         });
@@ -127,39 +128,78 @@ function OwnerLabel({ user_tag }) {
 OwnerLabel.propTypes = { user_tag: PropTypes.string }
 
 /**
- * @description Tooltip content of a lane: the submission title (resolved from the
- * prefetched title map by tag, as everywhere else in the app), the hovered state
- * with its change date such as 12.11.2026 (4 days ago) and duration, the owner and
- * research group, the sample count and the full history of the state changes with
- * their durations.
+ * @description One state row of the lane tooltip: a colored circle, the state name
+ * and the state-change date with the time gone from today (e.g. 14 Nov 2026 - 16.5 d ago).
  */
-function LaneTooltipContent({ datum, submissionTitleMap, nameOf }) {
-    const { row, segment } = datum;
-    const title = submissionTitleMap.get(row.tag);
-    const currentState = _.last(row.history);
+function TooltipStateRow({ event, isCurrent, colorOf, nameOf }) {
     return (
-        <div style={{ maxWidth: "420px" }}>
-            <div style={{ fontWeight: 600 }}>{_.isString(title) ? title : row.tag}</div>
+        <div className="flex center-items" style={{ gap: "0.4rem" }}>
+            <span
+                style={{
+                    width: "9px", height: "9px", borderRadius: "50%",
+                    backgroundColor: colorOf(event.state_tag), flexShrink: 0
+                }}
+            />
+            <span style={{ minWidth: "5.5rem", fontWeight: isCurrent ? 600 : 400 }}>
+                {_.capitalize(nameOf(event.state_tag) || `State ${event.state_tag}`)}
+            </span>
+            <span style={{ color: "#666666" }}>
+                {`${moment(event.since).format("DD MMM YYYY")} · ${((Date.now() - event.since) / 86400000).toFixed(1)} d ago`}
+            </span>
+        </div>
+    );
+}
+
+TooltipStateRow.propTypes = {
+    event: PropTypes.object.isRequired,
+    isCurrent: PropTypes.bool,
+    colorOf: PropTypes.func.isRequired,
+    nameOf: PropTypes.func.isRequired
+}
+
+/**
+ * @description Tooltip content of a lane, styled as a small card: the submission
+ * title (resolved from the prefetched title map by tag, as everywhere else in the
+ * app), the sample count, the owner and research group, one row per state change
+ * with its date and the time gone from today, and the queue wait and turnaround.
+ */
+function LaneTooltipContent({ datum, submissionTitleMap, nameOf, colorOf }) {
+    const { row } = datum;
+    const title = submissionTitleMap.get(row.tag);
+    const history = _.isArray(row.history) ? row.history : [];
+    const queueWait = _.get(history.find((event) => event.state_tag === 0), "durationDays", null);
+    const doneAt = _.get(history.find((event) => event.state_tag >= DONE_STATE), "since", null);
+    const turnaround = _.isFinite(doneAt) && history.length > 0
+        ? _.round((doneAt - history[0].since) / 86400000, 1)
+        : null;
+    return (
+        <div
+            style={{
+                background: "#ffffff", borderRadius: "3px", padding: "0.5rem 0.75rem",
+                boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)", fontSize: "0.8rem",
+                minWidth: "320px", display: "flex", flexDirection: "column", gap: "0.15rem"
+            }}
+        >
+            <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>{_.isString(title) ? title : row.tag}</div>
             {_.isFinite(row.sample_count) ? <div>{row.sample_count} samples</div> : null}
             {_.isString(row.user_tag) ? <OwnerLabel user_tag={row.user_tag} /> : null}
-            {_.isObject(segment) ? (
-                <div style={{ marginTop: "0.25rem" }}>
-                    <div>
-                        {_.capitalize(nameOf(segment.state_tag) || `State ${segment.state_tag}`)}{" "}
-                        since {getStateChangeDateLabel(segment.start, Date.now())}
-                    </div>
-                </div>
-            ) : null}
-            {_.isArray(row.history) && row.history.length > 0 ? (
-                <div style={{ marginTop: "0.25rem" }}>
-                    <div style={{ fontWeight: 600 }}>State changes:</div>
-                    {row.history.map((event, idx) => (
-                        <div key={idx}>
-                            {`- ${_.capitalize(nameOf(event.state_tag) || `State ${event.state_tag}`)} `}
-                            {`from ${event.dateLabel} for ${event.durationLabel}`}
-                            {_.isObject(currentState) && idx === row.history.length - 1 ? " (current)" : ""}
-                        </div>
-                    ))}
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.15rem", marginTop: "0.25rem" }}>
+                {history.map((event, idx) => (
+                    <TooltipStateRow
+                        key={idx}
+                        event={event}
+                        isCurrent={idx === history.length - 1}
+                        colorOf={colorOf}
+                        nameOf={nameOf}
+                    />
+                ))}
+            </div>
+            {_.isFinite(queueWait) || _.isFinite(turnaround) ? (
+                <div style={{ color: "#666666", marginTop: "0.25rem" }}>
+                    {_.join(_.compact([
+                        _.isFinite(queueWait) ? `queue wait ${queueWait} d` : null,
+                        _.isFinite(turnaround) ? `turnaround ${turnaround} d` : null
+                    ]), " · ")}
                 </div>
             ) : null}
         </div>
@@ -169,7 +209,8 @@ function LaneTooltipContent({ datum, submissionTitleMap, nameOf }) {
 LaneTooltipContent.propTypes = {
     datum: PropTypes.object.isRequired,
     submissionTitleMap: PropTypes.object.isRequired,
-    nameOf: PropTypes.func.isRequired
+    nameOf: PropTypes.func.isRequired,
+    colorOf: PropTypes.func.isRequired
 }
 
 /**
@@ -290,6 +331,7 @@ function SubmissionHeartbeatView({
                             datum={datum}
                             submissionTitleMap={submissionTitleMap}
                             nameOf={nameOf}
+                            colorOf={colorOf}
                         />
                     )}
                 />
