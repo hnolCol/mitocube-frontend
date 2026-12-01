@@ -269,7 +269,7 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
                         
                                 <MinimalTextInput
                                     value={getInput()}
-                                    placeholder={attributeHasTraits && !has_selection ? `Select ${attribute.text} first ->` : (attribute.placeholder || attribute.text)}
+                                    placeholder={attributeHasTraits && !has_selection ? `Select ${attribute.text} first ->` : (_.isString(attribute.placeholder) ? `${attribute.text} (${attribute.placeholder})` : attribute.text)}
                                     disabled={!has_selection}
                                     callbackKey={attribute_tag}
                                     allowAminoAcidsOnly={AMINO_ACID_ATTRIBUTES.has(attribute.tag)}
@@ -293,7 +293,7 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
 
             
                         
-                        <motion.div whileHover={{backgroundColor: "#466688"}} style={{marginTop : "0.1rem", paddingTop : "0.5rem", width : "100%", backgroundColor : highlight ? "#466688" : "#f5f5f5f2", color : highlight ? "#fff" : undefined, borderRadius : "0.2rem", marginBottom : "0.5rem", paddingLeft : "0.5rem", paddingRight : "0.5rem"}}>
+                        <motion.div  style={{marginTop : "0.1rem", paddingTop : "0.5rem", width : "100%", backgroundColor : "transparent", color : highlight ? "#fff" : undefined, borderRadius : "0.2rem", marginBottom : "0.5rem", paddingLeft : "0.5rem", paddingRight : "0.5rem"}}>
                             <TraitInput
                                 attribute_tag={attribute_tag}
                                 highlight={highlight}

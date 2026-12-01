@@ -468,6 +468,7 @@ function HeatmapViz({
                                     />
                                     <viz.charts.Heatmap
                                         data={data}
+                                        maxHeight="63vh"
                                         setRequiredProteinTags={setRequiredProteinTags}
                                         proteinTagMap={proteinTagMap}
                                         refetchedTrigger={refetchedTrigger}

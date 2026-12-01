@@ -162,8 +162,8 @@ export function InsertEditGenotype({ onClose, isEditing = false, tag, preSelecte
             <span>Genotypes are defined by <strong>genetic components</strong>. A component is for example a specific gene knock out, while a knockout and a re-expression of the protein (WT) would be in total two components.</span>
             <span> Multiple point mutations must also be defined in multiple components (one for each mutation). </span>
             <div className="flex flex-column" style={{gap : "0.5rem"}}>
-                <input className="text-input" type="text" value={genotype.text} placeholder="Enter genotype name that describes all components" onChange={(e) => setGenotype(prevValues => ({ ...prevValues, text: e.target.value }))} />
-                <input className="text-input" type="text" value={genotype.description} placeholder="Enter genotype description/information" onChange={(e) => setGenotype(prevValues => ({ ...prevValues, description: e.target.value }))} />
+                <input className="text-input" type="text" value={genotype.text} placeholder="Enter genotype name (Yme1l1.p.T123Stop)." onChange={(e) => setGenotype(prevValues => ({ ...prevValues, text: e.target.value }))} />
+                <input className="text-input" type="text" value={genotype.description} placeholder="Enter genotype description/information." onChange={(e) => setGenotype(prevValues => ({ ...prevValues, description: e.target.value }))} />
                 <input className="text-input" type="text" value={genotype.publication} placeholder="Enter genotype external reference (e.g. PMID) if applicable." onChange={(e) => setGenotype(prevValues => ({ ...prevValues, publication: e.target.value }))} />
             </div>
             <div className="flex center-items"><div>

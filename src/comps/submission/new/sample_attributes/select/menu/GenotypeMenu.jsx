@@ -41,7 +41,7 @@ export function GenotypeContextMenu({ selectedRows, handleGenotypeSelection, pro
     
     const [queryString, setQueryString] = useState("")
     const search_string = useDebounce(queryString, 200)
-    const {data : genotype_tags, refetch } = api.genotypes.queryGenotypes.useGetGenotypesBySearchString({search_string, limit : 20},{})
+    const {data : genotype_tags } = api.genotypes.queryGenotypes.useGetGenotypesBySearchString({search_string, limit : 20},{})
     
     useEffect(() => {
         const el = document.getElementById("genotype-input")
@@ -69,9 +69,9 @@ export function GenotypeContextMenu({ selectedRows, handleGenotypeSelection, pro
             <MenuDivider />
             <Menu style={{ overflowY: "scroll", maxHeight: "280px" }} onWheelCapture={e => e.stopPropagation()}>
                 {_.isArray(genotype_tags)
-                ? genotype_tags.map(genotype_tag => (
+                ? genotype_tags.map((genotype_tag, index) => (
                     <GenotypeMenuItem
-                        key={genotype_tag}
+                        key={`${genotype_tag}-${index}`}
                         genotype_tag={genotype_tag}
                         handleClick={(rows, genotype_tag) => {
                             
