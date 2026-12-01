@@ -5,6 +5,7 @@ import moment from "moment";
 import viz from "@mitocube/viz";
 import { Card, HTMLSelect, Spinner, Switch, Callout } from "@blueprintjs/core";
 import { api } from "@/api";
+import { getUserFullName } from "@/services/format/user";
 import { usePrefetchStateTexts } from "@/api/orchestrated/states";
 import { RestrictedAreaCallout } from "../../core/base/callouts/RestrictedAreaCallout";
 import { WithSubmissionTitles } from "./WithSubmissionTitles";
@@ -12,6 +13,7 @@ import { WithSubmissionTitles } from "./WithSubmissionTitles";
 const CURATOR_ROLE = 3; // must match UserRolesEnum.CURATOR in the backend
 const DONE_STATE = 4; // states >= 4 (done, active, published) count as done
 const STATE_ORDER = [0, 1, 2, 3, 4];
+const CUMULATIVE_STATE_ORDER = [0, 1, 2, 3]; // done and later are excluded: the chart shows the peaks of work
 const DAY_OPTIONS = [30, 90, 180, 365];
 const { HeartbeatLaneChart, HeartbeatCumulativeChart } = viz.charts.heartbeat;
 
@@ -56,10 +58,21 @@ function getLaneRows(submissions, days, showCompleted, now) {
         rows.push({
             key: submission.submission_tag,
             tag: submission.submission_tag,
+            user_tag: submission.user_tag,
             sample_count: submission.sample_count,
             value: submission.sample_count,
             segments,
-            markers
+            markers,
+            history: history.map((event, idx) => {
+                const until = idx + 1 < history.length ? history[idx + 1].since : now;
+                const durationDays = Math.max((until - event.since) / 86400000, 0);
+                return {
+                    state_tag: event.state_tag,
+                    since: event.since,
+                    dateLabel: getStateChangeDateLabel(event.since, now),
+                    durationLabel: `${_.round(durationDays)} day${_.round(durationDays) === 1 ? "" : "s"}`
+                };
+            })
         });
     }
     return rows;
@@ -91,18 +104,64 @@ StateLegendEntry.propTypes = {
 }
 
 /**
- * @description Tooltip content of a lane segment or marker: the submission title
- * (resolved from the prefetched title map by tag, as everywhere else in the app),
- * the state, the sample count and the state-change date such as 12.11.2026 (4 days ago).
+ * @description Resolves the submission owner (fetched on demand by tag) and their
+ * research group (via the owner's research group tags), like MinimalUserIcon.
  */
-function LaneTooltipContent({ datum, submissionTitleMap, nameOf, now }) {
-    const title = submissionTitleMap.get(datum.row.tag);
+function OwnerLabel({ user_tag }) {
+    const { data: user } = api.users.core.useGetPublicUserByTag(
+        { tag: user_tag }, { enabled: _.isString(user_tag), staleTime: 300000 }
+    );
+    const groupTag = _.first(_.compact(_.castArray(user?.research_group_tags ?? [])))
+    const { data: researchGroup } = api.researchgroups.useGetResearchGroupByTag(
+        { tag: groupTag }, { enabled: _.isString(groupTag), staleTime: 600000 }
+    );
+    if (!_.isString(user_tag)) return null;
+    const fullName = _.isObject(user) ? getUserFullName(user) : user_tag;
+    const affiliation = _.compact([
+        _.isString(researchGroup?.abbreviation) ? researchGroup.abbreviation : researchGroup?.text,
+        _.isString(researchGroup?.institute) ? researchGroup.institute : user?.institute
+    ]).join(" @ ");
+    return <div>{_.join(_.compact([fullName, affiliation]), " · ")}</div>;
+}
+
+OwnerLabel.propTypes = { user_tag: PropTypes.string }
+
+/**
+ * @description Tooltip content of a lane: the submission title (resolved from the
+ * prefetched title map by tag, as everywhere else in the app), the hovered state
+ * with its change date such as 12.11.2026 (4 days ago) and duration, the owner and
+ * research group, the sample count and the full history of the state changes with
+ * their durations.
+ */
+function LaneTooltipContent({ datum, submissionTitleMap, nameOf }) {
+    const { row, segment } = datum;
+    const title = submissionTitleMap.get(row.tag);
+    const currentState = _.last(row.history);
     return (
-        <div>
-            <div style={{ fontWeight: 600 }}>{_.isString(title) ? title : datum.row.tag}</div>
-            <div>{_.capitalize(nameOf(datum.state_tag) || `State ${datum.state_tag}`)}</div>
-            <div>{getStateChangeDateLabel(datum.since ?? datum.start, now)}</div>
-            {_.isFinite(datum.row.sample_count) ? <div>{datum.row.sample_count} samples</div> : null}
+        <div style={{ maxWidth: "420px" }}>
+            <div style={{ fontWeight: 600 }}>{_.isString(title) ? title : row.tag}</div>
+            {_.isFinite(row.sample_count) ? <div>{row.sample_count} samples</div> : null}
+            {_.isString(row.user_tag) ? <OwnerLabel user_tag={row.user_tag} /> : null}
+            {_.isObject(segment) ? (
+                <div style={{ marginTop: "0.25rem" }}>
+                    <div>
+                        {_.capitalize(nameOf(segment.state_tag) || `State ${segment.state_tag}`)}{" "}
+                        since {getStateChangeDateLabel(segment.start, Date.now())}
+                    </div>
+                </div>
+            ) : null}
+            {_.isArray(row.history) && row.history.length > 0 ? (
+                <div style={{ marginTop: "0.25rem" }}>
+                    <div style={{ fontWeight: 600 }}>State changes:</div>
+                    {row.history.map((event, idx) => (
+                        <div key={idx}>
+                            {`- ${_.capitalize(nameOf(event.state_tag) || `State ${event.state_tag}`)} `}
+                            {`from ${event.dateLabel} for ${event.durationLabel}`}
+                            {_.isObject(currentState) && idx === row.history.length - 1 ? " (current)" : ""}
+                        </div>
+                    ))}
+                </div>
+            ) : null}
         </div>
     );
 }
@@ -110,8 +169,7 @@ function LaneTooltipContent({ datum, submissionTitleMap, nameOf, now }) {
 LaneTooltipContent.propTypes = {
     datum: PropTypes.object.isRequired,
     submissionTitleMap: PropTypes.object.isRequired,
-    nameOf: PropTypes.func.isRequired,
-    now: PropTypes.number.isRequired
+    nameOf: PropTypes.func.isRequired
 }
 
 /**
@@ -122,7 +180,7 @@ function CumulativeTooltipContent({ datum, nameOf }) {
     return (
         <div>
             <div style={{ fontWeight: 600 }}>{moment(datum.date).format("DD.MM.YYYY")}</div>
-            {STATE_ORDER.map((state_tag) => (
+            {CUMULATIVE_STATE_ORDER.map((state_tag) => (
                 <div key={state_tag}>
                     {_.capitalize(nameOf(state_tag) || `State ${state_tag}`)}: {_.get(datum.counts, String(state_tag), 0)}
                 </div>
@@ -163,7 +221,6 @@ function SubmissionHeartbeatView({
 }) {
     const stateTags = useMemo(() => STATE_ORDER, []);
     const { isReady, nameOf, colorOf } = usePrefetchStateTexts(stateTags);
-    const now = useMemo(() => Date.now(), []);
     const tickFormat = (value) => moment(value).format("DD MMM");
 
     const [chartAreaWidth, setChartAreaWidth] = useState(null)
@@ -203,18 +260,17 @@ function SubmissionHeartbeatView({
                             datum={datum}
                             submissionTitleMap={submissionTitleMap}
                             nameOf={nameOf}
-                            now={now}
                         />
                     )}
                 />
             </Card>
-            <h4>Submissions per state per day</h4>
-            <p>Cumulative history of the number of submissions in each state (up to done) at a given day.</p>
+            <h4>Submissions in the open states per day</h4>
+            <p>History of the number of submissions in each open state at a given day, showing the peaks of work. Done and later states are excluded.</p>
             <Card style={{ padding: "0.5rem" }}>
                 <HeartbeatCumulativeChart
                     cumulative={cumulative}
                     width={chartWidth}
-                    stateOrder={STATE_ORDER}
+                    stateOrder={CUMULATIVE_STATE_ORDER}
                     colorOf={colorOf}
                     tickFormat={tickFormat}
                     renderTooltip={(datum) => <CumulativeTooltipContent datum={datum} nameOf={nameOf} />}
