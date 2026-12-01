@@ -311,10 +311,12 @@ function SubmissionHeartbeatView({
 
     const chartWidth = Math.max(chartAreaWidth || 600, 400)
 
-    if (!isReady) return <Spinner />;
-
+    // the measured chart area div must always render (also while the state texts are
+    // loading) so the ResizeObserver attaches to it and the width is correct from the
+    // first render on
     return (
         <div ref={chartAreaRef}>
+            {!isReady ? <Spinner /> : <>
             <div className="flex flex--wrap center-items" style={{ gap: "0.75rem", marginBottom: "0.75rem" }}>
                 {stateTags.map((state_tag) => (
                     <StateLegendEntry key={state_tag} state_tag={state_tag} colorOf={colorOf} nameOf={nameOf} />
@@ -357,6 +359,7 @@ function SubmissionHeartbeatView({
                 />
             </Card>
             {areTitlesReady ? null : <div style={{ fontSize: "0.75rem", color: "#999999" }}>Loading submission titles ...</div>}
+            </>}
         </div>
     );
 }
