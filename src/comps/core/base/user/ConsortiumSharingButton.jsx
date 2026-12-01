@@ -229,7 +229,8 @@ function SharedSubmissionsReportTab() {
         (_.isArray(entry.consortium_tags) && entry.consortium_tags.length > 0)
         || (_.isArray(entry.pending_consortium_tags) && entry.pending_consortium_tags.length > 0))
     const collaborationEntries = entries.filter(entry =>
-        _.isArray(entry.collaborator_tags) && entry.collaborator_tags.length > 0)
+        (_.isArray(entry.collaborator_tags) && entry.collaborator_tags.length > 0) ||
+        (_.isArray(entry.viewer_tags) && entry.viewer_tags.length > 0))
     return <div className="flex flex-column">
                 <Callout intent="primary" icon="info-sign" title="What this report shows">
             <p className="font-size--small margin--none">
@@ -254,8 +255,9 @@ function SharedSubmissionsReportTab() {
                 pendingRequests={pendingCollabBySubmission[entry.submission_tag] || 0} />)}
         <h5 className="margin-top--little font-weight--bold font-size--large">Collaboration</h5>
         <p className="font-size--small margin--none">
-            Submissions shared with individual users via approved collaboration requests from the
-            explore view. These are not affected by consortium share terms.
+            Submissions shared with individual users: collaborators added by the owner and
+            read-only viewers granted via approved explore access requests (marked as viewer).
+            These are not affected by consortium share terms.
         </p>
         {collaborationEntries.length === 0
             ? <p className="font-size--small">No submissions are shared with users via collaboration.</p>
@@ -287,6 +289,7 @@ function SharedSubmissionRow({ entry, variant, pendingRequests = 0 }) {
     const sharedConsortiumTags = _.isArray(entry.consortium_tags) ? entry.consortium_tags : []
     const pendingConsortiumTags = _.isArray(entry.pending_consortium_tags) ? entry.pending_consortium_tags : []
     const collaboratorTags = _.isArray(entry.collaborator_tags) ? entry.collaborator_tags : []
+    const viewerTags = _.isArray(entry.viewer_tags) ? entry.viewer_tags : []
     return <div className="flex flex-column margin--little padding--little bg--lightgrey div--round">
         <div className="flex justify-between align-center">
             <div className="flex align-center" style={{ gap: "0.5rem" }}>
@@ -312,6 +315,9 @@ function SharedSubmissionRow({ entry, variant, pendingRequests = 0 }) {
             : <div className="flex align-center flex-wrap" style={{ gap: "0.3rem", marginTop: "0.3rem" }}>
                 {collaboratorTags.map(tag => <Tag key={tag} minimal={true} round={true}>
                     <UserFullName tag={tag} />
+                </Tag>)}
+                {viewerTags.map(tag => <Tag key={`viewer-${tag}`} minimal={true} round={true} intent="warning">
+                    <UserFullName tag={tag} /> (viewer)
                 </Tag>)}
             </div>}
     </div>
