@@ -96,7 +96,15 @@ export function AttributeContextMenuSearch({ attribute_tag,
                             selected={_.includes(selectedTraits, usedTrait.trait_tag)}
                             textSuffix={usedTrait.branches.length > 0
                                 ? <span className="menu_item_description"> ({usedTrait.branches.map((branch, branchIdx) => (
-                                    <span key={`${branch.attribute_tag}-${branch.trait_tag}`}>{`${branch.value ?? ""} `}<Trait trait_tag={branch.trait_tag} />{branchIdx < usedTrait.branches.length - 1 ? ", " : ""}</span>
+                                    <span key={`${branch.attribute_tag}-${branch.trait_tag}-${branchIdx}`}>
+                                        {(branch.path ?? [{ trait_tag: branch.trait_tag, value: branch.value }]).map((pathNode, pathIdx, pathNodes) => (
+                                            <span key={`${pathNode.trait_tag}-${pathIdx}`}>
+                                                {`${pathNode.value ?? ""} `}<Trait trait_tag={pathNode.trait_tag} />
+                                                {pathIdx < pathNodes.length - 1 ? " → " : ""}
+                                            </span>
+                                        ))}
+                                        {branchIdx < usedTrait.branches.length - 1 ? ", " : ""}
+                                    </span>
                                 ))})</span>
                                 : null}
                             onClick={() => onSubtreeSelection(attribute_tag, usedTrait.subtree, rowIdces)} />
