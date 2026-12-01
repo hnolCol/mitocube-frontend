@@ -134,7 +134,8 @@ function Note({ x, y, children, anchor = "start", section }) {
  * @description Flowchart of the explore view permission rules as they are enforced by the
  * backend: bubbles for start / end states, boxes for steps and diamonds for yes/no
  * decisions - from the group's explore setting (disabled by default, enabled by the PI)
- * over the collaboration request to the final decision by the head (PI) of the submission
+ * over the access request (read-only viewer access; required for both visibility scopes, 'ALL' and 'GROUPS')
+ * to the final decision by the head (PI) of the submission
  * owner's research group for requests from other research groups.
  * @returns {JSX.Element} The explore view permission flowchart.
  */
@@ -147,9 +148,10 @@ export function CollaborationPermissionsFlow() {
                 submissions are hidden from others. The PI can also restrict which research
                 groups may discover the group's submissions: either all research groups (also
                 research groups joining later) or an explicit selection that never includes
-                research groups automatically. A collaboration request from another research
-                group is solely decided by the head (PI) of the submission owner's research group,
-                backend enforced.
+                research groups automatically. Either way, visibility only controls discovery:
+                opening a submission always requires an approved access request (granting
+                read-only viewer access), and a request from another research group is solely decided by the head (PI) of the
+                submission owner's research group, backend enforced.
             </div>
         </Callout>
 
@@ -199,7 +201,9 @@ export function CollaborationPermissionsFlow() {
             <BranchTag x={392} y={392} yes={false} />
             <FlowNode cx={RX} cy={392} w={204} h={84} color={C.member}
                 title={["All research groups"]}
-                body={["every research group can", "discover the submissions -", "also groups joining later"]} />
+                body={["every research group can discover", "the submissions - access still", "needs an approved request"]} />
+            <Arrow d={`M${RX},434 V605 H${SX + 132}`} />
+            <Note x={RX + 8} y={525}>request still required</Note>
 
             <Arrow d={`M${SX},444 V485`} />
             <BranchTag x={SX} y={464} yes />
@@ -210,7 +214,7 @@ export function CollaborationPermissionsFlow() {
             {/* discovery */}
             <Arrow d={`M${SX},539 V578`} />
             <FlowNode cx={SX} cy={605} h={50} color={C.member}
-                title={["Request collaboration"]} body={["for self or the own research group"]} roles={["member"]} />
+                title={["Request read-only access"]} body={["for self or the own research group"]} roles={["member"]} />
 
             {/* decision */}
             <Arrow d={`M${SX},630 V668`} />
@@ -242,7 +246,7 @@ export function CollaborationPermissionsFlow() {
             <Arrow d={`M${SX},1003 V1045`} />
             <BranchTag x={SX} y={1024} yes />
             <FlowNode kind="pill" cx={SX} cy={1085} w={280} h={64} color={C.ok}
-                title={["Collaboration active"]} body={["the requester or the whole", "requested group gains access"]} />
+                title={["Read-only access granted"]} body={["the requester or the whole", "requested group becomes viewer"]} />
 
             <Arrow d={`M${SX},1117 V1155`} dashed />
             <Note x={SX + 10} y={1138}>anytime</Note>

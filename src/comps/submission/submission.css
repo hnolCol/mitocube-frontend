@@ -24,18 +24,17 @@
   }
 
 
-.submission__side__filter__container {
-  width: 100%;
-  display: flex;
-  overflow-y: hidden;
-  overflow-x: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  max-height: 1fr;
-  padding-bottom: 3rem;
-  padding-right: 0.75rem;
-}
+  .submission__side__filter__container {
+    width: 100%;
+    display: flex;
+    overflow-y: auto;      
+    overflow-x: hidden;
+    flex-direction: column;
+    justify-content: flex-start;
+    max-height: 100%;      
+    padding-bottom: 3rem;
+    padding-right: 0.75rem;
+  }
 
 .submission__state_container {
   /* Container for state specific submissions */

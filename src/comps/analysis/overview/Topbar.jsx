@@ -3,6 +3,7 @@ import { copyTextToClipboard } from "../../../services/clipboard"
 import TooltipButton from "../../core/base/buttons/TooltipButton"
 import { RequestConsortiumShareButton } from "@/comps/submission/view/RequestConsortiumShareButton"
 import { CollaborationRequestsButton } from "@/comps/submission/view/CollaborationRequestsButton"
+import { ViewersButton } from "@/comps/submission/view/ViewersButton"
 import { RequestDepositionButton } from "@/comps/submission/view/RequestDepositionButton"
 import { SubmissionUpload } from "@/comps/submission/upload/SubmissionFeatureUpload"
 import { SubmissionMessagesButton } from "@/comps/submission/view/SubmissionMessagesButton"
@@ -42,6 +43,7 @@ export function QuickAccessBar({ submission_tag, userRole }) {
              
             <SubmissionMessagesButton submission_tag={submission_tag} />
             <CollaborationRequestsButton submission_tag={submission_tag} />
+            <ViewersButton submission_tag={submission_tag} />
             
             <RequestConsortiumShareButton submission_tag={submission_tag} />
             <RequestDepositionButton submission_tag={submission_tag} />

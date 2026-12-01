@@ -256,9 +256,9 @@ export function CollaborationSharingOverview({ authenticationStatus }) {
     if (isError) return <APIError error={error} />
 
     const submissions = _.filter(_.get(data, "submissions", []),
-        (row) => !_.isEmpty(row.collaborator_tags) || !_.isEmpty(row.pending_collaboration_requests))
+    (row) => !_.isEmpty(row.collaborator_tags) || !_.isEmpty(row.viewer_tags) || !_.isEmpty(row.pending_collaboration_requests))
     const exploreDisabledGroups = _.get(data, "explore_disabled_groups", [])
-    const collaborations = _.sumBy(submissions, (row) => _.size(row.collaborator_tags))
+    const collaborations = _.sumBy(submissions, (row) => _.size(row.collaborator_tags) + _.size(row.viewer_tags))
     const pendingRequests = _.sumBy(submissions, (row) => _.size(row.pending_collaboration_requests))
 
     return <div className="div--expand padding--medium" style={{ overflowY: "auto" }}>
@@ -266,12 +266,12 @@ export function CollaborationSharingOverview({ authenticationStatus }) {
             title="Explore View Sharing Report"
             description="Overview of all explore view shares: who shared a submission with whom, the pending collaboration requests, and the research groups whose head (PI) disabled the explore visibility of their submissions."
             stats={[
-                { value: collaborations, label: "explore view collaborations" },
+                { value: collaborations, label: "explore view shares (collaborators + viewers)" },
                 { value: pendingRequests, label: "pending collaboration requests" },
                 { value: exploreDisabledGroups.length, label: "groups with disabled explore visibility" }
             ]} />
-        <ReportSection index={1} title="Explored submissions shared with users"
-            description="One row per submission with approved explore view collaborator access or a pending collaboration request. Collaborators can access the submission in the explore view.">
+       <ReportSection index={1} title="Explored submissions shared with users"
+            description="One row per submission with approved explore view access (collaborators and read-only viewers) or a pending collaboration request. Viewers got read-only access via an approved explore request.">
             <TableOrEmpty isEmpty={_.isEmpty(submissions)}
                 emptyText="No submission is shared via the explore view.">
                 <thead>
@@ -290,10 +290,12 @@ export function CollaborationSharingOverview({ authenticationStatus }) {
                             <td><UserFullName tag={row.owner_tag} /></td>
                             <td><GroupNamesCell tags={row.owner_group_tags} /></td>
                             <td>
-                                {_.isEmpty(row.collaborator_tags) ? <span style={{ opacity: 0.5 }}>-</span> :
+                                {_.isEmpty(row.collaborator_tags) && _.isEmpty(row.viewer_tags) ? <span style={{ opacity: 0.5 }}>-</span> :
                                     <div className="flex" style={{ flexWrap: "wrap", gap: "0.3rem" }}>
                                         {_.map(row.collaborator_tags, (tag) =>
                                             <Tag key={tag} intent="primary" round={true} minimal={true}><UserFullName tag={tag} /></Tag>)}
+                                        {_.map(row.viewer_tags, (tag) =>
+                                            <Tag key={`viewer-${tag}`} intent="warning" round={true} minimal={true}><UserFullName tag={tag} /> (viewer)</Tag>)}
                                     </div>}
                             </td>
                             <td>

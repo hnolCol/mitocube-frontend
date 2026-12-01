@@ -13,7 +13,7 @@ export function UserDatasetFilter({ setSubmissionFilter, submissionFilter, disab
 
     const selectedUsers = submissionFilter.user || []
 
-    const { data: userResults, isLoading } = api.users.queryByQuery.useGetUserByQuery(
+    const { data: userResults, isLoading } = api.users.queryByQuery.useGetUserBySubmissionScopeQuery(
         { search_string: debouncedString, limit: 20 },
         { staleTime : 6000 }
     )

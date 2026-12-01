@@ -20,7 +20,7 @@ ExploreSubmissionRow.propTypes = {
 
 /**
  * @description One discovered submission row in the explore view. Shows the minimal
- * metadata returned by the explore endpoint and offers to request collaboration
+ * metadata returned by the explore endpoint and offers to request read-only access as viewer
  * (optionally for one of the user's research groups). Messaging about a
  * submission requires submission access and is therefore not offered here (see
  * the submission overview messages button).
@@ -75,12 +75,13 @@ function ExploreSubmissionRow({ submission, user_tag }) {
                             intent="primary"
                             icon="social-media"
                             small={true}
-                            content="Request collaboration"
+                            content="Request read-only access"
                             onClick={() => setIsRequestOpen(true)} />}
             </div>
         </div>
         {isRequestOpen ? <CollaborationRequestForm
             submission={submission}
+            user_tag={user_tag}
             userResearchGroups={userResearchGroups}
             message={message}
             setMessage={setMessage}
@@ -96,6 +97,7 @@ function ExploreSubmissionRow({ submission, user_tag }) {
 
 CollaborationRequestForm.propTypes = {
     submission: PropTypes.object.isRequired,
+    user_tag: PropTypes.string,
     userResearchGroups: PropTypes.array,
     message: PropTypes.string,
     setMessage: PropTypes.func,
@@ -109,19 +111,20 @@ CollaborationRequestForm.propTypes = {
 }
 
 /**
- * @description Inline form to create a collaboration request for a discovered submission.
+ * @description Inline form to create an access request for a discovered submission.
  * The request can optionally be created for one of the user's research groups, in which
- * case all group members become collaborators on approval.
- * @returns {JSX.Element} The collaboration request form.
+ * case all group members become read-only viewers on approval.
+ * @returns {JSX.Element} The access request form.
  */
-function CollaborationRequestForm({ submission, userResearchGroups, message, setMessage, selectedGroup, setSelectedGroup, isPending, isError, error, onSubmit, onCancel }) {
+function CollaborationRequestForm({ submission, user_tag, userResearchGroups, message, setMessage, selectedGroup, setSelectedGroup, isPending, isError, error, onSubmit, onCancel }) {
     return <div className="flex flex-column margin-top--little padding--little bg--white div--round width--full">
-        <span className="font-size--small">Request collaboration for "{submission.title}"</span>
+        <span className="font-size--small">Request read-only access to "{submission.title}"</span>
         {_.isArray(userResearchGroups) && userResearchGroups.length > 0 ?
             <div className="margin-top--little flex flex-column">
                 <ResearchGroupInput
                     selected_rg_tags={_.isString(selectedGroup) ? [selectedGroup] : []}
                     onSelect={(rg_tag) => setSelectedGroup(prev => prev === rg_tag ? null : rg_tag)}
+                    api_hook_params={{ user_tags: user_tag }}
                     placeholder={_.isString(selectedGroup) ? "For me / change research group" : "For me / select research group"} />
                 {_.isString(selectedGroup) ?
                     <div className="flex align-center margin-top--little" style={{ alignSelf: "flex-start", gap: "0.25rem" }}>
