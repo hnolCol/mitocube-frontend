@@ -12,7 +12,7 @@ import { apiClient } from "../client";
  * @param {Object} props
  * @param {String[]} props.proteome_tags The proteome tags to match.
  * @param {String} [props.search_string] Optional text search on the submission title/tag.
- * @param {Number} [props.min_state] Optional minimum submission state (e.g. 5 = ACTIVE and PUBLISHED, i.e. has quantification data).
+ * @param {Number} [props.min_state] Optional minimum submission state (e.g. 50 = ACTIVE and PUBLISHED, i.e. has quantification data).
  * @returns {String[]} The submission tags associated with any of the proteome tags.
  */
 export function useGetSubmissionsByProteome(APIParams: { proteome_tags: string[], search_string?: string, min_state?: number } = { proteome_tags: [] }, useQueryOptions = {}) {

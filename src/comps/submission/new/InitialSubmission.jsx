@@ -278,7 +278,7 @@ useEffect(() => {
 
     /**
      * @description Sends the submission to the API. If the samples are not yet
-     * delivered to the facility the submission is created in the initiated state (-1),
+     * delivered to the facility the submission is created in the awaiting samples state (-10),
      * otherwise in the submitted state (0).
      * @param {Boolean} samplesSubmitted - True if the samples are ready and submitted to the facility.
      */
