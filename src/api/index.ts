@@ -38,7 +38,7 @@ import { symptomsModifyAPI, symptomsQueryAPI } from "./maintenance/symptoms";
 import { sparepartsModifyAPI, sparepartsQueryAPI } from "./maintenance/spareparts";
 import { proceduresModifyAPI, proceduresQueryAPI } from "./maintenance/procedures";
 import { externalserviceModifyAPI, externalserviceQueryAPI } from "./maintenance/externalservice";
-import { sampleCoreAPI, sampleCountAPI } from "./samples";
+import { sampleCoreAPI, sampleCountAPI, sampleProcessingStatesAPI } from "./samples";
 import { researchGroupsQueryAPI } from "./researchgroups";
 import { consortiumsAPI, pendingConsortiumShareRequestsAPI, consortiumMembershipRequestsAPI, consortiumTermsAPI } from "./consortiums";
 import { collaborationsAPI, messagesAPI } from "./collaborations";
@@ -148,7 +148,8 @@ export const api = {
     states: stateAPI,
     samples: {
         count: sampleCountAPI,
-        core : sampleCoreAPI
+        core : sampleCoreAPI,
+        processingStates : sampleProcessingStatesAPI
     },
     info: { 
         backend : backendInfoAPI,
