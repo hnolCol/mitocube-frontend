@@ -24,6 +24,7 @@ import { ResearchGroupTextByUser } from "@/comps/admin/researchgroup/ResearchGro
 import { SubmissionProtocolsView } from "./SubmissionProtocolView";
 import { SubmissionViewScore } from "@/comps/submission/view/SubmissionViewScore";
 import { ExportMarkdownButton } from "./ExportMarkdown";
+import { DownloadArchiveButton } from "./DownloadArchiveButton";
 import { ConsortiumShares } from "@/comps/submission/view/ConsortiumShares";
 import { ConsortiumShareStatus } from "@/comps/submission/view/ConsortiumShareStatus";
 import { SimilarSubmissions } from "./SimilarSubmissions";
@@ -66,6 +67,7 @@ function SubmissionOverview({ user_tag }) {
         <div style={{ overflowY: "scroll", height: "94vh", padding: "1rem" }} className="flex flex-column">
             <div className="flex justify-end align-center margin-right--little">
                 <ExportMarkdownButton {...{ submission_tag }}/>
+                <DownloadArchiveButton {...{ submission_tag, userRole: authenticationStatus?.role }}/>
                 <QuickAccessBar submission_tag={submission_tag} userRole={authenticationStatus?.role} />
             </div>
 
