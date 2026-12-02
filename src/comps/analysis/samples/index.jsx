@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { SamplesContainer } from "./SampleContainer";
 import { EditSubmissionSamplesDialog } from "./EditSampleDialog";
 import { SampleProcessingStateSelect } from "./SampleProcessingState";
+import { SubmissionProcessingStateStats } from "./ProcessingStateStats";
 import { isUserAtLeast, CURATOR_ROLE } from "@/comps/modularprocedures/Shared";
 import _ from "lodash";
 import { api } from "@/api";
@@ -138,6 +139,7 @@ export function SubmissionSamples() {
                         loading={isSettingState} onClick={applyProcessingState} />
                 </div>
             ) : null}
+            <SubmissionProcessingStateStats submission_tag={submission_tag} />
             <SamplesContainer
                 updateTrigger={updateTrigger}
                 submission_tag={submission_tag}
