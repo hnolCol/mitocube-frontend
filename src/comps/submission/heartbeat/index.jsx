@@ -9,6 +9,7 @@ import { getUserFullName } from "@/services/format/user";
 import { usePrefetchStateTexts, usePrefetchSampleStateTexts } from "@/api/orchestrated/states";
 import { RestrictedAreaCallout } from "../../core/base/callouts/RestrictedAreaCallout";
 import { WithSubmissionTitles } from "./WithSubmissionTitles";
+import { ProcessingStateSankey } from "./ProcessingStateSankey";
 
 const CURATOR_ROLE = 3; // must match UserRolesEnum.CURATOR in the backend
 const DONE_STATE = 40; // states >= 40 (done, active, published) count as done
@@ -384,10 +385,11 @@ function SubmissionHeartbeat({ userRole = 0 }) {
     // states of the samples (wet-lab processing between submitted and processed)
     const [mode, setMode] = useState("submissions");
     const isSampleMode = mode === "samples";
+    const isFlowMode = mode === "flows";
 
     const isCurator = _.isNumber(userRole) && userRole >= CURATOR_ROLE;
     const { data, isLoading, isError, error } = api.stats.submissionDurations.useGetSubmissionHeartbeat(
-        { days: OVERVIEW_DAYS }, { enabled: isCurator && !isSampleMode, staleTime: 0 }
+        { days: OVERVIEW_DAYS }, { enabled: isCurator && !isSampleMode && !isFlowMode, staleTime: 0 }
     );
     const {
         data: sampleData,
@@ -397,6 +399,7 @@ function SubmissionHeartbeat({ userRole = 0 }) {
     } = api.samples.processingStates.useGetSampleProcessingStateHeartbeat(
         { days: OVERVIEW_DAYS }, { enabled: isCurator && isSampleMode, staleTime: 0 }
     );
+
 
     const isTerminalForMode = isSampleMode ? isTerminalSampleState : isTerminalState;
     // both modes provide the same heartbeat shape; the sample entries are mapped onto
@@ -467,19 +470,22 @@ function SubmissionHeartbeat({ userRole = 0 }) {
 
     return (
         <div className="div--expand" style={{ padding: "1rem", overflowY: "auto" }}>
-            <h3>{isSampleMode ? "Sample Processing Heartbeat" : "Submission Heartbeat"}</h3>
+            <h3>{isFlowMode ? "Processing Flows" : isSampleMode ? "Sample Processing Heartbeat" : "Submission Heartbeat"}</h3>
             <p>
-                {isSampleMode
+                {isFlowMode
+                    ? "Facility-wide flow diagram (Sankey) of the sample processing states: where the samples enter the pipeline, how the cohort splits across the steps and the two terminal endpoints (cleaned up solution vs Evotips), where time is spent and where re-work happens."
+                    : isSampleMode
                     ? "Time trajectory of the samples and the time they stay in each processing state (the wet-lab processing between submitted and processed). The x axis ends today; hovering a segment shows the date the state was changed (referenced to today). The newest sample is at the top. Drag a rectangle on the bottom chart to visualize a specific time frame in both plots."
                     : "Time trajectory of the submissions and the time they stay in each submission state. The x axis ends today; hovering a segment shows the date the state was changed (referenced to today). The newest submission is at the top. Drag a rectangle on the bottom chart to visualize a specific time frame in both plots."}
             </p>
 
             <div className="flex flex--wrap center-items" style={{ gap: "1rem", marginBottom: "0.75rem" }}>
                 <ButtonGroup>
-                    <Button small active={!isSampleMode} onClick={() => setMode("submissions")}>Submissions</Button>
-                    <Button small active={isSampleMode} onClick={() => setMode("samples")}>Sample processing</Button>
+                    <Button small active={mode === "submissions"} onClick={() => setMode("submissions")}>Submissions</Button>
+                    <Button small active={mode === "samples"} onClick={() => setMode("samples")}>Sample processing</Button>
+                    <Button small active={mode === "flows"} onClick={() => setMode("flows")}>Processing flows</Button>
                 </ButtonGroup>
-                <span className="flex center-items" style={{ gap: "0.4rem" }}>
+                {isFlowMode ? null : <span className="flex center-items" style={{ gap: "0.4rem" }}>
                     Time window
                     <ButtonGroup>
                         {DAY_OPTIONS.map((d) => (
@@ -493,22 +499,26 @@ function SubmissionHeartbeat({ userRole = 0 }) {
                             </Button>
                         ))}
                     </ButtonGroup>
-                </span>
-                {_.isArray(brushedDomain) ? (
+                </span>}
+                {isFlowMode ? null : _.isArray(brushedDomain) ? (
                     <Button small icon="zoom-to-fit" text="Reset zoom" onClick={() => setBrushedDomain(null)} />
                 ) : null}
-                <Switch
+                {isFlowMode ? null : <Switch
                     label="Show completed projects"
                     checked={showCompleted}
                     onChange={(event) => setShowCompleted(event.currentTarget.checked)}
-                />
-                <Switch
+                />}
+                {isFlowMode ? null : <Switch
                     label="Circle size = sample count"
                     checked={sizeBySampleCount}
                     onChange={(event) => setSizeBySampleCount(event.currentTarget.checked)}
-                />
+                />}
             </div>
 
+            {isFlowMode ? (
+                <ProcessingStateSankey userRole={userRole} />
+            ) : (
+                <>
             <Card style={{ marginBottom: "0.75rem", padding: "0.5rem" }}>
                 <div className="flex flex--wrap center-items" style={{ gap: "2rem" }}>
                     <div>
@@ -570,8 +580,8 @@ function SubmissionHeartbeat({ userRole = 0 }) {
                     />
                 )
             ) : null}
+                </>
+            )}
         </div>
     );
 }
-
-export default SubmissionHeartbeat;
