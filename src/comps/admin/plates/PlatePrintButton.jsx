@@ -55,6 +55,7 @@ export function PlatePrintButton({ plate, disabled = false }) {
             `<tr><th>${escapeHtml(app.attribute_text)}</th><td>${escapeHtml(app.trait_text)}</td></tr>`).join("")
         const win = window.open("", "_blank", "width=1000,height=800")
         if (!win) return
+        win.document.open()
         win.document.write(`<!DOCTYPE html>
 <html>
 <head>
@@ -82,7 +83,7 @@ export function PlatePrintButton({ plate, disabled = false }) {
         @media print { body { margin: 0.5in; } }
     </style>
 </head>
-<body onload="window.print()">
+<body>
     <h1>Plate ${escapeHtml(plate.name)}</h1>
     <div class="meta">${plate.rows} × ${plate.columns} (${plate.rows * plate.columns} wells)
         ${plate.location ? ` · Location: ${escapeHtml(plate.location)}` : ""}
@@ -100,6 +101,8 @@ export function PlatePrintButton({ plate, disabled = false }) {
 </body>
 </html>`)
         win.document.close()
+        win.focus()
+        setTimeout(() => { try { win.print() } catch (e) { /* window closed by the user */ } }, 300)
     }
 
     return (
