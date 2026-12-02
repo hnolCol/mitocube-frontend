@@ -4,6 +4,7 @@ import _ from "lodash";
 import moment from "moment";
 import viz from "@mitocube/viz";
 import { Button, ButtonGroup, Card, Spinner, Switch, Callout } from "@blueprintjs/core";
+import { downloadSVG } from "@/services/downloads/svg";
 import { api } from "@/api";
 import { getUserFullName } from "@/services/format/user";
 import { usePrefetchStateTexts } from "@/api/orchestrated/states";
@@ -40,7 +41,11 @@ function getLaneRows(submissions, windowStart, windowEnd, showCompleted, now) {
     for (const submission of submissions) {
         const history = _.isArray(submission.history) ? submission.history : [];
         if (history.length === 0) continue;
-        const completedAt = _.get(history.find((event) => isTerminalState(event.state_tag)), "since", null);
+        // only submissions whose LAST state is terminal are completed: a submission
+        // that reached done and was reopened is open again and its current segment
+        // extends to the window end (today)
+        const lastEvent = _.last(history);
+        const completedAt = isTerminalState(lastEvent.state_tag) ? lastEvent.since : null;
         if (history[0].since > windowEnd) continue; // started after the window
         if (_.isNumber(completedAt) && completedAt < windowStart) continue; // finished before the window
         if (!showCompleted && _.isNumber(completedAt) && completedAt <= windowEnd) continue; // completion lies in the window
@@ -104,6 +109,29 @@ StateLegendEntry.propTypes = {
     state_tag: PropTypes.number.isRequired,
     colorOf: PropTypes.func.isRequired,
     nameOf: PropTypes.func.isRequired
+}
+
+/**
+ * @description Small download button that exports the chart svg with the given id as an
+ * svg file, like the SVGHeader download of the other charts.
+ */
+function ChartDownloadButton({ svgID, fileName }) {
+    return (
+        <div className="flex" style={{ justifyContent: "flex-end", padding: "0.1rem 0.5rem 0" }}>
+            <Button
+                small
+                minimal
+                icon="download"
+                text="SVG"
+                onClick={() => downloadSVG(document.getElementById(svgID), fileName)}
+            />
+        </div>
+    );
+}
+
+ChartDownloadButton.propTypes = {
+    svgID: PropTypes.string.isRequired,
+    fileName: PropTypes.string
 }
 
 /**
@@ -279,13 +307,13 @@ function SubmissionHeartbeatView({
     ]).sort((a, b) => a - b), [laneRows]);
     const { isReady, nameOf, colorOf } = usePrefetchStateTexts(stateTags);
     const now = useMemo(() => Date.now(), []);
-    // shared time domain of both charts so their x axes align exactly: the visualized
-    // window with a little padding on the right
+    // time domain of the top plot: exactly the visualized window - the right margin
+    // of the chart provides the breathing room at the today edge, so the axis ends
+    // exactly at today like the plotted segments
     const domain = useMemo(() => {
         const start = _.isFinite(windowStart) ? windowStart : now - days * 86400000;
         const end = _.isFinite(windowEnd) ? windowEnd : now;
-        const pad = Math.max((end - start) * 0.02, 2 * 86400000);
-        return [start, end + pad];
+        return [start, end];
     }, [windowStart, windowEnd, now, days]);
     // the bottom overview chart always shows the last year
     const overviewDomain = useMemo(() => [now - OVERVIEW_DAYS * 86400000, now], [now]);
@@ -323,6 +351,7 @@ function SubmissionHeartbeatView({
                 ))}
             </div>
             <Card style={{ marginBottom: "0.75rem", padding: "0.5rem" }}>
+                <ChartDownloadButton svgID="heartbeat-lane" fileName="submission-heartbeat.svg" />
                 <HeartbeatLaneChart
                     rows={laneRows}
                     width={chartWidth}
@@ -346,6 +375,7 @@ function SubmissionHeartbeatView({
             <h4>Submission overview (last {OVERVIEW_DAYS} days)</h4>
             <p>History of the number of submissions in each open state at a given day, showing the peaks of work. The x axis always spans the last {OVERVIEW_DAYS} days; the highlighted rectangle marks the time frame shown in the plot above - drag a new one to change it.</p>
             <Card style={{ padding: "0.5rem" }}>
+                <ChartDownloadButton svgID="heartbeat-cumulative" fileName="submission-heartbeat-overview.svg" />
                 <HeartbeatCumulativeChart
                     cumulative={cumulative}
                     width={chartWidth}
