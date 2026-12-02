@@ -18,7 +18,7 @@ const STATE_ORDER = [0, 10, 20, 30, 40];
 const CUMULATIVE_STATE_ORDER = [0, 10, 20, 30]; // done and later are excluded: the chart shows the peaks of work
 // sample processing states (heartbeat mode "samples"): the terminal endpoints cleaned up
 // (60) and on evotip (65) mean the samples are ready for LC-MS
-const SAMPLE_STATE_ORDER = [10, 20, 30, 40, 50, 60, 65];
+const SAMPLE_STATE_ORDER = [10, 20, 30, 40, 50, 55, 60, 65];
 const SAMPLE_CUMULATIVE_STATE_ORDER = [10, 20, 30, 40, 50]; // the terminal endpoints are excluded
 const isTerminalSampleState = (state_tag) => state_tag === 60 || state_tag === 65;
 const DAY_OPTIONS = [30, 90, 180, 365];
