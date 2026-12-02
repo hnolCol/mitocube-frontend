@@ -7,7 +7,7 @@ import { Button, ButtonGroup, Card, Spinner, Switch, Callout } from "@blueprintj
 import { downloadSVG } from "@/services/downloads/svg";
 import { api } from "@/api";
 import { getUserFullName } from "@/services/format/user";
-import { usePrefetchStateTexts } from "@/api/orchestrated/states";
+import { usePrefetchStateTexts, usePrefetchSampleStateTexts } from "@/api/orchestrated/states";
 import { RestrictedAreaCallout } from "../../core/base/callouts/RestrictedAreaCallout";
 import { WithSubmissionTitles } from "./WithSubmissionTitles";
 
@@ -16,6 +16,11 @@ const DONE_STATE = 40; // states >= 40 (done, active, published) count as done
 const isTerminalState = (state_tag) => state_tag >= DONE_STATE || state_tag < 0; // negative states (awaiting samples, canceled/failed) are terminal as well
 const STATE_ORDER = [0, 10, 20, 30, 40];
 const CUMULATIVE_STATE_ORDER = [0, 10, 20, 30]; // done and later are excluded: the chart shows the peaks of work
+// sample processing states (heartbeat mode "samples"): the terminal endpoints cleaned up
+// (60) and on evotip (65) mean the samples are ready for LC-MS
+const SAMPLE_STATE_ORDER = [10, 20, 30, 40, 50, 60, 65];
+const SAMPLE_CUMULATIVE_STATE_ORDER = [10, 20, 30, 40, 50]; // the terminal endpoints are excluded
+const isTerminalSampleState = (state_tag) => state_tag === 60 || state_tag === 65;
 const DAY_OPTIONS = [30, 90, 180, 365];
 const OVERVIEW_DAYS = 365; // the bottom overview chart always shows the last year
 const { HeartbeatLaneChart, HeartbeatCumulativeChart } = viz.charts.heartbeat;
@@ -36,7 +41,7 @@ function getStateChangeDateLabel(timestamp, now) {
  * (ending today) and the markers at the state-change dates. The newest submission is
  * the first row (top).
  */
-function getLaneRows(submissions, windowStart, windowEnd, showCompleted, now) {
+function getLaneRows(submissions, windowStart, windowEnd, showCompleted, now, isTerminal = isTerminalState) {
     const rows = [];
     for (const submission of submissions) {
         const history = _.isArray(submission.history) ? submission.history : [];
@@ -45,7 +50,7 @@ function getLaneRows(submissions, windowStart, windowEnd, showCompleted, now) {
         // that reached done and was reopened is open again and its current segment
         // extends to the window end (today)
         const lastEvent = _.last(history);
-        const completedAt = isTerminalState(lastEvent.state_tag) ? lastEvent.since : null;
+        const completedAt = isTerminal(lastEvent.state_tag) ? lastEvent.since : null;
         if (history[0].since > windowEnd) continue; // started after the window
         if (_.isNumber(completedAt) && completedAt < windowStart) continue; // finished before the window
         if (!showCompleted && _.isNumber(completedAt) && completedAt <= windowEnd) continue; // completion lies in the window
@@ -55,7 +60,7 @@ function getLaneRows(submissions, windowStart, windowEnd, showCompleted, now) {
         history.forEach((event, idx) => {
             const end = Math.min(idx + 1 < history.length ? history[idx + 1].since : windowEnd, windowEnd);
             if (event.since > windowEnd || end <= event.since || end <= windowStart) return;
-            const isDone = isTerminalState(event.state_tag);
+            const isDone = isTerminal(event.state_tag);
             segments.push({ state_tag: event.state_tag, start: event.since, end, faded: isDone });
             if (event.since >= windowStart && event.since <= windowEnd) {
                 markers.push({ state_tag: event.state_tag, since: event.since, faded: isDone });
@@ -257,11 +262,11 @@ LaneTooltipContent.propTypes = {
  * @description Tooltip content of the cumulative chart: the date and the number of
  * submissions in each state (up to done) on that day.
  */
-function CumulativeTooltipContent({ datum, nameOf }) {
+function CumulativeTooltipContent({ datum, nameOf, cumulativeStateOrder = CUMULATIVE_STATE_ORDER }) {
     return (
         <div>
             <div style={{ fontWeight: 600 }}>{moment(datum.date).format("DD.MM.YYYY")}</div>
-            {CUMULATIVE_STATE_ORDER.map((state_tag) => (
+            {cumulativeStateOrder.map((state_tag) => (
                 <div key={state_tag}>
                     {_.capitalize(nameOf(state_tag) || `State ${state_tag}`)}: {_.get(datum.counts, String(state_tag), 0)}
                 </div>
@@ -288,7 +293,9 @@ SubmissionHeartbeatView.propTypes = {
     selectedState: PropTypes.number,
     onSelectedStateChange: PropTypes.func,
     submissionTitleMap: PropTypes.object,
-    areTitlesReady: PropTypes.bool
+    areTitlesReady: PropTypes.bool,
+    stateTextsHook: PropTypes.func,
+    cumulativeStateOrder: PropTypes.array
 }
 
 /**
@@ -310,7 +317,9 @@ function SubmissionHeartbeatView({
     selectedState = null,
     onSelectedStateChange = undefined,
     submissionTitleMap = new Map(),
-    areTitlesReady = false
+    areTitlesReady = false,
+    stateTextsHook = usePrefetchStateTexts,
+    cumulativeStateOrder = CUMULATIVE_STATE_ORDER
 }) {
     // prefetch the texts of the main states and of every state actually present in
     // the lanes (e.g. paused or canceled submissions)
@@ -321,7 +330,7 @@ function SubmissionHeartbeatView({
             ..._.map(row.markers, "state_tag")
         ])
     ]).sort((a, b) => a - b), [laneRows]);
-    const { isReady, nameOf, colorOf } = usePrefetchStateTexts(stateTags);
+    const { isReady, nameOf, colorOf } = stateTextsHook(stateTags);
     const now = useMemo(() => Date.now(), []);
     // time domain of the top plot: exactly the visualized window - the right margin
     // of the chart provides the breathing room at the today edge, so the axis ends
@@ -409,11 +418,11 @@ function SubmissionHeartbeatView({
                     width={chartWidth}
                     domain={overviewDomain}
                     selection={[windowStart, windowEnd]}
-                    stateOrder={CUMULATIVE_STATE_ORDER}
+                    stateOrder={cumulativeStateOrder}
                     colorOf={colorOf}
                     tickFormat={tickFormat}
                     onBrushEnd={onBrushEnd}
-                    renderTooltip={(datum) => <CumulativeTooltipContent datum={datum} nameOf={nameOf} />}
+                    renderTooltip={(datum) => <CumulativeTooltipContent datum={datum} nameOf={nameOf} cumulativeStateOrder={cumulativeStateOrder} />}
                 />
             </Card>
             {areTitlesReady ? null : <div style={{ fontSize: "0.75rem", color: "#999999" }}>Loading submission titles ...</div>}
@@ -432,13 +441,41 @@ function SubmissionHeartbeat({ userRole = 0 }) {
     const [selectedState, setSelectedState] = useState(null);
     const [sizeBySampleCount, setSizeBySampleCount] = useState(false);
     const [brushedDomain, setBrushedDomain] = useState(null);
+    // the heartbeat can either track the states of the submissions or the processing
+    // states of the samples (wet-lab processing between submitted and processed)
+    const [mode, setMode] = useState("submissions");
+    const isSampleMode = mode === "samples";
 
     const isCurator = _.isNumber(userRole) && userRole >= CURATOR_ROLE;
     const { data, isLoading, isError, error } = api.stats.submissionDurations.useGetSubmissionHeartbeat(
-        { days: OVERVIEW_DAYS }, { enabled: isCurator, staleTime: 0 }
+        { days: OVERVIEW_DAYS }, { enabled: isCurator && !isSampleMode, staleTime: 0 }
+    );
+    const {
+        data: sampleData,
+        isLoading: isSampleDataLoading,
+        isError: isSampleDataError,
+        error: sampleDataError
+    } = api.samples.processingStates.useGetSampleProcessingStateHeartbeat(
+        { days: OVERVIEW_DAYS }, { enabled: isCurator && isSampleMode, staleTime: 0 }
     );
 
-    const now = useMemo(() => Date.now(), [data]);
+    const isTerminalForMode = isSampleMode ? isTerminalSampleState : isTerminalState;
+    // both modes provide the same heartbeat shape; the sample entries are mapped onto
+    // the row structure of the submissions (one row per sample)
+    const activeData = isSampleMode ? sampleData : data;
+    const activeEntries = useMemo(() => {
+        const entries = _.get(activeData, isSampleMode ? "samples" : "submissions", []);
+        if (!_.isArray(entries)) return [];
+        if (!isSampleMode) return entries;
+        return entries.map((sample) => ({
+            submission_tag: sample.sample_tag,
+            user_tag: null,
+            sample_count: 1,
+            history: _.isArray(sample.history) ? sample.history : []
+        }));
+    }, [activeData, isSampleMode]);
+
+    const now = useMemo(() => Date.now(), [activeData]);
     // the visualized window: the selected day window ending today, or the brushed range
     const windowStart = useMemo(
         () => (brushedDomain ? brushedDomain[0] : now - days * 86400000),
@@ -449,8 +486,8 @@ function SubmissionHeartbeat({ userRole = 0 }) {
         [brushedDomain, now]
     );
     const laneRows = useMemo(
-        () => _.isArray(data?.submissions) ? getLaneRows(data.submissions, windowStart, windowEnd, showCompleted, now) : [],
-        [data, windowStart, windowEnd, showCompleted, now]
+        () => getLaneRows(activeEntries, windowStart, windowEnd, showCompleted, now, isTerminalForMode),
+        [activeEntries, windowStart, windowEnd, showCompleted, now, isTerminalForMode]
     );
     // the lane plot can be filtered to the submissions whose state at the end of the
     // visualized window is the selected state (clicking a legend entry)
@@ -464,13 +501,12 @@ function SubmissionHeartbeat({ userRole = 0 }) {
     const laneTags = useMemo(() => visibleLaneRows.map((row) => row.tag), [visibleLaneRows]);
     // average time in days from submission to the first done (or later) state
     const { averageDaysToDoneDatabase, averageDaysToDoneWindow } = useMemo(() => {
-        const submissions = _.isArray(data?.submissions) ? data.submissions : [];
         const databaseDurations = [];
         const windowDurations = [];
-        submissions.forEach((submission) => {
-            const history = _.isArray(submission.history) ? submission.history : [];
+        activeEntries.forEach((entry) => {
+            const history = _.isArray(entry.history) ? entry.history : [];
             const start = _.get(history, [0, "since"]);
-            const doneAt = _.get(history.find((event) => isTerminalState(event.state_tag)), "since");
+            const doneAt = _.get(history.find((event) => isTerminalForMode(event.state_tag)), "since");
             if (!_.isFinite(start) || !_.isFinite(doneAt)) return;
             const durationDays = (doneAt - start) / 86400000;
             databaseDurations.push(durationDays);
@@ -480,9 +516,9 @@ function SubmissionHeartbeat({ userRole = 0 }) {
         });
         const mean = (values) => values.length > 0 ? _.round(_.mean(values), 1) : null;
         return { averageDaysToDoneDatabase: mean(databaseDurations), averageDaysToDoneWindow: mean(windowDurations) };
-    }, [data, windowStart, windowEnd]);
+    }, [activeEntries, windowStart, windowEnd, isTerminalForMode]);
     const cumulative = useMemo(() => {
-        const rows = (_.isArray(data?.cumulative) ? data.cumulative : []).map(
+        const rows = (_.isArray(activeData?.cumulative) ? activeData.cumulative : []).map(
             (row) => ({ date: moment.utc(row.date).valueOf(), counts: row.counts })
         );
         // extend the last day to now so the stacked area ends exactly at today
@@ -501,15 +537,18 @@ function SubmissionHeartbeat({ userRole = 0 }) {
 
     return (
         <div className="div--expand" style={{ padding: "1rem", overflowY: "auto" }}>
-            <h3>Submission Heartbeat</h3>
+            <h3>{isSampleMode ? "Sample Processing Heartbeat" : "Submission Heartbeat"}</h3>
             <p>
-                Time trajectory of the submissions and the time they stay in each submission state.
-                The x axis ends today; hovering a segment shows the date the state was changed
-                (referenced to today). The newest submission is at the top.
-                Drag a rectangle on the bottom chart to visualize a specific time frame in both plots.
+                {isSampleMode
+                    ? "Time trajectory of the samples and the time they stay in each processing state (the wet-lab processing between submitted and processed). The x axis ends today; hovering a segment shows the date the state was changed (referenced to today). The newest sample is at the top. Drag a rectangle on the bottom chart to visualize a specific time frame in both plots."
+                    : `Time trajectory of the submissions and the time they stay in each submission state. The x axis ends today; hovering a segment shows the date the state was changed (referenced to today). The newest submission is at the top. Drag a rectangle on the bottom chart to visualize a specific time frame in both plots.`}
             </p>
 
             <div className="flex flex--wrap center-items" style={{ gap: "1rem", marginBottom: "0.75rem" }}>
+                <ButtonGroup>
+                    <Button small active={!isSampleMode} onClick={() => setMode("submissions")}>Submissions</Button>
+                    <Button small active={isSampleMode} onClick={() => setMode("samples")}>Sample processing</Button>
+                </ButtonGroup>
                 <span className="flex center-items" style={{ gap: "0.4rem" }}>
                     Time window
                     <ButtonGroup>
@@ -543,45 +582,69 @@ function SubmissionHeartbeat({ userRole = 0 }) {
             <Card style={{ marginBottom: "0.75rem", padding: "0.5rem" }}>
                 <div className="flex flex--wrap center-items" style={{ gap: "2rem" }}>
                     <div>
-                        <div style={{ fontSize: "1.4rem", fontWeight: 600 }}>{_.isFinite(data?.total_submissions) ? data.total_submissions : "—"}</div>
-                        <div>total submissions in the database</div>
+                        <div style={{ fontSize: "1.4rem", fontWeight: 600 }}>{_.isFinite(activeData?.[isSampleMode ? "total_samples" : "total_submissions"]) ? activeData[isSampleMode ? "total_samples" : "total_submissions"] : "—"}</div>
+                        <div>{isSampleMode ? "total samples with processing states" : "total submissions in the database"}</div>
                     </div>
                     <div>
                         <div style={{ fontSize: "1.4rem", fontWeight: 600 }}>{averageDaysToDoneDatabase !== null ? `${averageDaysToDoneDatabase} d` : "—"}</div>
-                        <div>average time from submission to done (database)</div>
+                        <div>{isSampleMode ? "average processing time from arrival to ready (database)" : "average time from submission to done (database)"}</div>
                     </div>
                     <div>
                         <div style={{ fontSize: "1.4rem", fontWeight: 600 }}>{averageDaysToDoneWindow !== null ? `${averageDaysToDoneWindow} d` : "—"}</div>
-                        <div>average time from submission to done (finished in the window)</div>
+                        <div>{isSampleMode ? "average processing time from arrival to ready (finished in the window)" : "average time from submission to done (finished in the window)"}</div>
                     </div>
                     <div>
                         <div style={{ fontSize: "1.4rem", fontWeight: 600 }}>{visibleLaneRows.length}</div>
-                        <div>shown in the time window{_.isFinite(selectedState) ? " (state filtered)" : ""}</div>
+                        <div>{isSampleMode ? "samples shown in the time window" : "shown in the time window"}{_.isFinite(selectedState) ? " (state filtered)" : ""}</div>
                     </div>
                 </div>
             </Card>
 
-            {isLoading ? <Spinner /> : null}
-            {isError ? <Callout intent="danger" title="Could not load the heartbeat data">{_.get(error, "message", "")}</Callout> : null}
+            {isLoading || isSampleDataLoading ? <Spinner /> : null}
+            {isError || isSampleDataError ? (
+                <Callout intent="danger" title="Could not load the heartbeat data">
+                    {_.get(isSampleMode ? sampleDataError : error, "message", "")}
+                </Callout>
+            ) : null}
 
-            {_.isArray(data?.submissions) ? (
-                <WithSubmissionTitles
-                    Component={SubmissionHeartbeatView}
-                    submission_tags={laneTags}
-                    {...{
-                        laneRows: visibleLaneRows,
-                        minRows: laneRows.length,
-                        cumulative,
-                        days,
-                        windowStart,
-                        windowEnd,
-                        showCompleted,
-                        sizeBySampleCount,
-                        onBrushEnd: setBrushedDomain,
-                        selectedState,
-                        onSelectedStateChange: setSelectedState
-                    }}
-                />
+            {activeEntries.length > 0 ? (
+                isSampleMode ? (
+                    <SubmissionHeartbeatView
+                        {...{
+                            laneRows: visibleLaneRows,
+                            minRows: laneRows.length,
+                            cumulative,
+                            days,
+                            windowStart,
+                            windowEnd,
+                            showCompleted,
+                            sizeBySampleCount,
+                            onBrushEnd: setBrushedDomain,
+                            selectedState,
+                            onSelectedStateChange: setSelectedState,
+                            stateTextsHook: usePrefetchSampleStateTexts,
+                            cumulativeStateOrder: SAMPLE_CUMULATIVE_STATE_ORDER
+                        }}
+                    />
+                ) : (
+                    <WithSubmissionTitles
+                        Component={SubmissionHeartbeatView}
+                        submission_tags={laneTags}
+                        {...{
+                            laneRows: visibleLaneRows,
+                            minRows: laneRows.length,
+                            cumulative,
+                            days,
+                            windowStart,
+                            windowEnd,
+                            showCompleted,
+                            sizeBySampleCount,
+                            onBrushEnd: setBrushedDomain,
+                            selectedState,
+                            onSelectedStateChange: setSelectedState
+                        }}
+                    />
+                )
             ) : null}
         </div>
     );

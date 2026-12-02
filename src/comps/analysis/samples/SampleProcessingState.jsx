@@ -14,28 +14,33 @@ import { titleFormat } from "@/services/format/string"
  */
 export function SampleProcessingStateChip({ tag, state_tag = undefined }) {
 
-    const { data: states } = api.samples.processingStates.useGetSampleProcessingStates()
     const knownStateTag = _.isNumber(state_tag) ? state_tag : undefined
     const { data: fetchedStateTag } = api.samples.processingStates.useGetSampleProcessingState(
         { tag }, { enabled: _.isString(tag) && !_.isNumber(knownStateTag) }
     )
     const current_state_tag = _.isNumber(knownStateTag) ? knownStateTag : fetchedStateTag
 
-    if (!_.isNumber(current_state_tag)) return null
+    // the name and color are resolved via the separate state endpoints
+    // (/api/states/samples/{tag}/name and /color), like for the submission states
+    const { data: stateName } = api.states.useGetSampleStateName(
+        { tag: current_state_tag }, { enabled: _.isNumber(current_state_tag) }
+    )
+    const { data: color } = api.states.useGetSampleStateColor(
+        { tag: current_state_tag }, { enabled: _.isNumber(current_state_tag) }
+    )
 
-    const stateName = _.findKey(states, (state) => state.tag === current_state_tag)
-    const color = _.get(states, [stateName, "color"], "#9e9e9e")
+    if (!_.isNumber(current_state_tag) || !_.isString(stateName)) return null
 
     return <span style={{
         display: "inline-block",
         padding: "0.15rem 0.6rem",
         borderRadius: "1rem",
         color: "white",
-        backgroundColor: color,
+        backgroundColor: _.isString(color) ? color : "#9e9e9e",
         fontSize: "0.8rem",
         fontWeight: "bold"
     }}>
-        {stateName ? titleFormat(stateName) : `State ${current_state_tag}`}
+        {titleFormat(stateName)}
     </span>
 }
 
