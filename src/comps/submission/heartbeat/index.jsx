@@ -279,13 +279,13 @@ function SubmissionHeartbeatView({
     ]).sort((a, b) => a - b), [laneRows]);
     const { isReady, nameOf, colorOf } = usePrefetchStateTexts(stateTags);
     const now = useMemo(() => Date.now(), []);
-    // shared time domain of both charts so their x axes align exactly: the visualized
-    // window with a little padding on the right
+    // time domain of the top plot: exactly the visualized window - the right margin
+    // of the chart provides the breathing room at the today edge, so the axis ends
+    // exactly at today like the plotted segments
     const domain = useMemo(() => {
         const start = _.isFinite(windowStart) ? windowStart : now - days * 86400000;
         const end = _.isFinite(windowEnd) ? windowEnd : now;
-        const pad = Math.max((end - start) * 0.02, 2 * 86400000);
-        return [start, end + pad];
+        return [start, end];
     }, [windowStart, windowEnd, now, days]);
     // the bottom overview chart always shows the last year
     const overviewDomain = useMemo(() => [now - OVERVIEW_DAYS * 86400000, now], [now]);
