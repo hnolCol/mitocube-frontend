@@ -267,8 +267,8 @@ function SamplesAttributes({
 
     
     const selectedSampleTags = useMemo(
-        () => selectedRows.map(r => `${submission_tag}|${sampleNames[r]}`),
-        [selectedRows, submission_tag, sampleNames]
+        () => selectedRows.map(r => sampleNames[r]),
+        [selectedRows, sampleNames]
     );
 
     // attribute tags already assigned to a column - excluded from the header menus so an
