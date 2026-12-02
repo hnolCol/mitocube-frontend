@@ -229,16 +229,16 @@ function Runlist() {
                                 <div className="flex center-items justify-space-between margin-bottom--medium">
                                     <div>
                                         <h3 className="margin--none" style={{ fontSize: "1rem" }}>
-                                        {instrumentsText(activeRunlist) ?? "No instrument"} \u00b7 {activeRunlist.n_runs} runs
+                                        {instrumentsText(activeRunlist) ?? "No instrument"} · {activeRunlist.n_runs} runs
                                         </h3>
                                         <div className="text--muted" style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}>
-                                            {activeRunlist.n_plates} plate{activeRunlist.n_plates > 1 ? 's' : ''} \u2022
-                                            {activeRunlist.scrambled ? ' Scrambled' : ' Sequential'} \u2022
+                                            {activeRunlist.n_plates} plate{activeRunlist.n_plates > 1 ? 's' : ''} •
+                                            {activeRunlist.scrambled ? ' Scrambled' : ' Sequential'} •
                                             {activeRunlist.fractionated ? ` ${activeRunlist.n_fractions} fractions` : ' No fractionation'}
                                             {activeRunlist.aggregated_on ? ` \u2022 Pooled on ${activeRunlist.aggregated_on.replace(/^att_/, "")}` : ''}
                                         </div>
                                         <div className="text--muted" style={{ fontSize: "0.8rem" }}>
-                                            Created by {activeRunlist.user_firstname} {activeRunlist.user_lastname} \u2022 <CreatedAt createdat={activeRunlist.created_at} />                               </div>  
+                                            Created by {activeRunlist.user_firstname} {activeRunlist.user_lastname} • <CreatedAt createdat={activeRunlist.created_at} />                               </div>  
                                     </div>
                                     <div className="flex center-items">
                                         <button
