@@ -32,6 +32,7 @@ export function ProtocolPrintButtons({ protocol, markdownRef }) {
         const markdownHtml = _.isObject(markdownRef?.current) ? markdownRef.current.innerHTML : ""
         const win = window.open("", "_blank", "width=900,height=800")
         if (!win) return
+        win.document.open()
         win.document.write(`<!DOCTYPE html>
 <html>
 <head>
@@ -53,13 +54,15 @@ export function ProtocolPrintButtons({ protocol, markdownRef }) {
         @media print { body { margin: 0.5in; } }
     </style>
 </head>
-<body onload="window.print()">
+<body>
     <h1>Protocol: ${escapeHtml(protocol?.title)}</h1>
     <div class="meta">MitoCube protocol · Printed: ${new Date().toLocaleString()}</div>
     ${markdownHtml || "<p>No description available.</p>"}
 </body>
 </html>`)
         win.document.close()
+        win.focus()
+        setTimeout(() => { try { win.print() } catch (e) { /* window closed by the user */ } }, 300)
     }
 
     const handleDownloadMarkdown = () => {
