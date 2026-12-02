@@ -4,7 +4,7 @@ import _ from "lodash";
 import { SampleItem } from './SampleItem';
 
 
-export function SamplesContainer({ submission_tag, updateTrigger = undefined }) {
+export function SamplesContainer({ submission_tag, updateTrigger = undefined, selectable = false, selectedSampleTags = [], onToggleSelectSample = undefined }) {
     const { data: sample_tags, } = api.submissions.samples.useGetSubmissionSampleTags({ tag: submission_tag }, { enabled: _.isString(submission_tag), staleTime : 600000});
 
     return (
@@ -28,7 +28,8 @@ export function SamplesContainer({ submission_tag, updateTrigger = undefined }) 
                 }}
             >
                 {_.isArray(sample_tags) ? sample_tags.map((sample_tag, idx) => (
-                    <SampleItem key={`${sample_tag}_${idx}`} tag={sample_tag} submission_tag={submission_tag} updateTrigger={updateTrigger} />
+                    <SampleItem key={`${sample_tag}_${idx}`} tag={sample_tag} submission_tag={submission_tag} updateTrigger={updateTrigger}
+                            selectable={selectable} selected={selectedSampleTags.includes(sample_tag)} onToggleSelect={onToggleSelectSample} />
                 )) : null}
             </div>
         </div>)

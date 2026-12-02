@@ -7,6 +7,7 @@ import { Attribute } from "../../core/base/attributes/Attribute";
 import { SampleGenotype } from "./SampleGenotype";
 import { api } from "@/api";
 import { Comment } from "../../submission/comments/Comment";
+import { SampleProcessingStateChip } from "./SampleProcessingState";
 
 /**
  * SampleItem component to display individual sample information. 
@@ -18,7 +19,7 @@ import { Comment } from "../../submission/comments/Comment";
  * @returns {JSX.Element} The SampleItem component.
  */
 
-export function SampleItem({ tag, submission_tag, display_condition_applications = true, updateTrigger = undefined }) {
+export function SampleItem({ tag, submission_tag, display_condition_applications = true, updateTrigger = undefined, selectable = false, selected = false, onToggleSelect = undefined }) {
     const queryClient = useQueryClient();
     const [showComments, setShowComments] = useState(false);
     const [commentContent, setCommentContent] = useState("");
@@ -89,6 +90,9 @@ export function SampleItem({ tag, submission_tag, display_condition_applications
                 boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
                 opacity: excluded || lost ? 0.5 : 1,
             }}>
+            <div style={{ position: 'absolute', top: '8px', left: '8px' }}>
+                {selectable ? <Checkbox checked={selected} onChange={() => onToggleSelect(tag)} /> : null}
+            </div>
             <div style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
                 <Checkbox
                     checked={excluded}
@@ -103,6 +107,10 @@ export function SampleItem({ tag, submission_tag, display_condition_applications
             </div>
             {tag}
             {_.isObject(sample) && sample.text ? <div>{sample.text}</div> : null}
+
+            <div style={{ marginTop: "8px" }}>
+                <SampleProcessingStateChip tag={tag} />
+            </div>
 
             {lost ? (
                 <div style={{ marginTop: '8px' }}>
