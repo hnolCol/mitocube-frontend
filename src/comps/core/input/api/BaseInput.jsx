@@ -9,6 +9,30 @@ import { motion } from "framer-motion"
 import { HIGHLIGHT_COLOR } from "../../colors/colorPalette";
 
 
+/**
+ * A single selectable item in the dropdown. render_children may call the passed
+ * hide callback (e.g. when the item turns out to be inaccessible for the user)
+ * to remove the complete row including its button background.
+ */
+function BaseInputItem({ tag, render_children, selected, minimal, handleClick }) {
+    const [hidden, setHidden] = useState(false)
+
+    const hide = () => setHidden(true)
+
+    if (hidden) return null
+
+    return <motion.button
+        whileHover={{ backgroundColor: "#b6ccf5d8" }}
+        onClick={() => handleClick(tag)}
+        style={{ width: "100%" }}
+            className={`${minimal ? "basic-button--small" : "basic-button"}`}>
+            <div className="flex justify-start">
+                {selected ? <span style={{ marginRight: "0.5rem" }}>✓</span> : null}
+                {render_children(tag, { hide })}
+                </div>
+        </motion.button>
+}
+
 BaseInput.propTypes = {
     render_children: PropTypes.func.isRequired,
     api_hook: PropTypes.func.isRequired,
@@ -21,19 +45,9 @@ export function BaseInput({ render_children, api_hook, onSelect, selected_tags, 
     const [search, setSearch] = useState("")
     const search_string = useDebounce(search, 300)
     const { data: item_tags, } = api_hook({ search_string, ...api_hook_params }, { enabled: true })
-    const handleRenderItem = (tag, { handleClick, handleFocus, modifiers, query }) => {
+    const handleRenderItem = (tag, { handleClick }) => {
         return <div className="margin--tiny" key={tag}>
-                        
-            <motion.button
-                whileHover={{ backgroundColor: "#b6ccf5d8" }}
-                onClick={() => handleClick(tag)}
-                style={{ width: "100%" }}
-                    className={`${minimal ? "basic-button--small" : "basic-button"}`}>
-                    <div className="flex justify-start">
-                        {selected_tags.includes(tag) ? <span style={{ marginRight: "0.5rem" }}>✓</span> : null}
-                        {render_children(tag)}
-                        </div>
-            </motion.button>
+            <BaseInputItem {...{ tag, render_children, selected: selected_tags.includes(tag), minimal, handleClick }} />
             </div>
     }
     
