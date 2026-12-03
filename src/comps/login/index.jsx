@@ -173,8 +173,15 @@ function Login({setAuthenticationStatus, redirectedFrom = "/" , logoutReason, in
             <div className="flex flex-column center-items">  
             
                 <div className="margin-bottom--little">
-                    <Header text= { userHasMFAEnabled ? "Multi-Factor Authorization Code" : userLoginResponse.success && _.isString(userLoginResponse.token) ? "Verification Code" : "User Login" } />
+                    <Header text= { userLoginResponse.reverify_email ? "Verification Code (sent to your email)" : userHasMFAEnabled ? "Multi-Factor Authorization Code" : userLoginResponse.success && _.isString(userLoginResponse.token) ? "Verification Code" : "User Login" } />
                 </div>
+                {userLoginResponse.reverify_email ? (
+                    <div className="margin-bottom--little" style={{ maxWidth: "min(800px,70vw)" }}>
+                        <span className="color--grey">
+                            We sent a <strong>verification code to your registered email address</strong> to confirm you still have access to it.
+                        </span>
+                    </div>
+                ) : null}
                 {logoutReason === TOKEN_EXPIRED_DETAIL ? (
                     <div className="margin-bottom--little" style={{ maxWidth: "min(800px,70vw)" }}>
                         <span className="color--grey">
