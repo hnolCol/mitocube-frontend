@@ -97,6 +97,8 @@ function MinimalTextInputComponent({
                     padding: "3px 0",
                     fontSize: "0.75rem",
                     width: "12rem",
+                    maxWidth: "100%",
+                    minWidth: "2.5rem",
                     ...style
                 }}
             />
