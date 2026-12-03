@@ -70,7 +70,7 @@ export function SubmissionSequencesPage() {
 
     return <div className="padding--medium">
         <h3>Sequences</h3>
-        <p>Sequences that are not part of the proteome, for example a transgene without a UniProt entry. The same sequence is only stored once.</p>
+        <p>Sequences that are not part of the proteome, for example a transgene without a UniProt entry in the selected proteome or a human protein in a mouse background proteome.</p>
         {isLoading ? null : null}
         {isError ? <p>Sequences could not be loaded.</p> : null}
         {_.isArray(sequences) && sequences.length > 0 ?

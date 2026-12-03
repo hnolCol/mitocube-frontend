@@ -20,7 +20,6 @@ import { PlateCreateDialog } from "@/comps/admin/plates/PlateCreateDialog";
  */
 function getNumberOfSamples(submission, aggregate_on = undefined, n_fractions = 1) {
     const samplesAttributesToAggregate= _.has(aggregate_on,"tag") ? _.filter(_.keys(submission.samples_attributes), sampleAttr => sampleAttr === aggregate_on.tag) : []
-    //const samplesAttributesToAggregate = _.filter(_.keys(submission.samples_attributes), sampleAttr => _.isObject(aggregate_on) && sampleAttr.tag === aggregate_on.tag)
     const numberAggregatedSamples = samplesAttributesToAggregate.length > 0 ? _.values(submission.samples_attributes[aggregate_on.tag]).length : 0
     if (samplesAttributesToAggregate.length === 0 && n_fractions === 1) return submission.n_samples
     if (samplesAttributesToAggregate.length === 0) return submission.n_samples * n_fractions

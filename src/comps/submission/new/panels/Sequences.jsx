@@ -62,7 +62,7 @@ export function SequencesTab({ submission, setSubmission }) {
     return <div>
         <h3>Sequences</h3>
         <p>Add sequences that are not part of the proteome, for example a transgene without a UniProt entry.
-            Only amino acid characters (single letter code) are allowed. The same sequence is only stored once.</p>
+            Only amino acid characters (single letter code) are allowed.</p>
         {sequences.map((sequenceProps, sequenceIdx) => {
             return <Sequence key={`submission-sequence-${sequenceProps.id ?? sequenceIdx}`}
                 index={sequenceIdx}
