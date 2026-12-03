@@ -3,7 +3,7 @@ import { getRandomID } from "../../../../services/random"
 import _ from "lodash"
 
 const AMINO_ACID_PATTERN = /^[ACDEFGHIKLMNPQRSTVWY\s]+$/
-const normalizeSequence = (sequence) => _.isString(sequence) ? sequence.replace(/\s+/g, "").toUpperCase() : ""
+export const normalizeSequence = (sequence) => _.isString(sequence) ? sequence.replace(/\s+/g, "").toUpperCase() : ""
 
 export const isValidSequence = (sequence) => {
     const normalized = normalizeSequence(sequence)

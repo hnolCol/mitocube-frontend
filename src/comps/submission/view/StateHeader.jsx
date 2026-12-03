@@ -20,14 +20,14 @@ StateHeader.propTypes = {
  * @returns 
  */
 
-export function StateHeader({ tag, fullWidth = false }) {
+export function StateHeader({ tag, fullWidth = false, colorBackground = true, colorFontByState = false }) {
     const { data: stateName } = api.states.useGetStateName({ tag })
     const { data: stateColor } = api.states.useGetStateColor({ tag })
     if (!_.isString(stateName) || !_.isString(stateColor)) return null
     return <div className="submission__state__header"
         style={{
-            backgroundColor: stateColor,
-            color: isHexColorLight(stateColor) ? "black" : "white",
+            backgroundColor: colorBackground ? stateColor : "transparent",
+            color: colorFontByState ? stateColor : (isHexColorLight(stateColor) ? "black" : "white"),
             ...(fullWidth ? { width: "100%" } : null)
         }}>
         {titleFormat(stateName)}

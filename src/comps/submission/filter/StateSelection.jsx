@@ -1,9 +1,10 @@
 import _ from "lodash"
 import { motion } from "framer-motion"
-import { useState } from "react"
 import { isHexColorLight } from "../../../services/colors"
 import { Divider } from "@blueprintjs/core"
 import { api } from "@/api"
+import { PopoverNext, PopoverAnimation } from "@blueprintjs/core"
+import { StateHeader } from "../view/StateHeader"
 
 export function StateFilterButton({ tag, setSubmissionFilter, submissionFilter, onHoverStart }) {
 
@@ -55,9 +56,6 @@ export function StateFilterButton({ tag, setSubmissionFilter, submissionFilter, 
 
 
 export function StateSelection({ setSubmissionFilter, submissionFilter}) {
-    const [hoverState, setHoverState] = useState("")
-   
-
     const { data: submissionStates } = api.submissions.states.useGetStates()
     
 
@@ -66,11 +64,14 @@ export function StateSelection({ setSubmissionFilter, submissionFilter}) {
             <h4>States</h4>
             <div className="flex flex--wrap">
             {_.isArray(submissionStates) && submissionStates.map(state_tag => {
-                return <StateFilterButton
+                return <PopoverNext animation={PopoverAnimation.MINIMAL}
+                    interactionKind="hover" placement="top"
+                    content={<div style={{ minWidth: "100px", alignContent: "center" }} className="padding--little flex"><StateHeader tag={state_tag} colorBackground={false} colorFontByState={true} /></div>} key={state_tag}>
+                    <StateFilterButton
                     key={state_tag}
                     tag={state_tag}
-                    onHoverStart={setHoverState}
                     {...{ submissionFilter, setSubmissionFilter}} />
+                </PopoverNext>
             })}
                 {/* <div className="flex center-items margin-left--little">
                     <div>{isSuccess && hoverState ? `${titleFormat(states.states_inv[hoverState])} ${_.has(data, hoverState) ? `(${data[hoverState].submission_count})` : ""}` : null}</div>
