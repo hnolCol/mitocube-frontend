@@ -102,11 +102,15 @@ function TraitWithValueInputComponent({
                     className="flex center-items padding--tiny cursor--default div--round margin-right--tiny"
                     whileHover={{ backgroundColor: backgroundColor === "#466688" ? "#313030" : "#efefef" }}>
                 
-                    <div className="flex center-items" >
+                    <div className="flex flex-column" style={{ width: "100%" }}>
                         {attributeIsSuccess ?
                             !attribute.allow_input ?
-                                <div className="flex flex-column" style={{ width: "100%", marginRight: "1rem" }}>
-                                    <div><strong>{trait.text}</strong></div>
+                                <div className="flex flex-column" style={{ width: "100%" }}>
+                                    <div className="flex center-items justify-space-between" style={{ width: "100%" }}>
+                                        <div><strong>{trait.text}</strong></div>
+                                        {_.isFunction(onRemove) ?
+                                            <RemoveButton fontColor={fontColor} onRemove={(e) => onRemove([{ "tag": attribute_tag, "type": "attribute", "id" : referenceID }, { "tag": trait_tag, "type": "trait", "id": referenceID }], [rowIndex], referenceID)} /> : null}
+                                    </div>
                                     {hasChildren ?
                                         <TraitChildren
                                             children_tags={children} {...{
@@ -122,7 +126,8 @@ function TraitWithValueInputComponent({
                                             highlight,
                                         }} /> : null}
                         </div> : 
-                            <div className="flex flex-column" style={{ width: "100%", marginRight: "1rem" }}>
+                            <div className="flex center-items justify-space-between" style={{ width: "100%" }}>
+                                <div className="flex center-items" style={{ width: "100%" }}>
                                 <AttributeTraitInput
                                     track_path={traitPath}
                                     selection={selection}
@@ -136,15 +141,13 @@ function TraitWithValueInputComponent({
                                     handleTraitValueInput={handleTraitValueInput}
                                     handleSingleTraitSelection={handleTraitSelection} />
                                 </div>
+                                {_.isFunction(onRemove) ?
+                                    <RemoveButton fontColor={fontColor} onRemove={(e) => onRemove([{ "tag": attribute_tag, "type": "attribute", "id" : referenceID }, { "tag": trait_tag, "type": "trait", "id": referenceID }], [rowIndex], referenceID)} /> : null}
+                            </div>
                         
                         : null}
                         
                     </div>
-                    {_.isFunction(onRemove) ?
-                            <div style={{ paddingLeft: "0.5rem", paddingRight: "0.5rem", position: "absolute", right: 0, top : 2}}>
-                                <RemoveButton fontColor={fontColor} onRemove={(e) => onRemove([{ "tag": attribute_tag, "type": "attribute", "id" : referenceID }, { "tag": trait_tag, "type": "trait", "id": referenceID }], [rowIndex], referenceID)} />
-                            </div>
-                            : null}
                 </motion.div> : null }
         </div>
     )

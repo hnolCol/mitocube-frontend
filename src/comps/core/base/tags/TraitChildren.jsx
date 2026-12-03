@@ -67,10 +67,12 @@ TraitChildren.propTypes = {
  * @returns 
  */
 export function TraitChildren({ children_tags, onChildrenSelection, getSelectionByPath, path, selectedRows, rowIndex, index = 0, onRemove, referenceID, displayChildrenUponSelection = true, selected_proteome_tags = [], highlight = false}) {
+    const useGrid = _.isArray(children_tags) && children_tags.length > 1
     return (<div style={highlight ? { color: "#fff" } : undefined}>
         {
             _.isArray(children_tags) && children_tags.length ?
-                children_tags.map(tag => <TraitChildSelection
+                <div style={useGrid ? { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(11rem, 1fr))", columnGap: "0.5rem" } : undefined}>
+                {children_tags.map(tag => <TraitChildSelection
                     key={tag}
                     attribute_tag={tag}
                     onSelection={onChildrenSelection}
@@ -85,7 +87,9 @@ export function TraitChildren({ children_tags, onChildrenSelection, getSelection
                         displayChildrenUponSelection,
                         selected_proteome_tags,
                         highlight
-                    }} />)
+                    }} />)}
+                : null}
+                </div>
                 : null
         }
     </div>)
@@ -239,9 +243,6 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
             <div style={{marginLeft : `${index * 8}px`}}>
                 {attribute.allow_input ?
                     <div className='flex flex-column'>
-                        <div>
-                        </div>
-
                         <div className='flex center-items'>
 
                             {attribute_tag === "att_protein" ?
@@ -293,7 +294,7 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
 
             
                         
-                        <motion.div  style={{marginTop : "0.1rem", paddingTop : "0.5rem", width : "100%", backgroundColor : "transparent", color : highlight ? "#fff" : undefined, borderRadius : "0.2rem", marginBottom : "0.5rem", paddingLeft : "0.5rem", paddingRight : "0.5rem"}}>
+                        <motion.div  style={{marginTop : "0.1rem", paddingTop : "0.1rem", width : "100%", backgroundColor : "transparent", color : highlight ? "#fff" : undefined, borderRadius : "0.2rem", marginBottom : "0.25rem", paddingLeft : "0.25rem", paddingRight : "0.25rem"}}>
                             <TraitInput
                                 attribute_tag={attribute_tag}
                                 highlight={highlight}
