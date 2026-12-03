@@ -10,12 +10,12 @@ export const patsAPI = hooks.authorization.pats.createPATsAPI(apiClient);
 
 // Session endpoints backed by the HttpOnly auth cookies.
 async function refreshSession() {
-  const res = await apiClient.post(`/auth/refresh`);
+  const res = await apiClient.post(`/auth/token/refresh`);
   return res.data;
 }
 
 async function logoutSession() {
-  const res = await apiClient.post(`/auth/logout`);
+  const res = await apiClient.post(`/auth/token/logout`);
   return res.data;
 }
 
