@@ -39,7 +39,7 @@ export function createApiClient({ baseURL, getToken }) {
   const refreshSession = () => {
     if (!refreshPromise) {
       refreshPromise = instance
-        .post("/auth/refresh")
+        .post("/auth/token/refresh")
         .finally(() => {
           refreshPromise = null;
         });
@@ -69,7 +69,7 @@ export function createApiClient({ baseURL, getToken }) {
         detail === TOKEN_EXPIRED_DETAIL &&
         config &&
         !config.__retriedAfterRefresh &&
-        !(config.url || "").includes("/auth/refresh")
+        !(config.url || "").includes("/auth/token/refresh")
       ) {
         try {
           await refreshSession();
