@@ -70,6 +70,81 @@ const getDynamicColumnWidths = (containerWidth, groupings, hiddenColumns) => {
         ADD_COLUMN_WIDTH,
     ];
 };
+
+// Row heights are derived from the selection data instead of measuring the rendered DOM:
+// Blueprint's virtualized table mounts/unmounts cells while scrolling, and measuring
+// heights on every mount feeds back into the table layout, which makes scrolling jump.
+// Data-derived heights only change when the user edits data, never while scrolling.
+const DEFAULT_ROW_HEIGHT = 60
+const TRAIT_ROW_PX = 22
+const INPUT_ROW_PX = 30
+const TRAIT_BLOCK_MARGIN_PX = 4
+const NESTED_BLOCK_PX = 8
+const CELL_BASE_PX = 10
+const GENOTYPE_TAG_PX = 90
+const GENOTYPE_ROW_PX = 24
+
+// cache key ignoring the per-row reference id so bulk-pasted identical subtrees share one computation
+const getTraitBlockCacheKey = (traitNode) =>
+    `${traitNode.tag}|${traitNode.value ?? ""}|${(_.isArray(traitNode.children) ? traitNode.children : [])
+        .map(c => `${c.type}|${c.tag}|${c.value ?? ""}|${c.type === "trait" ? `[${getTraitBlockCacheKey(c)}]` : ""}`)
+        .join(";")}`
+
+// a compact child-attribute item renders as one input line and can share a grid row with
+// another compact item; items with nested trait subtrees render full width
+const isCompactChildItem = (childAttribute) => {
+    const traits = _.isArray(childAttribute.children) ? childAttribute.children.filter(c => c.type === "trait") : []
+    if (traits.length === 0) return true
+    return traits.every(t => t.value !== undefined && !(_.isArray(t.children) && t.children.some(c => c.type === "attribute")))
+}
+
+const getChildItemHeight = (childAttribute, cache) => {
+    const traits = _.isArray(childAttribute.children) ? childAttribute.children.filter(c => c.type === "trait") : []
+    if (traits.length === 0) return INPUT_ROW_PX
+    return traits.reduce((sum, trait) => sum + getTraitBlockHeight(trait, cache), 0)
+}
+
+// two-column grid: consecutive compact items share a row (the taller wins),
+// full-width items flush the pending pair and occupy their own row
+const getChildItemsHeight = (childAttributes, cache) => {
+    let total = 0
+    let pendingCompact = 0
+    childAttributes.forEach(childAttribute => {
+        if (isCompactChildItem(childAttribute)) {
+            if (pendingCompact > 0) {
+                total += Math.max(pendingCompact, getChildItemHeight(childAttribute, cache))
+                pendingCompact = 0
+            } else {
+                pendingCompact = getChildItemHeight(childAttribute, cache)
+            }
+        } else {
+            total += pendingCompact + getChildItemHeight(childAttribute, cache)
+            pendingCompact = 0
+        }
+    })
+    return total + pendingCompact
+}
+
+const getTraitBlockHeight = (traitNode, cache) => {
+    const cacheKey = getTraitBlockCacheKey(traitNode)
+    const cached = cache.get(cacheKey)
+    if (cached !== undefined) return cached
+
+    const ownRow = traitNode.value !== undefined ? INPUT_ROW_PX : TRAIT_ROW_PX
+    const childAttributes = _.isArray(traitNode.children) ? traitNode.children.filter(c => c.type === "attribute") : []
+    const height = childAttributes.length > 0
+        ? ownRow + getChildItemsHeight(childAttributes, cache) + NESTED_BLOCK_PX
+        : ownRow
+
+    cache.set(cacheKey, height)
+    return height
+}
+
+const getAttributeCellHeight = (attributeNode, cache) => {
+    const traits = _.isArray(attributeNode?.children) ? attributeNode.children.filter(c => c.type === "trait") : []
+    if (traits.length === 0) return 0
+    return traits.reduce((sum, trait) => sum + getTraitBlockHeight(trait, cache) + TRAIT_BLOCK_MARGIN_PX, 0) + CELL_BASE_PX
+}
 const getGroupingInfoByColumnIndex = (columnIndex, groupings) => groupings[getSampleAttrIndex(columnIndex)];
 const getGroupingAttributeByColumnIndex = (columnIndex, groupings) => getGroupingInfoByColumnIndex(columnIndex, groupings);
 
@@ -317,36 +392,32 @@ function SamplesAttributes({
 
     const [containerRef, containerWidth] = useContainerWidth()
 
-    const [rowHeights, setRowHeights] = useState({})
-
-    const updateRowHeight = useCallback((rowIndex, columnIndex, element) => {
-        setRowHeights(currentHeights => {
-            if (!element) {
-                if (currentHeights[rowIndex]?.[columnIndex] === undefined) return currentHeights
-                const nextHeights = { ...currentHeights }
-                delete nextHeights[rowIndex][columnIndex]
-                return nextHeights
-            }
-
-            const requiredHeight = Math.max(60, element.scrollHeight + 8)
-            if (currentHeights[rowIndex]?.[columnIndex] === requiredHeight) return currentHeights
-
-            const nextHeights = { ...currentHeights }
-            nextHeights[rowIndex] = { ...nextHeights[rowIndex], [columnIndex]: requiredHeight }
-            return nextHeights
-        })
-    }, [])
-
+    // row heights are derived from the selection data (see estimator above the component),
+    // so they never change while scrolling - only when the user edits data
     // Blueprint requires rowHeights to contain exactly one entry per table row.
     const tableRowHeights = useMemo(
-        () => Array.from(
-            { length: sampleNames.length },
-            (_, rowIndex) => {
-                const cellHeights = Object.values(rowHeights[rowIndex] ?? {})
-                return cellHeights.length > 0 ? Math.max(...cellHeights) : 60
-            }
-        ),
-        [rowHeights, sampleNames.length]
+        () => {
+            const genotypeColumnWidth = Math.max(_.nth(columnWidths, 2) ?? 0, 1)
+            const traitBlockCache = new Map()
+            return Array.from(
+                { length: sampleNames.length },
+                (_, rowIndex) => {
+                    const genotypeTags = _.isArray(genotypes?.[rowIndex]) ? genotypes[rowIndex] : []
+                    const genotypeHeight = genotypeTags.length > 0
+                        ? Math.max(1, Math.ceil((genotypeTags.length * GENOTYPE_TAG_PX) / genotypeColumnWidth)) * GENOTYPE_ROW_PX + CELL_BASE_PX
+                        : 0
+                    const attributeHeights = groupings.map((attribute_tag, attrIdx) => {
+                        if (!_.isString(attribute_tag) || attribute_tag.length === 0) return 0
+                        if (isAttributeColumnHidden(attrIdx, groupings, hiddenColumns)) return 0
+                        const row = attributeTable[rowIndex]
+                        const attributeNode = _.isArray(row) ? row.find(p => p.type === "attribute" && p.tag === attribute_tag) : undefined
+                        return getAttributeCellHeight(attributeNode, traitBlockCache)
+                    })
+                    return Math.max(DEFAULT_ROW_HEIGHT, genotypeHeight, ...attributeHeights)
+                }
+            )
+        },
+        [attributeTable, columnWidths, genotypes, groupings, hiddenColumns, sampleNames.length]
     )
 
 
@@ -490,7 +561,6 @@ function SamplesAttributes({
         if (!_.isArray(cellData)) return <Cell key={cellKey}></Cell>
         return <Cell key={cellKey} style={{ width: "100%", padding: 0 }}>
             <div
-                ref={(element) => updateRowHeight(rowIndex, columnIndex, element)}
                 className="flex cellContentInner">
                 {cellData.map(child => {
                     return <div
@@ -525,7 +595,6 @@ function SamplesAttributes({
         selectedRows,
         selected_proteome_tags,
         submission_tag,
-        updateRowHeight,
     ])
 
 
