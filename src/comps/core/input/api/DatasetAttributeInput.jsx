@@ -217,7 +217,7 @@ const collectSelectedTraitPairs = (nodes, attribute_tag = undefined, acc = []) =
     return acc
 }
 export function AttributesInput({
-        min_state = 5,
+        min_state = 50,
         min_search_string_length = 0, //set to 0 if you want to search without any string... (E.g. getting all)
         handleTraitSelection,
         showSelection = true, 
