@@ -662,7 +662,7 @@ function SamplesAttributes({
                     defaultColumnWidth={300}
                     minColumnWidth={minColumnWidth}
                     columnWidths={columnWidths}
-                    selection={selectedRegions}
+                    selectedRegions={selectedRegions}
                     onSelection={handleSelection}
                     selectedRegionTransform={selectedRegionTransform}>
                     <Column
