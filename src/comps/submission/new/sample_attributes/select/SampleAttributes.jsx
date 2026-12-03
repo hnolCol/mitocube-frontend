@@ -430,7 +430,8 @@ function SamplesAttributes({
                 ...FIXED_COLUMN_WIDTHS,
                 ...groupings.map((_, idx) => isAttributeColumnHidden(idx, groupings, hiddenColumns) ? HIDDEN_COLUMN_WIDTH : dynamicWidth),
                 ADD_COLUMN_WIDTH,
-            ].map((width, columnIndex) => userColumnWidths[getGridColumnKey(columnIndex, groupings)] ?? width)
+            // a user-resized width only wins while it is larger than the calculated width
+            ].map((width, columnIndex) => Math.max(width, userColumnWidths[getGridColumnKey(columnIndex, groupings)] ?? 0))
         },
         [containerWidth, groupings, hiddenColumns, userColumnWidths]
     )
