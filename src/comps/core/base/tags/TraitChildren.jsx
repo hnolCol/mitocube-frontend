@@ -71,7 +71,7 @@ export function TraitChildren({ children_tags, onChildrenSelection, getSelection
     return (<div style={highlight ? { color: "#fff" } : undefined}>
         {
             _.isArray(children_tags) && children_tags.length ?
-                <div style={useGrid ? { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(11rem, 1fr))", columnGap: "0.5rem" } : undefined}>
+                <div style={useGrid ? { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", columnGap: "0.5rem" } : undefined}>
                 {children_tags.map(tag => <TraitChildSelection
                     key={tag}
                     attribute_tag={tag}
@@ -90,9 +90,6 @@ export function TraitChildren({ children_tags, onChildrenSelection, getSelection
                     }} />)}
                     </div>
                 : null}
-                {/* </div>
-                : null
-        } */}
     </div>)
 }
 
