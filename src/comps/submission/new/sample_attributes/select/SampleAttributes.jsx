@@ -198,6 +198,7 @@ function SamplesAttributes({
     clearAttributeTableByRowIndex,
     rerenderTableDependency = 0,
     onReplicateChange,
+    onPasteReplicates,
     replicates = [],
     numberReplicates = 0,
     genotypes,
@@ -338,7 +339,7 @@ function SamplesAttributes({
             case 0:
                 return <Menu><MenuItem text="Samples names" disabled={true} /></Menu>
             case 1:
-                return <ReplicateMenu {...{ numberReplicates, onReplicateChange, selectedRows }} />;
+                return <ReplicateMenu {...{ numberReplicates, onReplicateChange, onPasteReplicates, selectedRows }} />;
             case 2:
                 return <GenotypeContextMenu {...{ genotypes, selectedRows, handleGenotypeSelection, clearGenotypeColumn, copiedRows, onPaste: onPasteRowsInGenotype, onCopy: () => setCopiedRows(selectedRows), onRepeat: onRepeatRowsInGenotype }} />;
             default: {
@@ -399,6 +400,7 @@ function SamplesAttributes({
         numberReplicates,
         onPasteRowsInAttribute,
         onPasteRowsInGenotype,
+        onPasteReplicates,
         onRepeatRowsInGenotype,
         onPasteValuesInAttribute,
         onReplicateChange,

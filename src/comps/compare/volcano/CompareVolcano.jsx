@@ -8,6 +8,7 @@ import { useGetSubmissionsByProteome } from "@/api/orchestrated/submissionsByPro
 import { usePrefetchVolcanoData } from "@/api/orchestrated/volcanoData"
 import { BaseInput } from "@/comps/core/input/api/BaseInput"
 import { SubmissionTitle } from "@/comps/submission/view/SubmissionTitle"
+import { SubmissionItemTitle } from "@/comps/core/input/api/SubmissionInput"
 import { ConditionApplicationSelection } from "@/comps/core/base/attribute_selection/Pairwise"
 import { PersistentCollapse } from "@/comps/core/base/collapse/Collapse"
 import { ConditionApplicationsView } from "@/comps/core/base/condition_applications/ConditionApplicationView"
@@ -63,14 +64,14 @@ function PanelSetup({ panel, index, referenceTag, referenceProteomes, isFetching
             {restrictToReference ?
                 <BaseInput
                     selected_tags={_.isString(panel.submission_tag) ? [panel.submission_tag] : []}
-                    render_children={(tag) => <SubmissionTitle tag={tag} showCopyToClipboard={false} showEdit={false} />}
+                    render_children={(tag, { hide }) => <SubmissionItemTitle tag={tag} hide={hide} />}
                     api_hook={useGetSubmissionsByProteome}
                     api_hook_params={{ proteome_tags: referenceProteomes, min_state: 50 }}
                     onSelect={handleSelectSubmission}
                     placeholder={_.isString(panel.submission_tag) ? panel.submission_tag : "Select submission (same proteome)..."} /> :
                 <BaseInput
                     selected_tags={_.isString(panel.submission_tag) ? [panel.submission_tag] : []}
-                    render_children={(tag) => <SubmissionTitle tag={tag} showCopyToClipboard={false} showEdit={false} />}
+                    render_children={(tag, { hide }) => <SubmissionItemTitle tag={tag} hide={hide} />}
                     api_hook={api.submissions.query.useGetSubmissionByQuery}
                     api_hook_params={{ group_by_state: false, limit: 50, min_state: 50 }}
                     onSelect={handleSelectSubmission}

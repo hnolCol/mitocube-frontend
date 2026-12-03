@@ -9,7 +9,7 @@ import _ from "lodash"
 import { api } from "@/api"
 import useDebounce from "../../../../../../hooks/useDebounce"
 
-const parseClipboardValues = (text) => {
+export const parseClipboardValues = (text) => {
     return text
         .split(/\r?\n/)
         .map(line => line.split(/\t|\s*,\s*/)[0].trim())
