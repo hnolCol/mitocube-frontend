@@ -182,13 +182,16 @@ function AuthorsEditor({ submission_tag, users, onClose }) {
  * email. 
  *  * @returns 
  */
-export function AuthorList({ submission_tag, emailSubject = "" }) {
-    
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend
 
+export function AuthorList({ submission_tag, emailSubject = "", user_tag, userRole }) {
     const { data: users, isLoading, isFetching } = api.submissions.users.useGetSubmissionUsers({ tag: submission_tag })
     const { data: viewer_tags } = api.submissions.users.useGetSubmissionViewers({ tag: submission_tag }, { enabled: _.isString(submission_tag), staleTime: 30000, retry: false })
+    const { data: owner_tag } = api.submissions.users.useGetSubmissionOwner({ tag: submission_tag }, { enabled: _.isString(submission_tag), retry: false })
     const [isEditOpen, setIsEditOpen] = useState(false)
     const [isViewerOpen, setIsViewerOpen] = useState(false)
+    // only the owner of the submission or a curator may change owner/collaborators (backend enforced)
+    const canEdit = owner_tag === user_tag || (_.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= CURATOR_ROLE)
     const n_users = _.isArray(users) ? users.length : 0
     const n_viewers = _.isArray(viewer_tags) ? viewer_tags.length : 0
     return (
@@ -210,6 +213,7 @@ export function AuthorList({ submission_tag, emailSubject = "" }) {
                 )
                 }) : null}
 
+            {canEdit ?
                 <Popover
                     isOpen={isEditOpen}
                     onInteraction={setIsEditOpen}
@@ -223,7 +227,7 @@ export function AuthorList({ submission_tag, emailSubject = "" }) {
                     }
                 >
                     <Button minimal small icon="edit" onClick={() => setIsEditOpen(true)} />
-                </Popover>
+                </Popover> : null}
             </div>
         </div>
     )

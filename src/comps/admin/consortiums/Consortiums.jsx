@@ -76,9 +76,10 @@ export function AdminConsortium({ userRole = 0 }) {
                 text="Membership requests"
                 onClick={() => setIsMembershipRequestsDialogOpen(true)} /> : null}
 
-        <ConsortiumView
+            <ConsortiumView
             refetchTrigger={refetchTrigger}
             isCurator={isCurator}
+            userRole={userRole}
             setEditGroupsDialog={setEditGroupsDialog}
             setEditUsersDialog={setEditUsersDialog}
             setSubmissionsDialog={setSubmissionsDialog} />
@@ -96,20 +97,22 @@ export function AdminConsortium({ userRole = 0 }) {
  * @param {Function} props.setSubmissionsDialog Setter for the submissions dialog state
  * @returns {JSX.Element} The consortium list view.
  */
-export function ConsortiumView({ refetchTrigger, isCurator, setEditGroupsDialog, setEditUsersDialog, setSubmissionsDialog }) {
+export function ConsortiumView({ refetchTrigger, isCurator, userRole = 0, setEditGroupsDialog, setEditUsersDialog, setSubmissionsDialog }) {
     const { searchString, setSearchString, debounced, limit, setLimit } = useSearchParamState({ limitOptions: LIMIT_OPTIONS })
 
     const { data: all_consortium_tags, refetch: refetchAll } = api.consortiums.useGetConsortiums(
         { limit, search_string: debounced || undefined },
         { enabled: isCurator, staleTime: 0 }
     )
+    // always fetched: membership decides whether the submissions of a consortium may be viewed
     const { data: my_consortium_tags, refetch: refetchMine } = api.consortiums.useGetUserConsortiums(
         { limit: undefined },
-        { enabled: !isCurator, staleTime: 0 }
+        { staleTime: 0 }
     )
 
     const consortium_tags = isCurator ? all_consortium_tags : my_consortium_tags
     const refetch = isCurator ? refetchAll : refetchMine
+    const memberConsortiumTags = _.isArray(my_consortium_tags) ? my_consortium_tags : []
 
     useEffect(() => {
         if (refetchTrigger !== undefined) {
@@ -139,6 +142,8 @@ export function ConsortiumView({ refetchTrigger, isCurator, setEditGroupsDialog,
             <ConsortiumContainer
                 tags={consortium_tags}
                 canEditGroups={isCurator}
+                userRole={userRole}
+                memberConsortiumTags={memberConsortiumTags}
                 setEditGroupsDialog={setEditGroupsDialog}
                 setEditUsersDialog={setEditUsersDialog}
                 setSubmissionsDialog={setSubmissionsDialog}

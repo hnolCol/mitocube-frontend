@@ -78,21 +78,27 @@ function CollaboratorRow({ submission_tag, user_tag, onInvalidate }) {
 }
 
 CollaborationRequests.propTypes = {
-    submission_tag: PropTypes.string.isRequired
+    submission_tag: PropTypes.string.isRequired,
+    user_tag: PropTypes.string,
+    userRole: PropTypes.oneOfType([PropTypes.number, PropTypes.string])
 }
+
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend
 
 /**
  * @description Shows the access requests of a submission (pending and already decided
  * ones) and allows the submission owner, a head (PI) of the owner's research group or
  * a curator to approve or deny pending requests. On approval the requesting user (or
  * all members of the requested research group) becomes a read-only viewer. Below the
- * requests, collaborators can be added by the creator/curator and both collaborators
- * and viewers are listed with a remove-access action (backend enforced).
+ * requests, collaborators can be added by the creator/curator (backend enforced); the
+ * read-only viewers granted via explore requests are managed in the viewers dialog.
  * @param {Object} props
  * @param {String} props.submission_tag Submission tag
+ * @param {String} [props.user_tag] Tag of the current user
+ * @param {Number|String} [props.userRole] Role of the current user
  * @returns {JSX.Element} The submission access requests panel.
  */
-export function CollaborationRequests({ submission_tag }) {
+export function CollaborationRequests({ submission_tag, user_tag, userRole }) {
     const queryClient = useQueryClient()
     const [newCollaborator, setNewCollaborator] = useState(null)
     const { data: requests, isLoading, isError } = api.collaborations.useGetSubmissionCollaborationRequests(
@@ -101,9 +107,11 @@ export function CollaborationRequests({ submission_tag }) {
     const { data: collaborator_tags, isLoading: isLoadingCollaborators } = api.submissions.users.useGetSubmissionCollaborators(
         { tag: submission_tag }, { enabled: _.isString(submission_tag), staleTime: 30000, retry: false }
     )
-    const { data: viewer_tags, isLoading: isLoadingViewers } = api.submissions.users.useGetSubmissionViewers(
-        { tag: submission_tag }, { enabled: _.isString(submission_tag), staleTime: 30000, retry: false }
+    const { data: owner_tag } = api.submissions.users.useGetSubmissionOwner(
+        { tag: submission_tag }, { enabled: _.isString(submission_tag), retry: false }
     )
+    // only the owner of the submission or a curator can add collaborators (backend enforced)
+    const canAddCollaborator = owner_tag === user_tag || (_.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= CURATOR_ROLE)
     const { mutate: addCollaborators, isPending: isAdding } = api.submissions.users.useSetSubmissionCollaborators({ onSuccess: invalidate })
     function invalidate() {
         queryClient.invalidateQueries({ queryKey: ["getSubmissionCollaborationRequests"] })
@@ -142,6 +150,7 @@ export function CollaborationRequests({ submission_tag }) {
             Collaborators get read-only access and are informed about the state of this submission.
             Only the creator or a curator can add them here (backend enforced).
         </p>
+        {canAddCollaborator ?
         <div className="flex align-center margin--little" style={{ gap: "0.4rem" }}>
             <div style={{ flex: 1 }}>
                 <UserInput
@@ -158,27 +167,12 @@ export function CollaborationRequests({ submission_tag }) {
                 loading={isAdding}
                 disabled={!_.isString(newCollaborator)}
                 onClick={handleAddCollaborator} />
-        </div>
+        </div> : null}
         {isLoadingCollaborators ? <div className="flex center-items padding--medium"><Spinner size={20} /></div> :
             !_.isArray(collaborator_tags) || collaborator_tags.length === 0 ?
                 <div className="padding--little font-size--small">No collaborators for this submission.</div> :
                 <div className="flex flex-column">
                     {collaborator_tags.map(tag => <CollaboratorRow
-                        key={tag}
-                        submission_tag={submission_tag}
-                        user_tag={tag}
-                        onInvalidate={invalidate} />)}
-                </div>}
-        <h3>Viewers (read-only, via explore request)</h3>
-        <p className="font-size--small">
-            Users that got read-only access through an approved explore access request. The creator,
-            the head (PI) of the creators research group and curators can remove the access here.
-        </p>
-        {isLoadingViewers ? <div className="flex center-items padding--medium"><Spinner size={20} /></div> :
-            !_.isArray(viewer_tags) || viewer_tags.length === 0 ?
-                <div className="padding--little font-size--small">No viewers for this submission.</div> :
-                <div className="flex flex-column">
-                    {viewer_tags.map(tag => <CollaboratorRow
                         key={tag}
                         submission_tag={submission_tag}
                         user_tag={tag}

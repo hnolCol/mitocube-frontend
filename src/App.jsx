@@ -482,7 +482,7 @@ function App() {
             <Route path="/admin/spareparts" element={<AdminSparepart userRole={authenticationStatus.role} />} />
             <Route path="/admin/procedure" element={<AdminProcedure userRole={authenticationStatus.role} />} />
             <Route path="/admin/externalservice" element={<AdminExternalService userRole={authenticationStatus.role} />} />
-            <Route path="/admin/annotations" element={<AdminAnnotations />} />
+            <Route path="/admin/annotations" element={<AdminAnnotations userRole={authenticationStatus.role} />} />
             <Route path="/admin/news" element={<NewsManagement {...{ authenticationStatus }} />} />
              <Route path="/admin/protocols" element={<AdminProtocols />} />
              <Route path="/admin/externalresources" element={<AdminExternalResources />} />
@@ -545,7 +545,7 @@ function App() {
         </Routes>
         </PolicyGate>
         <PendingConsortiumShareRequestDialog />
-        <PendingCollaborationRequestDialog />
+        <PendingCollaborationRequestDialog userRole={authenticationStatus.role} />
       </div>
     </div>
   );

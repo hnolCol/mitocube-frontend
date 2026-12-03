@@ -630,7 +630,8 @@ function OutgoingCollaborationRequestRow({ request }) {
 }
 
 PendingRequestsTab.propTypes = {
-    canDecide: PropTypes.bool
+    canDecide: PropTypes.bool,
+    canDecideShareRequests: PropTypes.bool
 }
 
 /**
@@ -641,10 +642,12 @@ PendingRequestsTab.propTypes = {
  * Incoming and outgoing collaboration requests are split by whether the requested submission
  * belongs to one of the users groups (per the shared submissions overview).
  * @param {Object} props
- * @param {Boolean} [props.canDecide=true] True if the current user may approve/deny requests
+ * @param {Boolean} [props.canDecide=true] True if the current user may approve/deny collaboration requests
+ * @param {Boolean} [props.canDecideShareRequests] True if the current user is the head (PI) of the
+ * owners research group and may approve/deny consortium share requests (PI-only, backend enforced)
  * @returns {JSX.Element} The pending requests tab.
  */
-function PendingRequestsTab({ canDecide = true }) {
+function PendingRequestsTab({ canDecide = true, canDecideShareRequests = canDecide }) {
     const queryClient = useQueryClient()
     const { data: overview } = api.researchgroups.useGetMySharedSubmissionsOverview(
         {}, { staleTime: 30000, retry: false }
@@ -688,7 +691,7 @@ function PendingRequestsTab({ canDecide = true }) {
         </Callout>
         <h5 className="margin-top--little font-weight--bold font-size--large">Consortium share requests ({shareRequests.length})</h5>
         {isLoading ? <div className="flex center-items padding--little"><Spinner size={16} /></div>
-            : <PendingConsortiumShareRequestsList isDialogTitle={true} readOnly={!canDecide} />}
+            : <PendingConsortiumShareRequestsList isDialogTitle={true} readOnly={!canDecideShareRequests} />}
         <h5 className="margin-top--little font-weight--bold font-size--large">Collaboration requests to your group ({incoming.length})</h5>
         {isLoading ? <div className="flex center-items padding--little"><Spinner size={16} /></div>
             : incoming.length === 0
@@ -777,7 +780,7 @@ export function ConsortiumSharingButton({ user_tag, user_role }) {
                     onChange={setActiveTab}
                     renderActiveTabPanelOnly={false}>
                     {isPlOrAbove && <Tab id="terms" title="Share terms" panel={<ConsortiumTermsTab user_tag={user_tag} />} />}
-                    <Tab id="requests" title="Pending requests" panel={<PendingRequestsTab canDecide={isPlOrAbove} />} />
+                    <Tab id="requests" title="Pending requests" panel={<PendingRequestsTab canDecide={isPlOrAbove} canDecideShareRequests={isHead === true} />} />
                     <Tab id="report" title="Sharing report" panel={<SharedSubmissionsReportTab canDecide={isPlOrAbove} />} />
                     {isPlOrAbove && <Tab id="explore" title="Explore visibility" panel={<ConsortiumExploreTab user_tag={user_tag} />} />}
                     {isPlOrAbove && <Tab id="permissions" title="Permissions" panel={<CollaborationPermissionsFlow />} />}

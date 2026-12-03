@@ -7,7 +7,9 @@ import { PendingConsortiumShareRequestsList } from "@/comps/submission/view/Pend
 /**
  * @description Dialog that shows pending consortium share requests once after login
  * if the logged-in user is a research group head (PI) with pending requests.
- * The backend endpoint returns pending requests only for heads/curators.
+ * Only the head (PI) of the owners research group can approve/deny share requests
+ * (backend enforced), so group curators without PI status never see this popup;
+ * they see the requests read-only in the sharing dialog instead.
  */
 export function PendingConsortiumShareRequestDialog() {
     const [isOpen, setIsOpen] = useState(false)
@@ -15,13 +17,16 @@ export function PendingConsortiumShareRequestDialog() {
     const { data: pendingRequests, isLoading, isSuccess } = api.consortiumShareRequests.useGetPendingConsortiumShareRequests(
         {}, { staleTime: 0, retry: false }
     )
+    const { data: isHead, isLoading: headIsLoading } = api.researchgroups.useGetMyIsHead(
+        {}, { staleTime: 300000, retry: false }
+    )
     useEffect(() => {
-        if (!hasShown.current && isSuccess && _.isArray(pendingRequests) && pendingRequests.length > 0) {
+        if (!hasShown.current && isHead === true && isSuccess && _.isArray(pendingRequests) && pendingRequests.length > 0) {
             hasShown.current = true
             setIsOpen(true)
         }
-    }, [isSuccess, pendingRequests])
-    if (isLoading || !_.isArray(pendingRequests) || pendingRequests.length === 0) return null
+    }, [isHead, isSuccess, pendingRequests])
+    if (isLoading || headIsLoading || isHead !== true || !_.isArray(pendingRequests) || pendingRequests.length === 0) return null
     return <Dialog
         isOpen={isOpen}
         title="Pending consortium share requests"

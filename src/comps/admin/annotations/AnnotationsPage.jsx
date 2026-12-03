@@ -2,7 +2,7 @@ import { useState } from "react"
 import { AnnotationGroupSearch } from "./AnnotationGroupSearch"
 import { AnnotationsList } from "./AnnotationsList"
 
-export function AnnotationsPage() {
+export function AnnotationsPage({ userRole = 0 }) {
   const [selectedGroup, setSelectedGroup] = useState(null)
   return (
     <div
@@ -27,6 +27,7 @@ export function AnnotationsPage() {
         <AnnotationGroupSearch
           selectedGroup={selectedGroup}
           onSelectGroup={setSelectedGroup}
+          userRole={userRole}
         />
       </div>
       <div

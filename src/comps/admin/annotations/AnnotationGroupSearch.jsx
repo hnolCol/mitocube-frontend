@@ -4,7 +4,7 @@ import useDebounce from "../../../hooks/useDebounce";
 import { AnnotationGroupContainer } from "./AnnotationGroupContainer";
 import { AddAnnotationGroupDialog } from "./AddAnnotationGroupDialog";
 
-export function AnnotationGroupSearch({ selectedGroup, onSelectGroup }) {
+export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole = 0 }) {
   const [search, setSearch] = useState("");
   const debounced = useDebounce(search, 300);
   const [groups, setGroups] = useState([]);
@@ -71,6 +71,7 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup }) {
           tags={groups}
           selectedGroup={selectedGroup}
           onSelectGroup={onSelectGroup}
+          userRole={userRole}
         />
       </div>
   

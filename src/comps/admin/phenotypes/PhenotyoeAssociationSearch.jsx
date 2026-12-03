@@ -1,5 +1,5 @@
 import { api } from "@/api"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import _ from "lodash"
 import { useSearchParamState } from "../../../hooks/useSearchParamState"
 import { Loading } from "@/comps/core/base/states/Loading"
@@ -19,6 +19,10 @@ export function PhenotypeAssociationSearch() {
     )
 
     useState(() => {
+        if (isSuccess && _.isArray(tags)) setTagsToDisplay(tags)
+    }, [isSuccess, _.join(tags)])
+    
+    useEffect(() => {
         if (isSuccess && _.isArray(tags)) setTagsToDisplay(tags)
     }, [isSuccess, _.join(tags)])
 

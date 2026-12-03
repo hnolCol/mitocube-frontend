@@ -5,12 +5,14 @@ const consortiumsAPI = hooks.consortiums.createConsortiumsAPI(apiClient);
 
 const {
     useGetMyPendingShareRequests,
+    useGetMyFiledPendingShareRequests,
     useApproveConsortiumShareRequest,
     useDenyConsortiumShareRequest
 } = consortiumsAPI;
 
 export const pendingConsortiumShareRequestsAPI = {
     useGetPendingConsortiumShareRequests: (APIParams = {}, useQueryOptions = {}) => useGetMyPendingShareRequests(useQueryOptions),
+    useGetMyFiledPendingConsortiumShareRequests: (APIParams = {}, useQueryOptions = {}) => useGetMyFiledPendingShareRequests(useQueryOptions),
     useApproveConsortiumShareRequest,
     useDenyConsortiumShareRequest
 }

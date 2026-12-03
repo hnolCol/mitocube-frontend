@@ -6,12 +6,19 @@ import { useState } from "react"
 import { EditAnnotationGroupDialog } from "./EditAnnotationGroupDialog"   
 import { CreatedAt } from "@/comps/core/metrics/CreatedAt"
 
-export function AnnotationGroupItem({ tag, onClick, isSelected }) {
+const ADMIN_ROLE = 4 // must match UserRolesEnum.ADMIN in the backend; editing/updating annotation groups requires admin rights
+
+export function AnnotationGroupItem({ tag, onClick, isSelected, userRole = 0 }) {
     const [isEditOpen, setIsEditOpen] = useState(false)                 
+    const canManage = _.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= ADMIN_ROLE
 
     const { data: group, isSuccess, refetch } = api.annotations.queryAnnotations.useGetAnnotationGroupByTag(
         { tag },
         { enabled: _.isString(tag) }
+    );
+    const { data: creator } = api.users.core.useGetPublicUserByTag(
+        { tag: group?.created_by },
+        { enabled: isSuccess && _.isString(group?.created_by), staleTime: 300000 }
     );
     const { data: count } = api.annotations.queryAnnotations.useGetAnnotationGroupCount(
         { tag },
@@ -21,9 +28,12 @@ export function AnnotationGroupItem({ tag, onClick, isSelected }) {
 
     if (!isSuccess) return null;
 
+    const creatorName = _.isObject(creator)
+        ? _.compact([creator.firstname, creator.lastname]).join(" ")
+        : group.created_by
     const hoverContent = group.created_at && group.created_by ? (
         <div style={{ fontSize: "0.75rem" }}>
-            Created by {group.created_by}<br />
+            Created by {creatorName}<br />
             <CreatedAt createdat={group.created_at} />
         </div>
     ) : null;
@@ -48,6 +58,7 @@ export function AnnotationGroupItem({ tag, onClick, isSelected }) {
                     onSuccess={refetch}
                 />
 
+                {canManage ?
                 <div style={{ float: "right", display: "flex", gap: "0.4rem" }}>
                     <Button
                         className="basic-button"
@@ -70,7 +81,7 @@ export function AnnotationGroupItem({ tag, onClick, isSelected }) {
                   >
                       Update
                   </Button>
-                </div>
+                </div> : null}
 
                 <strong>{group.text}</strong>
                 <div style={{ fontSize: "0.75rem", color: "#666" }}>{group.description}</div>
