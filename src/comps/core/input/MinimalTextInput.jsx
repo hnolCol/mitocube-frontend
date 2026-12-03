@@ -77,7 +77,7 @@ function MinimalTextInputComponent({
     };
 
     return (
-        <div style={{ display: "flex", alignItems: "center" }}>
+        <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
             {prefix && (
                 <span style={{ marginRight: "4px", fontSize: "0.75rem", color: highlight ? "#fff" : "#888" }}>
                     {prefix}
@@ -96,9 +96,9 @@ function MinimalTextInputComponent({
                     background: "transparent",
                     padding: "3px 0",
                     fontSize: "0.75rem",
-                    width: "12rem",
+                    width: "6rem",
                     maxWidth: "100%",
-                    minWidth: "2.5rem",
+                    minWidth: "2rem",
                     ...style
                 }}
             />
