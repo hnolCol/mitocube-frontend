@@ -95,9 +95,9 @@ ConsortiumShares.propTypes = {
  * @param {String} props.submission_tag Submission tag
  * @returns {JSX.Element|null} The consortium sharing panel.
  */
-export function ConsortiumShares({ submission_tag }) {
+export function ConsortiumShares({ submission_tag, user_tag, userRole }) {
     return <div className="container--shadow padding--little margin-top--little" style={{ maxWidth: "min(50vw,800px)", minWidth: "max(20vw,600px)" }}>
-        <ConsortiumShareSection submission_tag={submission_tag} />
+        <ConsortiumShareSection submission_tag={submission_tag} user_tag={user_tag} userRole={userRole} />
     </div>
 }
 
@@ -118,7 +118,7 @@ ConsortiumShareSection.propTypes = {
  * @param {Boolean} [props.showHeader=true] Whether to show the section header and description
  * @returns {JSX.Element|null} The consortium sharing section.
  */
-export function ConsortiumShareSection({ submission_tag, showHeader = true }) {
+export function ConsortiumShareSection({ submission_tag, showHeader = true, user_tag, userRole }) {
     const queryClient = useQueryClient()
     const { data: userConsortiums, isLoading: isConsortiumsLoading } = api.consortiums.useGetUserConsortiums({}, { staleTime: 300000 })
     const { data: pendingConsortiumTags, isLoading: isPendingLoading } = api.consortiums.useGetPendingConsortiumShares(
@@ -127,8 +127,15 @@ export function ConsortiumShareSection({ submission_tag, showHeader = true }) {
     const { data: pendingTermsConsortiums, isLoading: isTermsLoading } = api.consortiumTerms.useGetUserConsortiumsWithPendingTerms(
         {}, { staleTime: 60000, retry: false }
     )
+    const { data: owner_tag, isLoading: ownerIsLoading } = api.submissions.users.useGetSubmissionOwner(
+        { tag: submission_tag }, { enabled: _.isString(submission_tag), retry: false }
+    )
+    // only the owner of the submission or a curator can share it with a consortium (backend enforced)
+    const canShare = owner_tag === user_tag || (_.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= 3)
     const consortiumTags = _.isArray(userConsortiums) ? userConsortiums : []
     const pendingTermsTags = _.isArray(pendingTermsConsortiums) ? pendingTermsConsortiums : []
+    if (ownerIsLoading) return null
+    if (!canShare) return null
     if (!isConsortiumsLoading && consortiumTags.length === 0) return null
 
     const invalidate = () => {

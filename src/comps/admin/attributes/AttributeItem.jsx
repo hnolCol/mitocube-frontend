@@ -54,6 +54,7 @@ export function AdminAttributeItem({ tag, onEditClick }) {
                         {attribute.text}
                     </span>
                     <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+                        {_.isFunction(onEditClick) ?
                         <button
                             className="basic-button--small"
                             title="Edit this attribute"
@@ -63,7 +64,7 @@ export function AdminAttributeItem({ tag, onEditClick }) {
                             }}
                         >
                             Edit
-                        </button>
+                        </button> : null}
                         <button
                             className="basic-button--small"
                             title="Show the traits of this attribute"

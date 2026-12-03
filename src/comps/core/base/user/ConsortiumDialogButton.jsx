@@ -28,8 +28,22 @@ export function ConsortiumDialogButton({ userTag, userRole = 0 }) {
     const { data: userConsortiums, isLoading } = api.consortiums.useGetUserConsortiums(
         {}, { staleTime: 300000, retry: false }
     )
+    const { data: pendingShareRequests } = api.consortiumShareRequests.useGetPendingConsortiumShareRequests(
+        {}, { staleTime: 60000, retry: false }
+    )
+    const { data: pendingMembershipRequests } = api.consortiumMembershipRequests.useGetMyPendingConsortiumMembershipRequests(
+        {}, { staleTime: 60000, retry: false }
+    )
+    const { data: pendingTerms } = api.consortiumTerms.useGetPendingConsortiumTerms(
+        {}, { staleTime: 60000, retry: false }
+    )
     if (isLoading) return null
     if (!_.isArray(userConsortiums) || userConsortiums.length === 0) return null
+
+    // pending status: pending share requests, membership requests and terms agreements
+    const pendingCount = (_.isArray(pendingShareRequests) ? pendingShareRequests.length : 0)
+        + (_.isArray(pendingMembershipRequests) ? pendingMembershipRequests.length : 0)
+        + (_.isArray(pendingTerms) ? pendingTerms.length : 0)
 
     return <>
         <div className="flex flex-column justify-center margin--little">
@@ -37,7 +51,8 @@ export function ConsortiumDialogButton({ userTag, userRole = 0 }) {
                 minimal={true}
                 small={true}
                 icon="diagram-tree"
-                text="Consortium"
+                intent={pendingCount > 0 ? "warning" : "none"}
+                text={pendingCount > 0 ? `Consortium (${pendingCount} pending)` : "Consortium"}
                 onClick={() => setIsOpen(true)} />
         </div>
         <Dialog

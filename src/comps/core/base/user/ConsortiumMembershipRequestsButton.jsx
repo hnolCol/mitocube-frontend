@@ -196,7 +196,13 @@ export function ConsortiumMembershipRequestsButton({ userTag, userRole = 0 }) {
 
 export function ConsortiumMembershipRequestsContent({ userTag, userRole = 0 }) {
     const queryClient = useQueryClient()
-    const canDecideRequests = userRole >= 2
+    const { data: isHead, isLoading: headIsLoading } = api.researchgroups.useGetMyIsHead(
+        {}, { staleTime: 300000, retry: false }
+    )
+    // only the head (PI) of a research group or a curator may accept/deny membership requests;
+    // group curators see them read-only
+    const canDecideRequests = isHead === true || (_.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= 3)
+    const isGroupCuratorOrAbove = _.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= 2
     const { data: userConsortiums, isLoading: consortiumsIsLoading, isSuccess } = api.consortiums.useGetUserConsortiums(
         {}, { staleTime: 300000, retry: false }
     )
@@ -216,7 +222,7 @@ export function ConsortiumMembershipRequestsContent({ userTag, userRole = 0 }) {
         queryClient.invalidateQueries({ queryKey: ["getConsortiumUsers"] })
     }
 
-    if (consortiumsIsLoading || requestsIsLoading) return <div className="flex center-items padding--medium"><Spinner size={20} /></div>
+    if (consortiumsIsLoading || requestsIsLoading || headIsLoading) return <div className="flex center-items padding--medium"><Spinner size={20} /></div>
     if (!isSuccess || !_.isArray(pendingRequests)) return null
     if (consortiumTags.length === 0) return null
 
@@ -242,12 +248,12 @@ export function ConsortiumMembershipRequestsContent({ userTag, userRole = 0 }) {
                     </div> : null}
             </div>) :
             <div className="font-size--small padding--little">No pending requests.</div>}
-        <h4>{canDecideRequests ? "Manage members" : "Request membership changes"}</h4>
+        <h4>{isGroupCuratorOrAbove ? "Manage members" : "Request membership changes"}</h4>
         <p className="font-size--smallest">
             Group curators and heads (PIs) can add members of their research groups
             directly to the consortium and remove them again. Standard users can
             request to join or leave for themselves; the requests are decided by the
-            group curators and heads (PIs) of the research groups. Only members of a
+            head (PI) of the research group or a curator. Only members of a
             consortium can access its shared submissions.
         </p>
         {consortiumTags.map(consortium_tag => <ConsortiumMembers

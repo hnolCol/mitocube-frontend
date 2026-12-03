@@ -38,13 +38,15 @@ PendingCollaborationRequestsList.propTypes = {
  * @description Lists the pending access requests the current user can approve
  * (submission owner, head (PI) of the owner's research group or curator). On approval
  * the requesting user (or all members of the requested research group) becomes a
- * read-only viewer of the submission. Returns nothing visible if there are no pending
- * requests (unless used inside a dialog).
+ * read-only viewer of the submission. Requests filed on submissions of other research
+ * groups are excluded here; they are only listed in the sharing dialog, since they are
+ * decided by the head (PI) of the owning group. Returns nothing visible if there are no
+ * pending requests (unless used inside a dialog).
  */
 export function PendingCollaborationRequestsList({ isDialogTitle = false }) {
     const queryClient = useQueryClient()
-    const { data: pendingRequests, isLoading, isError } = api.collaborations.useGetPendingCollaborationRequests(
-        {}, { staleTime: 30000, refetchInterval: 60000, refetchOnWindowFocus: true, retry: false }
+    const { data: pendingRequests, isLoading, isError } = useIncomingPendingCollaborationRequests(
+        { staleTime: 30000, refetchInterval: 60000, refetchOnWindowFocus: true, retry: false }
     )
     const invalidate = () => {
         queryClient.invalidateQueries({ queryKey: ["getPendingCollaborationRequests"] })

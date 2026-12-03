@@ -1,6 +1,5 @@
 import { Dialog, DialogBody } from "@blueprintjs/core";
 import _ from "lodash";
-import { useState } from "react";
 import { api } from "@/api";
 import { SubmissionLink } from "@/comps/core/links/Submission";
 
@@ -29,18 +28,20 @@ export function ConsortiumSubmissionsDialog({ isOpen, tag, title, onClose }) {
 
 /**
  * @description Displays the number of submissions shared with a consortium and opens the
- * list of submissions on demand.
+ * list of submissions on demand. The count is only clickable for members of the consortium
+ * (only they may view the shared submissions).
  * @param {Object} props
  * @param {String} props.tag Consortium tag
+ * @param {Boolean} [props.canView=true] Whether the current user is a member of the consortium
  * @param {Function} props.onShowSubmissions Callback to open the submissions dialog
  * @returns {JSX.Element} The submission count metric.
  */
-export function ConsortiumSubmissionsCount({ tag, onShowSubmissions }) {
+export function ConsortiumSubmissionsCount({ tag, canView = true, onShowSubmissions }) {
     const { data: submission_tags, isSuccess } = api.consortiums.useGetConsortiumSubmissions({ tag }, { enabled: _.isString(tag) })
-    const [showButton] = useState(true)
-    return <div onClick={(e) => { e.stopPropagation(); if (_.isFunction(onShowSubmissions) && isSuccess && _.isArray(submission_tags) && submission_tags.length > 0) onShowSubmissions() }}>
-        <span style={{ cursor: isSuccess && _.isArray(submission_tags) && submission_tags.length > 0 ? "pointer" : "default" }}>
-            Submissions : {isSuccess && _.isArray(submission_tags) ? submission_tags.length : "..."}{showButton && isSuccess && _.isArray(submission_tags) && submission_tags.length > 0 ? " (click to view)" : ""}
+    const canOpen = canView && isSuccess && _.isArray(submission_tags) && submission_tags.length > 0
+    return <div onClick={(e) => { e.stopPropagation(); if (_.isFunction(onShowSubmissions) && canOpen) onShowSubmissions() }}>
+        <span style={{ cursor: canOpen ? "pointer" : "default" }}>
+            Submissions : {isSuccess && _.isArray(submission_tags) ? submission_tags.length : "..."}{canOpen ? " (click to view)" : ""}
         </span>
     </div>
 }

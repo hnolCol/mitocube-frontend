@@ -84,9 +84,9 @@ export function AttributesAdminView({ userRole }) {
                 <div className="flex flex-column" style={{ marginBottom: 24 }}>
                     <div>
                         <div className="flex">
-                            {isCurator && <AddButton onSelect={() => setDialogProps({ isOpen: true, editMode: false })} />}
-                            <ExportAttributesButton />
-                            <RequestAttributeButton userRole={userRole} />
+                        {isCurator && <AddButton onSelect={() => setDialogProps({ isOpen: true, editMode: false })} />}
+                        {isCurator && <ExportAttributesButton />}
+                        <RequestAttributeButton userRole={userRole} />
                         </div>
                         <input
                             className="search-input"
@@ -127,11 +127,11 @@ export function AttributesAdminView({ userRole }) {
                         </div>
                     </div>
                     <div className="padding--medium" style={{ height: "100%"}}>
-                        <AttributeQueryContainer
-                            search_string={debouncedSearchString}
-                            limit={limit}
+                    <AttributeQueryContainer
+                        search_string={debouncedSearchString}
+                        limit={limit}
                         attribute_groups={attribute_groups}
-                        onEditAttributeClick={(attribute_tag) => setDialogProps({ isOpen: true, editMode: true, attribute_tag })}
+                        onEditAttributeClick={isCurator ? (attribute_tag) => setDialogProps({ isOpen: true, editMode: true, attribute_tag }) : undefined}
                         />
                     </div>
                 </div>

@@ -18,34 +18,32 @@ import { ConsortiumUsersCount } from "./UsersCount";
  * @param {Function} props.setSubmissionsDialog Setter for the submissions dialog state
  * @returns {JSX.Element} The consortium item card.
  */
-export function ConsortiumItem({ tag, canEditGroups, setEditGroupsDialog, setEditUsersDialog, setSubmissionsDialog }) {
+export function ConsortiumItem({ tag, canEditGroups, userRole = 0, isMember = false, setEditGroupsDialog, setEditUsersDialog, setSubmissionsDialog }) {
 
     const { data: consortium, isSuccess, isLoading, isFetching } = api.consortiums.useGetConsortiumByTag({ tag }, { enabled: _.isString(tag), staleTime: Infinity })
+    const canEditMembers = _.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= 2
     return (<div className="div--round padding--medium" style={{ backgroundColor: "#fefefe", width: "100%" }}>
 
     {isSuccess && _.isObject(consortium) ?<ContextMenu content={<Menu>
             <MenuItem text={`${consortium.text}`} disabled />
             <MenuDivider />
             <MenuItem text="Edit research groups" label="" disabled={!canEditGroups} onClick={() => setEditGroupsDialog(prevValues => { return { ...prevValues, isOpen: true, tag, title: `Edit research groups for ${consortium.text}.` } })} />
-            <MenuItem text="Edit members" label="" onClick={() => setEditUsersDialog(prevValues => { return { ...prevValues, isOpen: true, tag, title: `Edit members for ${consortium.text}.` } })} />
-            <MenuItem text="View submissions" label="" onClick={() => setSubmissionsDialog(prevValues => { return { ...prevValues, isOpen: true, tag, title: `Submissions shared with ${consortium.text}.` } })} />
+            <MenuItem text="Edit members" label="" disabled={!canEditMembers} onClick={() => setEditUsersDialog(prevValues => { return { ...prevValues, isOpen: true, tag, title: `Edit members for ${consortium.text}.` } })} />
+            <MenuItem text="View submissions" label="" disabled={!isMember} onClick={() => setSubmissionsDialog(prevValues => { return { ...prevValues, isOpen: true, tag, title: `Submissions shared with ${consortium.text}.` } })} />
             <MenuItem text="Delete" intent="danger" label="" disabled/>
         </Menu>}>
             <div className="flex justify-space-between" style={{width : "100%"}} >
                  <div className="flex flex-column justify-flex-start gap--tiny">
-            
                     <CreatedAt createdat={consortium.created_at} addFromNow={false} />
-                
                     <div className="flex"><div><h4>{consortium.text}</h4></div><div>({consortium.abbreviation})</div></div>
                     <div className="font-size--smallest flex flex-column ">
                         <span>{consortium.profile_text}</span>
                         <span>Link : <a href={consortium.url} target="_blank" rel="noopener noreferrer">{consortium.url}</a></span>
                     </div>
-                    
                     </div> 
                 <div className="flex">
                     <ConsortiumUsersCount tag={tag} />
-                    <ConsortiumSubmissionsCount tag={tag} onShowSubmissions={() => setSubmissionsDialog(prevValues => { return { ...prevValues, isOpen: true, tag, title: `Submissions shared with ${consortium.text}.` } })} />
+                    <ConsortiumSubmissionsCount tag={tag} canView={isMember} onShowSubmissions={() => setSubmissionsDialog(prevValues => { return { ...prevValues, isOpen: true, tag, title: `Submissions shared with ${consortium.text}.` } })} />
                 </div>
             </div>
         </ContextMenu> : isLoading || isFetching ? <Loading /> : null}

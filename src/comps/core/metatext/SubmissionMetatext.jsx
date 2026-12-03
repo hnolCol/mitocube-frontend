@@ -99,7 +99,7 @@ export function Metatexts({ submission_tag, fill = false }) {
     if (permissions?.view !== true) return <div className="margin--medium">You do not have permission to view this submission.</div>
     return (
         <div>
-            <AddButton onSelect={() => setDialogState({ isOpen: true, edit: false, text: "", title: "" })} />
+            {isSuccessPermissions && permissions.edit ? <AddButton onSelect={() => setDialogState({ isOpen: true, edit: false, text: "", title: "" })} /> : null}
             
             <MetaTextDialog
                 submission_tag={submission_tag}

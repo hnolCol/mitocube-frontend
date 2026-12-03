@@ -68,7 +68,7 @@ function SubmissionOverview({ user_tag }) {
             <div className="flex justify-end align-center margin-right--little">
                 <ExportMarkdownButton {...{ submission_tag }}/>
                 <DownloadArchiveButton {...{ submission_tag, userRole: authenticationStatus?.role }}/>
-                <QuickAccessBar submission_tag={submission_tag} userRole={authenticationStatus?.role} />
+                <QuickAccessBar submission_tag={submission_tag} userRole={authenticationStatus?.role} user_tag={user_tag} />
             </div>
 
              <div id="top" className="flex flex-column center-items">
@@ -87,7 +87,9 @@ function SubmissionOverview({ user_tag }) {
                 
                 <AuthorList {...{
                     submission_tag,
-                    emailSubject : `Related to submission ${submission_tag}`
+                    emailSubject : `Related to submission ${submission_tag}`,
+                    user_tag,
+                    userRole: authenticationStatus?.role
                 }} />
 
                 <ResearchGroupTextByUser user_tags={users} />
@@ -95,7 +97,7 @@ function SubmissionOverview({ user_tag }) {
                 <div className="margin-top--little" style={{ maxWidth : "max(60vw,500px)"}}>
                 {/* <MultipleMetrices metrices={datasetMetrices} /> */}
                
-                <ResearchAim submission_tag={submission_tag}/>
+                <ResearchAim submission_tag={submission_tag} user_tag={user_tag} userRole={authenticationStatus?.role} />
                 <LinkedSubmission submission_tag={submission_tag} />
                 </div>
 
@@ -150,7 +152,7 @@ function SubmissionOverview({ user_tag }) {
                 <SubmissionModuleStatus submission_tag={submission_tag} userRole={authenticationStatus?.role} />
                 <SubmissionModuleFlow submission_tag={submission_tag} />
                 <SubmissionSampleLocations submission_tag={submission_tag} />
-                <DepositionStatus submission_tag={submission_tag} />
+                <DepositionStatus submission_tag={submission_tag} user_tag={user_tag} userRole={authenticationStatus?.role} />
                 {/* <ConsortiumShares {...{ submission_tag }} /> */}
                 {/* {_.has(metadata,"links") && metadata.links.length > 0 ? <div className="bg--lightgrey margin--medium padding--little" style={{ maxWidth: "33vw", minWidth: "20vw", maxHeight: "min(50vh,500px)", overflowY: "scroll" }}>
                     <h3>Links</h3>

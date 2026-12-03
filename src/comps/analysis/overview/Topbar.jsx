@@ -16,7 +16,7 @@ import { api } from "@/api";
  * @param {Number|String} [props.userRole] - The role of the current user. Reserved for role-dependent quick access controls.
  * @returns 
  */
-export function QuickAccessBar({ submission_tag, userRole }) {
+export function QuickAccessBar({ submission_tag, userRole, user_tag }) {
     
     const [msg, setMsg] = useState()
 
@@ -41,11 +41,11 @@ export function QuickAccessBar({ submission_tag, userRole }) {
             <div className="flex">
             <TooltipButton icon="numbered-list" onClick={handleCopySampleNames} loading={sampleNamesIsFetching || sampleNamesIsLoading} content = "Tab delimited sample name information."/>
              
-            <SubmissionMessagesButton submission_tag={submission_tag} />
-            <CollaborationRequestsButton submission_tag={submission_tag} />
+            <SubmissionMessagesButton submission_tag={submission_tag} user_tag={user_tag} />
+            <CollaborationRequestsButton submission_tag={submission_tag} user_tag={user_tag} userRole={userRole} />
             <ViewersButton submission_tag={submission_tag} />
             
-            <RequestConsortiumShareButton submission_tag={submission_tag} />
+            <RequestConsortiumShareButton submission_tag={submission_tag} user_tag={user_tag} userRole={userRole} />
             <RequestDepositionButton submission_tag={submission_tag} />
             <SubmissionUpload {...{ submission_tag }} /> 
             

@@ -8,7 +8,9 @@ import { overviewBoxStyle } from "@/comps/analysis/overview/overviewBoxStyle"
 import { ConsortiumShareSection } from "./ConsortiumShares"
 
 DepositionStatus.propTypes = {
-    submission_tag: PropTypes.string.isRequired
+    submission_tag: PropTypes.string.isRequired,
+    user_tag: PropTypes.string,
+    userRole: PropTypes.oneOfType([PropTypes.number, PropTypes.string])
 }
 
 /**
@@ -24,7 +26,7 @@ DepositionStatus.propTypes = {
  * @param {String} props.submission_tag Submission tag
  * @returns {JSX.Element|null} The deposition and share view container.
  */
-export function DepositionStatus({ submission_tag }) {
+export function DepositionStatus({ submission_tag, user_tag, userRole }) {
     const { data: requests, isLoading } = api.requests.depositions.useGetSubmissionDepositionRequests(
         { submission_tag }, { enabled: _.isString(submission_tag), staleTime: 30000, retry: false }
     )
@@ -51,7 +53,7 @@ export function DepositionStatus({ submission_tag }) {
                     </div> : null}
             </>}
             <div className="margin-top--little">
-                <ConsortiumShareSection submission_tag={submission_tag} />
+                <ConsortiumShareSection submission_tag={submission_tag} user_tag={user_tag} userRole={userRole} />
             </div>
         </div>
     </div>

@@ -11,7 +11,7 @@ import { RestrictedAreaCallout } from "../../core/base/callouts/RestrictedAreaCa
 
 const LIMIT_OPTIONS = [10, 25, 50, 100]
 
-const CURATOR_ROLE = 2 // must match the backend user role encoding; curators and admins are >= 2
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend; below that (incl. group curators/PIs) only the restricted-area callout is shown and the add dialog stays closed
 
 export function ExternalServiceSearch({ userRole }) {
     

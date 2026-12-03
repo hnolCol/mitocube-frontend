@@ -9,9 +9,11 @@ import { CollaborationRequests } from "./CollaborationRequests"
  * the owner's research group / curator) can approve or deny requests.
  * @param {Object} props
  * @param {String} props.submission_tag Submission tag
+ * @param {String} [props.user_tag] Tag of the current user
+ * @param {Number|String} [props.userRole] Role of the current user
  * @returns {JSX.Element} The collaboration requests button with dialog.
  */
-export function CollaborationRequestsButton({ submission_tag }) {
+export function CollaborationRequestsButton({ submission_tag, user_tag, userRole }) {
     const [isOpen, setIsOpen] = useState(false)
     return <>
         <TooltipButton
@@ -24,7 +26,7 @@ export function CollaborationRequestsButton({ submission_tag }) {
             onClose={() => setIsOpen(false)}
             style={{ width: "50vw" }}>
             <DialogBody>
-                <CollaborationRequests submission_tag={submission_tag} />
+                <CollaborationRequests submission_tag={submission_tag} user_tag={user_tag} userRole={userRole} />
             </DialogBody>
             <DialogFooter actions={<Button text="Close" onClick={() => setIsOpen(false)} />} />
         </Dialog>
