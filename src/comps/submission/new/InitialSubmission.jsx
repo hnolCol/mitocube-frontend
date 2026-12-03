@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { getUniqueValuesFromArrayOfObjectsByKey } from "../../../services/arrays/groupby"
 import { objectHasKey } from "../../../services/objects/checks"
 import _ from "lodash"
-import { Alert} from "@blueprintjs/core"
+import { Alert, Button } from "@blueprintjs/core"
 import { getItemFromLocalStorage, removeItemFromLocalStorage, saveInLocalStorage} from "../../../services/localstorage"
 
 import { getRandomID } from "../../../services/random"
@@ -14,6 +14,7 @@ import { useNavigate } from "react-router"
 import { AxiosError } from "axios"
 
 import { SubmissionPanelStack } from "./panels/TabStack"
+import { isValidSequence, normalizeSequence } from "./panels/Sequences"
 import { addIDToHierarchy } from "./sample_attributes/select/SamplesAttributeWrapper"
 //move to service
 import { api } from "@/api"
@@ -55,6 +56,7 @@ const initSubmissionState = {
             metatext: {},
             extraMetaText : [],
             genotypes: [],
+            sequences: [],
             links : [{id : randomInitLinkID, url : "", comment : ""}],
             linked_submission_tags : null,
             selected_traits: [], // the dataset traits,
@@ -73,6 +75,7 @@ function InitialSubmission({
     //check if submission is from an existing file...
     const redirect = useNavigate()
     const [submission, setSubmission] = useState({ ...initSubmissionState, sampleNames, attributes : {sampleNumber : sampleNames.length}})
+    const [samplesReady, setSamplesReady] = useState(null)
     const [alertProps, setAlertProps] = useState({isOpen : false, children : <div></div>})
     const [loaded, setLoaded] = useState(false)
 
@@ -256,13 +259,38 @@ useEffect(() => {
 
         else {
 
+            //ask if the samples are already delivered to the facility before submitting
             setAlertProps({
                 isOpen: true,
-                children: <p>Submitting, please wait...</p>,
+                children: <div><h3>Samples ready?</h3>
+                    <p>Are your samples ready and submitted to the facility?</p>
+                    <div className="flex" style={{ columnGap: "0.5rem", justifyContent: "flex-end" }}>
+                        <Button text="No, I will deliver my samples in the next days" onClick={() => sendSubmission(false)} />
+                        <Button text="Yes, samples are submitted" intent="primary" onClick={() => sendSubmission(true)} />
+                    </div>
+                </div>,
                 intent: "none",
-                canEscapeKeyCancel: false,
-                canOutsideClickCancel: false
+                canEscapeKeyCancel: true,
+                canOutsideClickCancel: true
             })
+        }
+    }
+
+    /**
+     * @description Sends the submission to the API. If the samples are not yet
+     * delivered to the facility the submission is created in the awaiting samples state (-10),
+     * otherwise in the submitted state (0).
+     * @param {Boolean} samplesSubmitted - True if the samples are ready and submitted to the facility.
+     */
+    const sendSubmission = (samplesSubmitted) => {
+
+        setAlertProps({
+            isOpen: true,
+            children: <p>Submitting, please wait...</p>,
+            intent: "none",
+            canEscapeKeyCancel: false,
+            canOutsideClickCancel: false
+        })
 
             // console.log(submission.extraMetaText, submission.metatext)
         
@@ -281,7 +309,11 @@ useEffect(() => {
                 samples_attributes: attributeTable.map(sampleAttributes => sampleAttributes.filter(attr => submission.samplesAttributes.includes(attr.tag))),
                 sample_names: submission.sampleNames,
                 links: submission.links.filter(linkProps => _.isString(linkProps.url) && linkProps.url.trim() !== ""),
-                linked_submission_tags: _.isArray(submission.linked_submission_tags) && submission.linked_submission_tags.length > 0 ? submission.linked_submission_tags : []
+                linked_submission_tags: _.isArray(submission.linked_submission_tags) && submission.linked_submission_tags.length > 0 ? submission.linked_submission_tags : [],
+                samples_submitted: samplesSubmitted,
+                sequences: (_.isArray(submission.sequences) ? submission.sequences : [])
+                    .filter(sequenceProps => isValidSequence(sequenceProps.sequence))
+                    .map(sequenceProps => ({ name: _.isString(sequenceProps.name) && sequenceProps.name.trim().length > 0 ? sequenceProps.name.trim() : null, sequence: normalizeSequence(sequenceProps.sequence) }))
             }
             
 
@@ -323,9 +355,6 @@ useEffect(() => {
                         })
                     }
                 })
-            }
-        
-
     }
 
     /**

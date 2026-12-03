@@ -3,7 +3,7 @@ import { api } from "@/api"
 import { PerYearBoxplotSection } from "./PerYearBoxplotSection"
 
 const SUBMITTED_STATE_TAG = 0
-const DONE_STATE_TAG = 4
+const DONE_STATE_TAG = 40
 
 /**
  * Per-year distribution statistics: project duration quantiles and samples

@@ -12,10 +12,10 @@ import { RestrictedAreaCallout } from "../../core/base/callouts/RestrictedAreaCa
 import { WithSubmissionTitles } from "./WithSubmissionTitles";
 
 const CURATOR_ROLE = 3; // must match UserRolesEnum.CURATOR in the backend
-const DONE_STATE = 4; // states >= 4 (done, active, published) count as done
-const isTerminalState = (state_tag) => state_tag >= DONE_STATE || state_tag < 0; // negative states (paused, canceled/failed) are terminal as well
-const STATE_ORDER = [0, 1, 2, 3, 4];
-const CUMULATIVE_STATE_ORDER = [0, 1, 2, 3]; // done and later are excluded: the chart shows the peaks of work
+const DONE_STATE = 40; // states >= 40 (done, active, published) count as done
+const isTerminalState = (state_tag) => state_tag >= DONE_STATE || state_tag < 0; // negative states (awaiting samples, canceled/failed) are terminal as well
+const STATE_ORDER = [0, 10, 20, 30, 40];
+const CUMULATIVE_STATE_ORDER = [0, 10, 20, 30]; // done and later are excluded: the chart shows the peaks of work
 const DAY_OPTIONS = [30, 90, 180, 365];
 const OVERVIEW_DAYS = 365; // the bottom overview chart always shows the last year
 const { HeartbeatLaneChart, HeartbeatCumulativeChart } = viz.charts.heartbeat;

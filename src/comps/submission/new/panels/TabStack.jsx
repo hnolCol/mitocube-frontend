@@ -7,6 +7,7 @@ import _ from "lodash"
 import { MetatextTab } from "./Metatext";
 import { AnimatePresence, motion } from "framer-motion";
 import { LinksTab } from "./Links";
+import { SequencesTab } from "./Sequences";
 import { SamplesTab } from "./Samples";
 import { Button, Code } from "@blueprintjs/core";
 import { TabNavigation } from "./TabNavigation";
@@ -19,6 +20,7 @@ const componentMap = {
     "mandatoryAttributes": AttributesTab,
     "metatext": MetatextTab,
     "links": LinksTab,
+    "sequences": SequencesTab,
     "samples" : SamplesTab,
 }
 
@@ -28,6 +30,7 @@ const componentNames = {
     "mandatoryAttributes": "Attributes",
     "metatext": "Metatext",
     "links": "Links",
+    "sequences": "Sequences",
     "samples" : "Samples"
 }
 
