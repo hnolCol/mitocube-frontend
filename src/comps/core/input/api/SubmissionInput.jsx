@@ -16,7 +16,7 @@ SubmissionInput.propTypes = {
  * for the user, its title cannot be fetched and the complete row is hidden
  * (instead of rendering an empty row).
  */
-function SubmissionItemTitle({ tag, hide }) {
+export function SubmissionItemTitle({ tag, hide }) {
 
     const { data: submission_title, isError, isSuccess } = api.submissions.title.useGetSubmissionTitle(
         { tag },
