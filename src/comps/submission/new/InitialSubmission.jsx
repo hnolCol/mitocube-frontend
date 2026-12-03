@@ -284,6 +284,14 @@ useEffect(() => {
      */
     const sendSubmission = (samplesSubmitted) => {
 
+        // the replicates and the visible sample attributes are recomputed here since
+        // they are validated in onSubmissionRequest before the samples-ready question
+        // is answered (the submission may not be sent until later)
+        const numberSamples = submission.sampleNames.length
+        const maxReplicateID = _.toInteger(submission.numberReplicates)
+        const validReplicates = submission.replicates.filter((rep, idx) => _.isNumber(rep) && idx < numberSamples && rep <= maxReplicateID)
+        const attributeTable = submission.attributeTable.slice(0, numberSamples).map(sampleAttributes => sampleAttributes.filter(attr => submission.samplesAttributes.includes(attr.tag)))
+
         setAlertProps({
             isOpen: true,
             children: <p>Submitting, please wait...</p>,
