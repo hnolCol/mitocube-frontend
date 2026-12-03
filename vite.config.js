@@ -15,7 +15,10 @@ export default defineConfig({
     proxy: {
       "/api": {
         target: "http://127.0.0.1:5002",
-        changeOrigin: true,
+        // keep the browser-facing Host (localhost:3000): with changeOrigin the
+        // backend builds absolute redirect Location headers pointing at
+        // 127.0.0.1:5002, and the browser follows them cross-site, dropping the
+        // SameSite=Lax auth cookies (401 after every 307).
         secure: false,
         ws: true,
         // rewrite: (path) => path.replace(/^\/api/, ""),
