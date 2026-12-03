@@ -20,6 +20,8 @@ const USER_BLOCKED_DETAILS = [
 export function createApiClient({ baseURL, getToken }) {
   const instance = axios.create({
     baseURL,
+    // send the HttpOnly auth cookies along with every request
+    withCredentials: true,
   });
   // Attach token dynamically on every request
   instance.interceptors.request.use((config) => {
@@ -32,20 +34,53 @@ export function createApiClient({ baseURL, getToken }) {
     return config;
   });
 
+  // Shared in-flight refresh call so parallel 401s trigger only one refresh.
+  let refreshPromise: Promise<unknown> | null = null;
+  const refreshSession = () => {
+    if (!refreshPromise) {
+      refreshPromise = instance
+        .post("/auth/refresh")
+        .finally(() => {
+          refreshPromise = null;
+        });
+    }
+    return refreshPromise;
+  };
+
   // Optional: response handling
   instance.interceptors.response.use(
     (response) => response,
-    (error) => {
+    async (error) => {
       // If a request was made with a token and the backend rejects it as
       // unauthorized (e.g. expired or invalid token), notify the app so it can
       // log the user out and forward to the login page. Permission denials
       // (403) are regular errors and handled where the request is used.
       const status = error?.response?.status;
       const detail = error?.response?.data?.detail;
-      if (getToken?.() && (
+      const config = error?.config;
+      const isTokenRejection =
         (status === 401 && TOKEN_INVALID_DETAILS.includes(detail)) ||
-        (status === 403 && USER_BLOCKED_DETAILS.includes(detail))
-      )) {
+        (status === 403 && USER_BLOCKED_DETAILS.includes(detail));
+
+      // The short-lived access token expired: silently renew the session via
+      // the refresh-token cookie and retry the original request once.
+      if (
+        status === 401 &&
+        detail === TOKEN_EXPIRED_DETAIL &&
+        config &&
+        !config.__retriedAfterRefresh &&
+        !(config.url || "").includes("/auth/refresh")
+      ) {
+        try {
+          await refreshSession();
+          config.__retriedAfterRefresh = true;
+          return instance.request(config);
+        } catch {
+          // refresh failed - fall through to the unauthorized handling below
+        }
+      }
+
+      if (isTokenRejection) {
         window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: { status, reason: detail } }));
       }
       // central error handling

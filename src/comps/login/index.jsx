@@ -5,10 +5,8 @@ import { Header } from "../core/base/Header"
 import { useEffect, useState } from "react"
 import { useNavigate} from "react-router"
 import APIError from "../core/error/APIerror"
-import axios from "axios"
 import _, { set } from "lodash"
 import { checkBasicEmailPattern } from "../../services/checks/email"
-import { saveInLocalStorage } from "../../services/localstorage"
 import { api } from "../../api"
 import QRCode from "react-qr-code"
 import { TOKEN_EXPIRED_DETAIL } from "../../api/apiClient"
@@ -78,8 +76,6 @@ function Login({setAuthenticationStatus, redirectedFrom = "/" , logoutReason, in
                             role: data.role,
                             mfa_enabled: data.mfa_enabled
                         })
-                        axios.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
-                        saveInLocalStorage({itemName : "token", itemValue : data.token})
                         if (redirectedFrom === "/") {
                             redirect("/index")
                         }
@@ -109,8 +105,6 @@ function Login({setAuthenticationStatus, redirectedFrom = "/" , logoutReason, in
                             role: data.role,
                             mfa_enabled: data.mfa_enabled
                         })
-                        axios.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
-                        saveInLocalStorage({itemName : "token", itemValue : data.token})
                         if (redirectedFrom === "/") {
                             redirect("/index")
                         }
