@@ -52,7 +52,7 @@ function useContainerWidth() {
     return [containerRef, containerWidth];
 }
 
-const getDynamicColumnWidths = (containerWidth, groupings, hiddenColumns) => {
+const getDynamicColumnWidth = (containerWidth, groupings, hiddenColumns) => {
     const fixedWidth = FIXED_COLUMN_WIDTHS.reduce((sum, width) => sum + width, 0);
     const hiddenCount = groupings.reduce(
         (count, _, idx) => count + (isAttributeColumnHidden(idx, groupings, hiddenColumns) ? 1 : 0),
@@ -60,16 +60,16 @@ const getDynamicColumnWidths = (containerWidth, groupings, hiddenColumns) => {
     );
     const numVisibleDynamicColumns = groupings.length - hiddenCount + 1; // + add column
     const availableWidth = Math.max(containerWidth - fixedWidth - hiddenCount * HIDDEN_COLUMN_WIDTH, 0);
-    const dynamicWidth = Math.max(
+    return Math.max(
         MIN_ATTRIBUTE_COLUMN_WIDTH,
         Math.floor(availableWidth / Math.max(numVisibleDynamicColumns, 1))
     );
-    return [
-        ...FIXED_COLUMN_WIDTHS,
-        ...groupings.map((_, idx) => isAttributeColumnHidden(idx, groupings, hiddenColumns) ? HIDDEN_COLUMN_WIDTH : dynamicWidth),
-        ADD_COLUMN_WIDTH,
-    ];
 };
+
+const getGridColumnKey = (columnIndex, groupings) =>
+    columnIndex < FIXED_COLUMN_WIDTHS.length
+        ? `fixed_${columnIndex}`
+        : getAttributeColumnKey(getSampleAttrIndex(columnIndex), groupings)
 
 // Row heights are derived from the selection data instead of measuring the rendered DOM:
 // Blueprint's virtualized table mounts/unmounts cells while scrolling, and measuring
@@ -78,9 +78,11 @@ const getDynamicColumnWidths = (containerWidth, groupings, hiddenColumns) => {
 const DEFAULT_ROW_HEIGHT = 60
 // one rendered line (trait tag row or input row incl. the unit dropdown); deliberately the
 // same for value-bearing and empty traits so typing a value never changes the estimated height
-const ROW_PX = 30
-const TRAIT_BLOCK_MARGIN_PX = 8
-const NESTED_BLOCK_PX = 12
+const ROW_PX = 32
+const TRAIT_BLOCK_MARGIN_PX = 10
+const NESTED_BLOCK_PX = 18
+// a trait-selection (non-input) item additionally renders a TraitInput search row and paddings
+const TRAIT_SELECTION_EXTRA_PX = 38
 const CELL_BASE_PX = 14
 const GENOTYPE_TAG_PX = 90
 const GENOTYPE_ROW_PX = 26
@@ -103,7 +105,10 @@ const isCompactChildItem = (childAttribute) => {
 const getChildItemHeight = (childAttribute, cache) => {
     const traits = _.isArray(childAttribute.children) ? childAttribute.children.filter(c => c.type === "trait") : []
     if (traits.length === 0) return ROW_PX
-    return traits.reduce((sum, trait) => sum + getTraitBlockHeight(trait, cache), 0)
+    // compact input items render their (unit) traits inline on the input line;
+    // trait-selection items additionally render a TraitInput search row
+    if (isCompactChildItem(childAttribute)) return ROW_PX
+    return TRAIT_SELECTION_EXTRA_PX + traits.reduce((sum, trait) => sum + getTraitBlockHeight(trait, cache), 0)
 }
 
 // two-column grid: consecutive compact items share a row (the taller wins),
@@ -393,9 +398,41 @@ function SamplesAttributes({
 
     const [containerRef, containerWidth] = useContainerWidth()
 
+    // user-resized column widths persist and override the automatic calculation
+    const [userColumnWidths, setUserColumnWidths] = useState({})
+
+    const handleColumnWidthChanged = useCallback((columnIndex, width) => {
+        if (!_.isNumber(columnIndex) || !_.isNumber(width)) return
+        setUserColumnWidths(current => {
+            const key = getGridColumnKey(columnIndex, groupings)
+            if (current[key] === width) return current
+            return { ...current, [key]: width }
+        })
+    }, [groupings])
+
+    // the auto-computed dynamic width may only grow: transient container width changes
+    // (e.g. a scrollbar toggling when data is entered) must never shrink columns again.
+    // It is recomputed from scratch when the column structure changes.
+    const dynamicColumnWidthRef = useRef({ structureKey: undefined, width: undefined })
     const columnWidths = useMemo(
-        () => getDynamicColumnWidths(containerWidth, groupings, hiddenColumns),
-        [containerWidth, groupings, hiddenColumns]
+        () => {
+            const structureKey = groupings.map((attribute_tag, idx) =>
+                isAttributeColumnHidden(idx, groupings, hiddenColumns) ? "hidden" : attribute_tag
+            ).join("|")
+            const computedWidth = getDynamicColumnWidth(containerWidth, groupings, hiddenColumns)
+            if (dynamicColumnWidthRef.current.structureKey !== structureKey) {
+                dynamicColumnWidthRef.current = { structureKey, width: computedWidth }
+            } else {
+                dynamicColumnWidthRef.current.width = Math.max(dynamicColumnWidthRef.current.width ?? 0, computedWidth)
+            }
+            const dynamicWidth = dynamicColumnWidthRef.current.width
+            return [
+                ...FIXED_COLUMN_WIDTHS,
+                ...groupings.map((_, idx) => isAttributeColumnHidden(idx, groupings, hiddenColumns) ? HIDDEN_COLUMN_WIDTH : dynamicWidth),
+                ADD_COLUMN_WIDTH,
+            ].map((width, columnIndex) => userColumnWidths[getGridColumnKey(columnIndex, groupings)] ?? width)
+        },
+        [containerWidth, groupings, hiddenColumns, userColumnWidths]
     )
 
     // row heights are derived from the selection data (see estimator above the component),
@@ -732,6 +769,7 @@ function SamplesAttributes({
                     defaultColumnWidth={300}
                     minColumnWidth={minColumnWidth}
                     columnWidths={columnWidths}
+                    onColumnWidthChanged={handleColumnWidthChanged}
                     selectedRegions={selectedRegions}
                     onSelection={handleSelection}
                     selectedRegionTransform={selectedRegionTransform}>
