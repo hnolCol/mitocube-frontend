@@ -1,3 +1,5 @@
+import PropTypes from "prop-types"
+import { api } from "@/api"
 import { useState } from "react"
 import _ from "lodash"
 import { Button, Dialog, DialogBody, DialogFooter } from "@blueprintjs/core"
@@ -12,12 +14,29 @@ import { useIncomingPendingCollaborationRequests, PendingCollaborationRequestsLi
  * Renders nothing if there are no pending requests.
  * @returns {JSX.Element|null} The pending collaboration requests button with dialog.
  */
-export function PendingCollaborationRequestButton() {
+
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend
+
+PendingCollaborationRequestButton.propTypes = {
+    userRole: PropTypes.oneOfType([PropTypes.number, PropTypes.string])
+}
+
+export function PendingCollaborationRequestButton({ userRole }) {
     const [isOpen, setIsOpen] = useState(false)
     const { data: pendingRequests, isLoading, isError } = useIncomingPendingCollaborationRequests(
         { staleTime: 60000, retry: false }
     )
-    if (isLoading || isError || !_.isArray(pendingRequests) || pendingRequests.length === 0) return null
+    const { data: isHead, isLoading: headIsLoading } = api.researchgroups.useGetMyIsHead(
+        {}, { staleTime: 300000, retry: false }
+    )
+    // deciding collaboration requests requires being the owner, a head (PI) of the owners
+    // group or at least curator; group curators without PI status see them read-only in the
+    // Share dialog instead
+    const role = _.toNumber(userRole)
+    const canDecide = isHead === true || (_.isFinite(role) && role >= CURATOR_ROLE)
+    if (isLoading || headIsLoading || isError || !canDecide) return null
+    if (!_.isArray(pendingRequests) || pendingRequests.length === 0) return null
+    // ...rest unchanged
     return <>
         <div className="flex flex-column justify-center margin--little">
             <Button

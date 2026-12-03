@@ -15,7 +15,7 @@ const dash = <span className="text--muted">–</span>
 // a runlist can be measured with multiple instruments (e.g. LC system + mass spectrometer)
 const instrumentsText = (rl) => (rl.instruments || []).map(i => i.text).filter(Boolean).join(" · ") || null
 
-const CURATOR_ROLE = 2 // must match the backend user role encoding; curators and admins are >= 2
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend; group curators (2) cannot create or delete plates
 
 /**
  * Admin view to create and list the physical well plates in the lab.

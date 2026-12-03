@@ -1,20 +1,18 @@
 import PropTypes from "prop-types"
 import _ from "lodash"
-import { Button, Spinner } from "@blueprintjs/core"
+import { Button, Spinner, Tag } from "@blueprintjs/core"
 import { useQueryClient } from "@tanstack/react-query"
 import { api } from "@/api"
 import { ShareRequestDescription } from "./ShareRequestDescription"
 
-PendingConsortiumShareRequestsList.propTypes = {
-    isDialogTitle: PropTypes.bool
-}
+PendingConsortiumShareRequestsList.propTypes = { isDialogTitle: PropTypes.bool, readOnly: PropTypes.bool }
 
 /**
  * @description Lists the pending consortium share requests the current user (as research
  * group head/PI) can approve, with approve/deny actions. Returns nothing visible
  * if there are no pending requests (unless used inside a dialog).
  */
-export function PendingConsortiumShareRequestsList({ isDialogTitle = false }) {
+export function PendingConsortiumShareRequestsList({ isDialogTitle = false, readOnly = false }) {
     const queryClient = useQueryClient()
     const { data: pendingRequests, isLoading, isError } = api.consortiumShareRequests.useGetPendingConsortiumShareRequests(
         {}, { staleTime: 30000, refetchInterval: 60000, refetchOnWindowFocus: true, retry: false }
@@ -46,8 +44,12 @@ export function PendingConsortiumShareRequestsList({ isDialogTitle = false }) {
                         requested_by={request.requested_by} />
                 </div>
                 <div className="flex align-right">
-                    <Button small={true} intent="primary" text="Approve" loading={isWorking} onClick={() => approve(params)} />
-                    <Button small={true} className="margin-left--little" intent="danger" text="Deny" loading={isWorking} onClick={() => deny(params)} />
+                    {readOnly
+                        ? <Tag minimal={true} round={true} intent="warning">pending</Tag>
+                        : <>
+                            <Button small={true} intent="primary" text="Approve" loading={isWorking} onClick={() => approve(params)} />
+                            <Button small={true} className="margin-left--little" intent="danger" text="Deny" loading={isWorking} onClick={() => deny(params)} />
+                        </>}
                 </div>
             </div>
         })}

@@ -53,6 +53,6 @@ export function AdminResearchGroup({ authenticationStatus }) {
                 icon={"plus"} />
         ) : null}
         
-        <ResearchGroupView refetchTrigger={refetchTrigger} setEditUsersDialog={setEditUsersDialog} setEditDialog={setEditDialog} setEditPIDialog={setEditPIDialog} canEdit={canEdit} />
+        <ResearchGroupView refetchTrigger={refetchTrigger} setEditUsersDialog={setEditUsersDialog} setEditDialog={setEditDialog} setEditPIDialog={setEditPIDialog} canEdit={canEdit} userTag={authenticationStatus?.tag} userRole={authenticationStatus?.role} />
     </div>
 }

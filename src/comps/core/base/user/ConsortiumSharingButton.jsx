@@ -14,7 +14,8 @@ import { AddButton } from "@/comps/core/base/buttons/AddButton"
 import { RemoveButton } from "@/comps/core/base/buttons/RemoveButton"
 import { PendingConsortiumShareRequestsList } from "@/comps/submission/view/PendingConsortiumShareRequests"
 
-const PI_ROLE_THRESHOLD = 2
+const GROUP_CURATOR_ROLE = 2 // must match UserRolesEnum.GROUP_CURATOR in the backend
+const PI_ROLE_THRESHOLD = 3 // curators and admins are >= 3; actual PI status is checked separately via isHead
 
 ConsortiumSharingTermsExplanation.propTypes = { isMemberWarning: PropTypes.bool }
 
@@ -201,16 +202,21 @@ function ConsortiumTermsTab({ user_tag }) {
     </div>
 }
 
+SharedSubmissionsReportTab.propTypes = {
+    canDecide: PropTypes.bool
+}
+
 /**
- * @description The general sharing report tab for heads (PIs): a description of what sharing
- * controls they have, then two sections, Consortiums and Collaboration, each listing only the
- * submissions that are actually shared. The Consortiums section shows the submissions shared
- * with a consortium (pending shares wait for your approval), the Collaboration section shows
- * the submissions shared with users via approved collaboration requests from the explore view.
- * Submissions with pending collaboration requests get a warning tag.
+ * @description The general sharing report tab: two sections, Consortiums and Collaboration,
+ * each listing the submissions that are actually shared. For heads (PIs) it covers every
+ * submission of the user and their group members; for group curators without PI status it
+ * is limited to their own submissions. A warning tag marks submissions with pending
+ * collaboration requests.
+ * @param {Object} props
+ * @param {Boolean} [props.canDecide=true] True if the current user is a head (PI) or curator+
  * @returns {JSX.Element} The sharing report tab.
  */
-function SharedSubmissionsReportTab() {
+function SharedSubmissionsReportTab({ canDecide = true }) {
     const { data: overview, isLoading, isError } = api.researchgroups.useGetMySharedSubmissionsOverview(
         {}, { staleTime: 30000, retry: false }
     )
@@ -232,13 +238,11 @@ function SharedSubmissionsReportTab() {
         (_.isArray(entry.collaborator_tags) && entry.collaborator_tags.length > 0) ||
         (_.isArray(entry.viewer_tags) && entry.viewer_tags.length > 0))
     return <div className="flex flex-column">
-                <Callout intent="primary" icon="info-sign" title="What this report shows">
+                        <Callout intent="primary" icon="info-sign" title="What this report shows">
             <p className="font-size--small margin--none">
-                As head (PI) this report shows every submission of you and your group members that
-                is currently shared outside the group: consortium shares (pending ones wait for
-                your approval, see the Pending requests tab), and collaborations granted via
-                approved collaboration requests from the explore view. A warning tag marks
-                submissions with pending collaboration requests.
+                {canDecide
+                    ? "As head (PI) this report shows every submission of you and your group members that is currently shared outside the group: consortium shares (pending ones wait for your approval, see the Pending requests tab), and collaborations granted via approved collaboration requests from the explore view. A warning tag marks submissions with pending collaboration requests."
+                    : "This report shows your submissions that are currently shared outside your group: consortium shares (pending ones wait for the approval of the head (PI) of the owning group, see the Pending requests tab), and collaborations granted via approved collaboration requests from the explore view. A warning tag marks submissions with pending collaboration requests."}
             </p>
         </Callout>
         <h5 className="margin-top--little font-weight--bold font-size--large">Consortiums</h5>
@@ -625,15 +629,22 @@ function OutgoingCollaborationRequestRow({ request }) {
     </div>
 }
 
+PendingRequestsTab.propTypes = {
+    canDecide: PropTypes.bool
+}
+
 /**
- * @description The pending requests tab for heads (PIs): pending consortium share requests and
- * pending collaboration requests on the groups own submissions (both with approve/deny), plus
- * the collaboration requests filed on submissions of other groups (read-only overview). Incoming
- * and outgoing collaboration requests are split by whether the requested submission belongs to
- * one of the users groups (per the shared submissions overview).
+ * @description The pending requests tab: pending consortium share requests and pending
+ * collaboration requests (both with approve/deny for deciders), plus an overview of the
+ * requests filed on other groups' submissions. For group curators without PI status the
+ * lists are read-only overviews - the decisions belong to the head (PI) of the owning group.
+ * Incoming and outgoing collaboration requests are split by whether the requested submission
+ * belongs to one of the users groups (per the shared submissions overview).
+ * @param {Object} props
+ * @param {Boolean} [props.canDecide=true] True if the current user may approve/deny requests
  * @returns {JSX.Element} The pending requests tab.
  */
-function PendingRequestsTab() {
+function PendingRequestsTab({ canDecide = true }) {
     const queryClient = useQueryClient()
     const { data: overview } = api.researchgroups.useGetMySharedSubmissionsOverview(
         {}, { staleTime: 30000, retry: false }
@@ -668,26 +679,24 @@ function PendingRequestsTab() {
     const shareRequests = _.isArray(pendingShareRequests) ? pendingShareRequests : []
     const isLoading = shareIsLoading || collabIsLoading
     return <div className="flex flex-column">
-        <Callout intent="primary" icon="info-sign" title="Pending requests for your approval">
+        <Callout intent="primary" icon="info-sign" title={canDecide ? "Pending requests for your approval" : "Pending requests overview"}>
             <p className="font-size--small margin--none">
-                As head (PI) of your research group you approve or deny the pending consortium share
-                requests and the pending collaboration requests on your groups submissions. The
-                collaboration requests filed on submissions of other groups are listed below as an
-                overview; they are decided by the head (PI) of the owning group.
+                {canDecide
+                    ? "As head (PI) of your research group you approve or deny the pending consortium share requests and the pending collaboration requests on your groups submissions. The collaboration requests filed on submissions of other groups are listed below as an overview; they are decided by the head (PI) of the owning group."
+                    : "The pending consortium share requests and collaboration requests concerning your research group are decided by the head (PI) of the owning group. Below is a read-only overview of the requests relevant to your group."}
             </p>
         </Callout>
         <h5 className="margin-top--little font-weight--bold font-size--large">Consortium share requests ({shareRequests.length})</h5>
         {isLoading ? <div className="flex center-items padding--little"><Spinner size={16} /></div>
-            : <PendingConsortiumShareRequestsList isDialogTitle={true} />}
+            : <PendingConsortiumShareRequestsList isDialogTitle={true} readOnly={!canDecide} />}
         <h5 className="margin-top--little font-weight--bold font-size--large">Collaboration requests to your group ({incoming.length})</h5>
         {isLoading ? <div className="flex center-items padding--little"><Spinner size={16} /></div>
             : incoming.length === 0
                 ? <p className="font-size--small">No pending collaboration requests on your groups submissions.</p>
                 : <div className="flex flex-column">
-                    {incoming.map((request, idx) => <CollaborationRequestDecisionRow
-                        key={`${request.tag}-${idx}`}
-                        request={request}
-                        onInvalidate={invalidate} />)}
+                    {incoming.map((request, idx) => canDecide
+                        ? <CollaborationRequestDecisionRow key={`${request.tag}-${idx}`} request={request} onInvalidate={invalidate} />
+                        : <OutgoingCollaborationRequestRow key={`${request.tag}-${idx}`} request={request} />)}
                 </div>}
         <h5 className="margin-top--little font-weight--bold font-size--large">Collaboration requests on other groups' submissions ({outgoing.length + myOwn.length})</h5>
         {outgoing.length === 0 && myOwn.length === 0
@@ -720,7 +729,7 @@ ConsortiumSharingButton.propTypes = {
  */
 export function ConsortiumSharingButton({ user_tag, user_role }) {
     const [isOpen, setIsOpen] = useState(false)
-    const [activeTab, setActiveTab] = useState("terms")
+    const [activeTab, setActiveTab] = useState(null)
     const { data: userConsortiums, isLoading: consortiumsIsLoading } = api.consortiums.useGetUserConsortiums(
         {}, { staleTime: 300000, retry: false }
     )
@@ -737,14 +746,15 @@ export function ConsortiumSharingButton({ user_tag, user_role }) {
         {}, { staleTime: 300000, retry: false }
     )
     const isPlOrAbove = isHead === true || (_.isFinite(_.toNumber(user_role)) && _.toNumber(user_role) >= PI_ROLE_THRESHOLD)
+    const canOpenSharing = isHead === true || (_.isFinite(_.toNumber(user_role)) && _.toNumber(user_role) >= GROUP_CURATOR_ROLE)
     if (consortiumsIsLoading || termsIsLoading || headIsLoading) return null
     const consortiumTags = _.isArray(userConsortiums) ? userConsortiums : []
     const pending = _.isArray(pendingTerms) ? pendingTerms : []
     const hasPendingTerms = pending.length > 0
     const pendingCount = (_.isArray(pendingShareRequests) ? pendingShareRequests.length : 0)
         + (_.isArray(pendingCollabRequests) ? pendingCollabRequests.length : 0)
-    if (!isPlOrAbove) return null
-    if (consortiumTags.length === 0 && !hasPendingTerms && isHead !== true) return null
+    if (!canOpenSharing) return null
+    const effectiveActiveTab = activeTab ?? (isPlOrAbove ? "terms" : "requests")
 
     return <>
         <div className="flex flex-column justify-center margin--little">
@@ -763,14 +773,14 @@ export function ConsortiumSharingButton({ user_tag, user_role }) {
             style={{ width: "60vw", minWidth: "600px", height: "70vh" }}>
             <DialogBody style={{ overflowY: "auto" }}>
                 <Tabs
-                    activeTabId={activeTab}
+                    activeTabId={effectiveActiveTab}
                     onChange={setActiveTab}
                     renderActiveTabPanelOnly={false}>
-                    <Tab id="terms" title="Share terms" panel={<ConsortiumTermsTab user_tag={user_tag} />} />
-                    <Tab id="requests" title="Pending requests" panel={<PendingRequestsTab />} />
-                    <Tab id="report" title="Sharing report" panel={<SharedSubmissionsReportTab />} />
-                    <Tab id="explore" title="Explore visibility" panel={<ConsortiumExploreTab user_tag={user_tag} />} />
-                    <Tab id="permissions" title="Permissions" panel={<CollaborationPermissionsFlow />} />
+                    {isPlOrAbove && <Tab id="terms" title="Share terms" panel={<ConsortiumTermsTab user_tag={user_tag} />} />}
+                    <Tab id="requests" title="Pending requests" panel={<PendingRequestsTab canDecide={isPlOrAbove} />} />
+                    <Tab id="report" title="Sharing report" panel={<SharedSubmissionsReportTab canDecide={isPlOrAbove} />} />
+                    {isPlOrAbove && <Tab id="explore" title="Explore visibility" panel={<ConsortiumExploreTab user_tag={user_tag} />} />}
+                    {isPlOrAbove && <Tab id="permissions" title="Permissions" panel={<CollaborationPermissionsFlow />} />}
                 </Tabs>
             </DialogBody>
             <DialogFooter actions={<Button text="Close" onClick={() => setIsOpen(false)} />} />

@@ -4,7 +4,7 @@ import { addStringToArrayOrRemove } from "../../../services/arrays/transforms"
 import { motion } from "framer-motion"
 import { ResearchGroupItem } from "./ResearchGroupItem"
 
-export function ResearchGroupContainer({ tags, updateResearchGroupList, setEditUsersDialog, setEditDialog, setEditPIDialog, canEdit = false }) {
+export function ResearchGroupContainer({ tags, updateResearchGroupList, setEditUsersDialog, setEditDialog, setEditPIDialog, canEdit = false, userTag, userRole }) {
 
   const [showDetailTags, setShowDetailsTags] = useState([])
 
@@ -33,7 +33,7 @@ return (
                     }}
                     style={{ backgroundColor: "#fff", borderRadius: "6px", border: "none", width: "100%", cursor: "pointer" }}
                 >
-                    <ResearchGroupItem tag={tag} setEditUsersDialog={setEditUsersDialog} setEditDialog={setEditDialog} setEditPIDialog={setEditPIDialog} canEdit={canEdit} />
+                    <ResearchGroupItem tag={tag} setEditUsersDialog={setEditUsersDialog} setEditDialog={setEditDialog} setEditPIDialog={setEditPIDialog} canEdit={canEdit} userTag={userTag} userRole={userRole} />
                 </motion.div>
             </div>
         )) : null}
