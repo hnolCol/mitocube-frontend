@@ -411,6 +411,40 @@ export function SampleAttributeTableWrapper({ submission, updateSubmission, numb
     }
 
 
+    /**
+     * @description Pastes replicate numbers (e.g. copied from Excel) into the replicate
+     * column. The maximum pasted value is set as the submission's number of replicates.
+     * If there are more values than selected rows, the values are filled downwards
+     * starting at the first selected row (Excel-like).
+     * @param {Number[]} values - One replicate number per row (excess values fill further rows).
+     * @param {Number[]} rowIdces - The row indices the replicates are pasted into.
+     */
+    const onPasteReplicates = (values, rowIdces) => {
+
+        if (!_.isArray(values) || values.length === 0) return
+        if (!_.isArray(rowIdces) || rowIdces.length === 0) return
+
+        const replicates = values.map(value => _.toInteger(value))
+        if (replicates.some(replicate => _.isNaN(replicate))) return
+
+        const numberSamples = submission.sampleNames.length
+        let reps = [...submission.replicates]
+        if (reps.length < numberSamples) {
+            reps = [...reps, ...Array(numberSamples - reps.length).fill(undefined)]
+        }
+
+        const firstRow = _.min(rowIdces)
+        const targetRows = replicates.length > rowIdces.length
+            ? _.range(firstRow, firstRow + replicates.length)
+            : rowIdces
+
+        _.forEach(targetRows, (rowIndex, idx) => {
+            if (rowIndex < numberSamples) reps[rowIndex] = replicates[idx]
+        })
+
+        update({ replicates: reps, numberReplicates: _.max(replicates) });
+    }
+
     const onSampleAttrRemove = (path, rowIdces, referenceID) => {
         let d = submission.attributeTable.slice()
         //handles the removal of a samples attributes
@@ -699,6 +733,7 @@ export function SampleAttributeTableWrapper({ submission, updateSubmission, numb
                     numberReplicates: numberReplicates !==undefined? _.toNumber(numberReplicates) :_.uniq(submission.replicates).length,
                     replicates: submission.replicates,
                     onReplicateChange,
+                    onPasteReplicates,
                     handleGenotypeSelection,
                     repeatSelection,
                     selected_proteome_tags
