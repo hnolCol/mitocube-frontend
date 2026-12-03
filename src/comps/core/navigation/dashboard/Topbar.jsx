@@ -113,7 +113,7 @@ function Topbar({authenticationStatus,logout, user_tag}) {
                 <ConsortiumDialogButton userTag={user_tag} userRole={userRole} />
                 <DepositionRequestsButton userRole={userRole} />
                 <PendingConsortiumShareRequestButton />
-                <PendingCollaborationRequestButton />
+                <PendingCollaborationRequestButton userRole={userRole} />
                 <PendingAttributeRequestsButton userRole={userRole} />
                 <PendingTraitRequestsButton userRole={userRole} />
                 <PendingTicketsButton userRole={userRole} userTag={user_tag} />

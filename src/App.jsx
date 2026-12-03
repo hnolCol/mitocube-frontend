@@ -472,7 +472,7 @@ function App() {
             <Route path="/admin/sharing/collaborations" element={<CollaborationSharingOverview {...{ authenticationStatus }} />} />
             <Route path="/admin/pats" element={<PATsAdminView {...{ authenticationStatus, userRole: authenticationStatus.role }} />} />
             <Route path="/admin/attributes" element={<AttributesAdminView {...{ authenticationStatus, userRole: authenticationStatus.role }} />} />
-            <Route path="/admin/genotypes" element={<AdminGenotypes />} />
+            <Route path="/admin/genotypes" element={<AdminGenotypes authenticationStatus={authenticationStatus} />} />
             <Route path="/admin/proteomes" element={<AdminProteomes />} />
             {/* <Route path="/admin/sets" element={<AdminFilterSets />} /> */}
             <Route path="/admin/researchgroup" element={<AdminResearchGroup authenticationStatus={authenticationStatus} />} />

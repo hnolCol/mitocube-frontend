@@ -21,7 +21,7 @@ function UserName({ tag }) {
  * @param {Function} props.onAddPI Callback to open the edit dialog to add a PI
  * @returns {JSX.Element} The PI display or add PI indication.
  */
-export function ResearchGroupPI({ tag, onAddPI }) {
+export function ResearchGroupPI({ tag, onAddPI, canAddPI = false }) {
     const { data: head_tags, isSuccess, isLoading } = api.researchgroups.useGetResearchGroupHeads({ tag }, { enabled: _.isString(tag) })
 
     if (isLoading) return <span>PI : ...</span>
@@ -37,12 +37,12 @@ export function ResearchGroupPI({ tag, onAddPI }) {
                 </span>)}
             </span> :
             <span
-                style={{ cursor: "pointer", fontWeight: "bold" }}
-                onClick={(e) => {
-                    e.stopPropagation()
-                    if (_.isFunction(onAddPI)) onAddPI()
-                }}>
-                PI : none defined - click to add PI
-            </span>}
+            style={{ cursor: canAddPI ? "pointer" : "default", fontWeight: "bold" }}
+            onClick={(e) => {
+                e.stopPropagation()
+                if (canAddPI && _.isFunction(onAddPI)) onAddPI()
+            }}>
+            {canAddPI ? "PI : none defined - click to add PI" : "PI : none defined"}
+        </span>}
     </div>
 }

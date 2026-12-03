@@ -6,9 +6,11 @@ import { AddGenotypeDialog } from "./AddGentoypeDialog"
 import { GenotypeSearch } from "./GenotypeSearch"
 import { Alert } from "@blueprintjs/core"
 
-export function AdminGenotypes() {
+export function AdminGenotypes({ authenticationStatus }) {
     const [dialogProps, setDialogProps] = useState({ isOpen: false })
     const [refreshKey, setRefreshKey] = useState(0)
+    const userTag = _.get(authenticationStatus, "tag")
+    const userRole = _.get(authenticationStatus, "role", 0)
 
     return (
         <div
@@ -43,7 +45,7 @@ export function AdminGenotypes() {
                     
             </div>
                 <div className="div--expand padding--medium">
-                <GenotypeSearch key={refreshKey} />
+                <GenotypeSearch key={refreshKey} userTag={userTag} userRole={userRole} />
                 </div>
 
              </div>

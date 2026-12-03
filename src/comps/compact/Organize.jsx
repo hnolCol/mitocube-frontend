@@ -7,7 +7,7 @@ import { getUserFullName } from "@/services/format/user";
 import { isHexColorLight } from "@/services/checks/color";
 import { titleFormat } from "@/services/format/string";
 
-const CURATOR_ROLE = 2 // must match the backend user role encoding; curators and admins are >= 2
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend; below that (incl. group curators/PIs) only the restricted-area callout is shown
 
 /**
  * @description Label resolving a user tag to the full name.

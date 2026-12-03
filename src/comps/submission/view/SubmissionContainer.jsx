@@ -233,9 +233,11 @@ export function SubmissionContainer({ submissionFilter, setSubmissionFilter, sub
         research_group_tags: submissionFilter.research_group_tags?.join(";"),
     }, { staleTime: 5000 })
 
+    const { data: isHead } = api.researchgroups.useGetMyIsHead({}, { staleTime: 300000, retry: false })
+
     return (
         <div>
-            <PendingConsortiumShareRequestsList />
+            <PendingConsortiumShareRequestsList readOnly={isHead !== true} />
             <SubmissionFilterSelection {...{
                 submissionFilter,
                 setSubmissionFilter,

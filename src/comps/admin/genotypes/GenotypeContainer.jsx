@@ -4,7 +4,7 @@ import { useState } from "react"
 import { addStringToArrayOrRemove } from "../../../services/arrays/transforms"
 import { motion } from "framer-motion"
 
-export function GenotypeContainer({ tags, UpdateGenotypeList }) {
+export function GenotypeContainer({ tags, UpdateGenotypeList, userTag, userRole }) {
 
   const [showDetailTags, setShowDetailsTags] = useState([])
 
@@ -33,10 +33,7 @@ return (
                     }}
                     style={{ backgroundColor: "#fff", borderRadius: "6px", border: "none", width: "100%", cursor: "pointer" }}
                 >
-                    <GenotypeItem  
-                        tag={tag} 
-                        updateGenotypeList={UpdateGenotypeList} 
-                        showDetails={showDetailTags.includes(tag)} />
+                <GenotypeItem tag={tag} updateGenotypeList={UpdateGenotypeList} showDetails={showDetailTags.includes(tag)} userTag={userTag} userRole={userRole} />
                 </motion.div>
             </div>
         ))}

@@ -6,7 +6,7 @@ import { api } from "@/api"
 import Loading from "../../core/base/loading"
 import APIError from "../../core/error/APIerror"
 
-const CURATOR_ROLE = 2
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend; below that the restricted-area callout is shown
 
 AdminReports.propTypes = {
     authenticationStatus: PropTypes.shape({ role: PropTypes.oneOfType([PropTypes.number, PropTypes.string]) })
@@ -15,7 +15,7 @@ AdminReports.propTypes = {
 /**
  * @description Admin page with the aggregated MitoCube year report for the whole
  * platform: community growth, submissions, data volume, instrument performance
- * and highlights. Only visible to curators and admins (role >= 2); the backend
+ * and highlights. Only visible to curators and admins (role >= 3); the backend
  * enforces curator rights on all report endpoints as well. The report can be
  * downloaded as an Excel workbook or a Markdown file.
  * @param {Object} props

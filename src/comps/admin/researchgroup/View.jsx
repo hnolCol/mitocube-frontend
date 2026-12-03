@@ -7,7 +7,7 @@ import { useSearchParamState } from "../../../hooks/useSearchParamState"
 
 const LIMIT_OPTIONS = [20, 50, 100, 200]
 
-export function ResearchGroupView({ refetchTrigger, setEditUsersDialog, setEditDialog, setEditPIDialog, canEdit = false }) {
+export function ResearchGroupView({ refetchTrigger, setEditUsersDialog, setEditDialog, setEditPIDialog, canEdit = false, userTag, userRole }) {
     const { searchString, setSearchString, debounced, limit, setLimit } = useSearchParamState({ limitOptions: LIMIT_OPTIONS })
 
     const { data: research_group_tags, refetch } = api.researchgroups.useGetResearchGroups(
@@ -45,6 +45,8 @@ export function ResearchGroupView({ refetchTrigger, setEditUsersDialog, setEditD
                 setEditDialog={setEditDialog}
                 setEditPIDialog={setEditPIDialog}
                 canEdit={canEdit}
+                userTag={userTag}
+                userRole={userRole}
             />
         </div>
     )

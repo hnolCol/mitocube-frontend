@@ -16,12 +16,12 @@ const LIMIT_OPTIONS = [10, 25, 50, 100]
  * @returns 
  */ 
 
-export function GenotypeSearch({ }) {
+export function GenotypeSearch({ userTag, userRole }) {
 
     const { searchString, setSearchString, debouncedSearchString, limit: selectedLimit, setLimit } = useSearchParamState({ limitOptions: LIMIT_OPTIONS })
     const [genotypesToDisplay, setGenotypesToDisplay] = useState([]) // array of genotype tags to be displayed, saving them allows to have no blinking when typing in search box.
     const { data: genotype_tags, isLoading, isSuccess, isError, error, refetch : updateGenotypeList } = api.genotypes.queryGenotypes.useGetGenotypesBySearchString(
-        { search_string: debouncedSearchString, limit: selectedLimit },
+        { search_string: debouncedSearchString, limit: selectedLimit, own_group_first: true },
         { staleTime: 6000 }
     );
     
@@ -73,7 +73,7 @@ export function GenotypeSearch({ }) {
                 {isError ? <span>Error in searching for genotypes..</span> : isLoading ? <Loading /> : null}
             </div>
     
-            <GenotypeContainer tags={genotypesToDisplay} UpdateGenotypeList={updateGenotypeList} />
+            <GenotypeContainer tags={genotypesToDisplay} UpdateGenotypeList={updateGenotypeList} userTag={userTag} userRole={userRole} />
         </div>
     )
 }

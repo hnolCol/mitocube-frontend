@@ -15,7 +15,13 @@ export function PendingConsortiumShareRequestButton() {
     const { data: pendingRequests, isLoading } = api.consortiumShareRequests.useGetPendingConsortiumShareRequests(
         {}, { staleTime: 60000, retry: false }
     )
-    if (isLoading || !_.isArray(pendingRequests) || pendingRequests.length === 0) return null
+    const { data: isHead, isLoading: headIsLoading } = api.researchgroups.useGetMyIsHead(
+        {}, { staleTime: 300000, retry: false }
+    )
+    // only the head (PI) of the owners research group can approve/deny share requests;
+    // group curators see them read-only in the Share dialog instead
+    if (isLoading || headIsLoading || isHead !== true) return null
+    if (!_.isArray(pendingRequests) || pendingRequests.length === 0) return null
     return <>
         <div className="flex flex-column justify-center margin--little">
             <Button
