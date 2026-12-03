@@ -21,7 +21,7 @@ import {
     submissionProtocolsAPI,
     submissionSummaryAPI
 } from "./submission";
-import { tokenAuthentication, userLogin, mfaAuthentication, patsAPI } from "./authentication";
+import { tokenAuthentication, userLogin, mfaAuthentication, patsAPI, sessionAuthentication } from "./authentication";
 import { newsAPI } from "./news";
 import { usersViewsAPI, userActiveAPI, userCountAPI, userCoreAPI, userRolesAPI, queryUserByQueryAPI, userEditAPI, userCreateAPI } from "./users";
 import { metatextAPI } from "./metatexts";
@@ -126,7 +126,8 @@ export const api = {
         login: userLogin,
         token: tokenAuthentication,
         mfa : mfaAuthentication,
-        pats : patsAPI
+        pats : patsAPI,
+        session : sessionAuthentication
     },
     condition_applications: conditionApplicationAPI,
     news: newsAPI,

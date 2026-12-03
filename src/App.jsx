@@ -10,12 +10,10 @@ import "@blueprintjs/table/lib/css/table.css";
 import "react-grid-layout/css/styles.css";
 import 'react-grid-layout/node_modules/react-resizable/css/styles.css'
 
-import axios from "axios";
 import _ from "lodash";
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 
-import { getItemFromLocalStorage, removeItemFromLocalStorage } from "./services/localstorage";
 
 
 /* Core layout / navigation */
@@ -122,8 +120,6 @@ import ContactTicketForm from "./comps/core/tickets/ContactTicketForm";
 import CompactApp from "./comps/compact";
 
 import { SubmissionExclusivelyQuantified } from "./comps/analysis/exclusively";
-/* axios defaults */
-
 import hooks from "@mitocube/api-hooks" 
 
 import { api } from "./api";
@@ -170,41 +166,40 @@ function App() {
     isFetching: tokenValidIsFetching,
     isError: tokenValidIsError,
     error: tokenValidError,
+    refetch: refetchTokenValid,
   } = api.authentication.token.useGetTokenValid(
-    { tokenString: tokenFromStorage.token },
+    {},
     {
-      // if a token is found in local storage, then check it only if authenticationStatus.isAuth is not yet true.
-      enabled: _.isString(tokenFromStorage.token) && !authenticationStatus.isAuth,
+      // the session is validated via the HttpOnly access-token cookie; check it only if not yet authenticated.
+      enabled: !authenticationStatus.isAuth,
+      retry: false,
     }
     );
 
+  const { mutateAsync: refreshSession } = api.authentication.session.useRefreshSession();
+  const { mutate: logoutSession } = api.authentication.session.useLogoutSession();
+
   useEffect(() => {
-    // Check for token in local storage and validate if present
     // Store the location.pathname and search params for redirect after login
-    const { itemFound, itemValue } = getItemFromLocalStorage({ itemName: "token" });
     const search = location.search || "";
-    if (itemFound) {
-      setTokenFromStorage({ token: itemValue, locationPathName: location.pathname, locationSearch: search });
-    } else {
-      setTokenFromStorage((prevValues) => ({ ...prevValues, locationPathName: location.pathname, locationSearch: search }));
-    }
+    setTokenFromStorage((prevValues) => ({ ...prevValues, locationPathName: location.pathname, locationSearch: search }));
   }, []);
 
   useEffect(() => {
     // Use effect if token string was found in storage.d
-    if (tokenValidError && !_.has(tokenValidError, "response.status")) logout();
+    if (tokenValidError && !_.has(tokenValidError, "response.status")) { logout(); return; }
     if (tokenValidIsError && (_.isUndefined(tokenValidError) || _.isUndefined(tokenValidError.response) || tokenValidError.response.status === 401)) {
-      logout();
+      // access token missing/expired: renew the session once via the refresh-token cookie
+      refreshSession().then(() => refetchTokenValid()).catch(() => logout());
     } else if (_.isObject(isTokenValid) && isTokenValid.success) {
         setAuthenticationStatus({
           isAuth: true,
-          token: tokenFromStorage.token,
+          token: "",
           verified: isTokenValid.verified,
           tag: isTokenValid.tag,
           role: isTokenValid.role,
         });
       
-        axios.defaults.headers.common["Authorization"] = `Bearer ${tokenFromStorage.token}`;
         const redirectPath = tokenFromStorage.locationPathName === "/" ? "/index" : tokenFromStorage.locationPathName;
         const redirectSearch = tokenFromStorage.locationSearch || "";
         redirect(redirectPath + redirectSearch);
@@ -221,15 +216,14 @@ function App() {
   }, []);
 
   /**
-   * @description Logs the user out by deleting the token from local storage and removing the axios default
-   * Authorization header. It will also redirect the user to '/'
+   * @description Logs the user out by revoking the refresh token server-side (clears the
+   * HttpOnly auth cookies) and resetting the local auth state. Redirects the user to '/'.
    */
   const logout = () => {
-    removeItemFromLocalStorage("token");
+    logoutSession();
     queryClient.clear();
     setAuthenticationStatus(initAuthenticationStatus);
     setTokenFromStorage({ token: undefined, locationPathName: "/" });
-    axios.defaults.headers.common["Authorization"] = `Bearer`;
     redirect("/");
   };
 

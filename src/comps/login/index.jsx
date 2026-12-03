@@ -5,10 +5,8 @@ import { Header } from "../core/base/Header"
 import { useEffect, useState } from "react"
 import { useNavigate} from "react-router"
 import APIError from "../core/error/APIerror"
-import axios from "axios"
 import _, { set } from "lodash"
 import { checkBasicEmailPattern } from "../../services/checks/email"
-import { saveInLocalStorage } from "../../services/localstorage"
 import { api } from "../../api"
 import QRCode from "react-qr-code"
 import { TOKEN_EXPIRED_DETAIL } from "../../api/apiClient"
@@ -78,8 +76,6 @@ function Login({setAuthenticationStatus, redirectedFrom = "/" , logoutReason, in
                             role: data.role,
                             mfa_enabled: data.mfa_enabled
                         })
-                        axios.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
-                        saveInLocalStorage({itemName : "token", itemValue : data.token})
                         if (redirectedFrom === "/") {
                             redirect("/index")
                         }
@@ -109,8 +105,6 @@ function Login({setAuthenticationStatus, redirectedFrom = "/" , logoutReason, in
                             role: data.role,
                             mfa_enabled: data.mfa_enabled
                         })
-                        axios.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
-                        saveInLocalStorage({itemName : "token", itemValue : data.token})
                         if (redirectedFrom === "/") {
                             redirect("/index")
                         }
@@ -173,8 +167,15 @@ function Login({setAuthenticationStatus, redirectedFrom = "/" , logoutReason, in
             <div className="flex flex-column center-items">  
             
                 <div className="margin-bottom--little">
-                    <Header text= { userHasMFAEnabled ? "Multi-Factor Authorization Code" : userLoginResponse.success && _.isString(userLoginResponse.token) ? "Verification Code" : "User Login" } />
+                    <Header text= { userLoginResponse.reverify_email ? "Verification Code (sent to your email)" : userHasMFAEnabled ? "Multi-Factor Authorization Code" : userLoginResponse.success && _.isString(userLoginResponse.token) ? "Verification Code" : "User Login" } />
                 </div>
+                {userLoginResponse.reverify_email ? (
+                    <div className="margin-bottom--little" style={{ maxWidth: "min(800px,70vw)" }}>
+                        <span className="color--grey">
+                            We sent a <strong>verification code to your registered email address</strong> to confirm you still have access to it.
+                        </span>
+                    </div>
+                ) : null}
                 {logoutReason === TOKEN_EXPIRED_DETAIL ? (
                     <div className="margin-bottom--little" style={{ maxWidth: "min(800px,70vw)" }}>
                         <span className="color--grey">
