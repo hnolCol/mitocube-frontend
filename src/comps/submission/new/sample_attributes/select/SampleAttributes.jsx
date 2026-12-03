@@ -392,6 +392,11 @@ function SamplesAttributes({
 
     const [containerRef, containerWidth] = useContainerWidth()
 
+    const columnWidths = useMemo(
+        () => getDynamicColumnWidths(containerWidth, groupings, hiddenColumns),
+        [containerWidth, groupings, hiddenColumns]
+    )
+
     // row heights are derived from the selection data (see estimator above the component),
     // so they never change while scrolling - only when the user edits data
     // Blueprint requires rowHeights to contain exactly one entry per table row.
@@ -698,11 +703,6 @@ function SamplesAttributes({
     [renderDefaultHeader]
 );
     
-
-    const columnWidths = useMemo(
-        () => getDynamicColumnWidths(containerWidth, groupings, hiddenColumns),
-        [containerWidth, groupings, hiddenColumns]
-    )
 
     const minColumnWidth = useMemo(
         () => Math.min(...columnWidths),
