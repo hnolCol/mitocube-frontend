@@ -236,7 +236,11 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
     if (!requiredTraitsValid) return null
     if (requiredTraitsChecked && required_traits.length > 0 && requiredTraitsValid === false) return null
 
-    return <div style={highlight ? { color: "#fff" } : undefined}> {
+    // in the two-column TraitChildren grid, compact input fields share a row while
+    // complex children (feature inputs, trait selections with nested children) span the full width
+    const spanFullWidth = !attribute.allow_input || attribute_tag === "att_protein"
+
+    return <div style={{ ...(highlight ? { color: "#fff" } : null), ...(spanFullWidth ? { gridColumn: "1 / -1" } : null) }}> {
         isSuccess ?
             <div style={{marginLeft : `${index * 8}px`}}>
                 {attribute.allow_input ?
