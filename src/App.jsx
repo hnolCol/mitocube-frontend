@@ -147,6 +147,7 @@ const initApplicationInfo = {
 
 function App() {
   const [tokenFromStorage, setTokenFromStorage] = useState({ token: undefined, locationPathName: "/" });
+  const [sessionCheckFailed, setSessionCheckFailed] = useState(false);
   const [logoutReason, setLogoutReason] = useState(undefined);
   const [authenticationStatus, setAuthenticationStatus] = useState(initAuthenticationStatus);
   const [applicationInfo, setApplicationInfo] = useState(initApplicationInfo);
@@ -170,8 +171,9 @@ function App() {
   } = api.authentication.token.useGetTokenValid(
     {},
     {
-      // the session is validated via the HttpOnly access-token cookie; check it only if not yet authenticated.
-      enabled: !authenticationStatus.isAuth,
+      // the session is validated via the HttpOnly access-token cookie; check it only if not yet
+      // authenticated and the last check did not already fail (prevents refresh/logout loops).
+      enabled: !authenticationStatus.isAuth && !sessionCheckFailed,
       retry: false,
     }
     );
@@ -187,10 +189,10 @@ function App() {
 
   useEffect(() => {
     // Use effect if token string was found in storage.d
-    if (tokenValidError && !_.has(tokenValidError, "response.status")) { logout(); return; }
+    if (tokenValidError && !_.has(tokenValidError, "response.status")) { setSessionCheckFailed(true); logout(); return; }
     if (tokenValidIsError && (_.isUndefined(tokenValidError) || _.isUndefined(tokenValidError.response) || tokenValidError.response.status === 401)) {
       // access token missing/expired: renew the session once via the refresh-token cookie
-      refreshSession().then(() => refetchTokenValid()).catch(() => logout());
+      refreshSession().then(() => refetchTokenValid()).catch(() => { setSessionCheckFailed(true); logout(); });
     } else if (_.isObject(isTokenValid) && isTokenValid.success) {
         setAuthenticationStatus({
           isAuth: true,
