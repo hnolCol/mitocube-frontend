@@ -24,8 +24,6 @@ function Sequence({ index, name = "", sequence = "", removeSequence, onChange })
                 <TextArea
                     style={{ width: "100%" }}
                     rows={5}
-                    growVertically={true}
-                    large={true}
                     placeholder="MVKQVA..."
                     value={sequence}
                     onChange={(event) => onChange(index, { name, sequence: event.target.value })} />
