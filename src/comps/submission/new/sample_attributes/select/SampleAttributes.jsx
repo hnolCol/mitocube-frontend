@@ -406,7 +406,7 @@ function SamplesAttributes({
             const traitBlockCache = new Map()
             return Array.from(
                 { length: sampleNames.length },
-                (_, rowIndex) => {
+                (unused, rowIndex) => {
                     const genotypeTags = _.isArray(genotypes?.[rowIndex]) ? genotypes[rowIndex] : []
                     const genotypeHeight = genotypeTags.length > 0
                         ? Math.max(1, Math.ceil((genotypeTags.length * GENOTYPE_TAG_PX) / genotypeColumnWidth)) * GENOTYPE_ROW_PX + CELL_BASE_PX
