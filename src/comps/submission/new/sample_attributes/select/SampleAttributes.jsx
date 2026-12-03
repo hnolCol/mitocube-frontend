@@ -290,6 +290,29 @@ function SamplesAttributes({
         return [true, groupingAttribute]
     }, [groupings])
     
+    /**
+     * @description Collects the row indices whose cells are still blank in the given
+     * column (no replicate, no genotype, or no trait selected under the attribute).
+     * @param {Number} columnIndex
+     * @returns {Number[]}
+     */
+    const getBlankRowsForColumn = useCallback((columnIndex) => {
+        const numberSamples = sampleNames.length
+        if (columnIndex === 1) {
+            return _.range(numberSamples).filter(rowIndex => replicates[rowIndex] === undefined)
+        }
+        if (columnIndex === 2) {
+            return _.range(numberSamples).filter(rowIndex => !_.isArray(genotypes[rowIndex]) || genotypes[rowIndex].length === 0)
+        }
+        const [attributeDefined, attribute_tag] = isGroupingAttributeDefined(columnIndex)
+        if (!attributeDefined) return []
+        return _.range(numberSamples).filter(rowIndex => {
+            const row = attributeTable[rowIndex]
+            const attributeNode = _.isArray(row) ? row.find(p => p.type === "attribute" && p.tag === attribute_tag) : undefined
+            return !_.isArray(attributeNode?.children) || attributeNode.children.filter(c => c.type === "trait").length === 0
+        })
+    }, [attributeTable, genotypes, isGroupingAttributeDefined, replicates, sampleNames.length])
+
     const { mutate } = api.samples.core.useInsertSampleGenotype()
 
     const [containerRef, containerWidth] = useContainerWidth()
@@ -335,13 +358,15 @@ function SamplesAttributes({
         let targetColumns = r.target.cols
         let columnIndex = targetColumns[0]
         if (sampleNames.length === 0) return <Menu><MenuItem text="Set number of samples first." disabled={true} /></Menu>
+        const blankRows = getBlankRowsForColumn(columnIndex)
+        const onSelectBlankRows = () => setSelectedRows(blankRows)
         switch (columnIndex) {
             case 0:
                 return <Menu><MenuItem text="Samples names" disabled={true} /></Menu>
             case 1:
-                return <ReplicateMenu {...{ numberReplicates, onReplicateChange, onPasteReplicates, selectedRows }} />;
+                return <ReplicateMenu {...{ numberReplicates, onReplicateChange, onPasteReplicates, selectedRows, blankRows, onSelectBlankRows }} />;
             case 2:
-                return <GenotypeContextMenu {...{ genotypes, selectedRows, handleGenotypeSelection, clearGenotypeColumn, copiedRows, onPaste: onPasteRowsInGenotype, onCopy: () => setCopiedRows(selectedRows), onRepeat: onRepeatRowsInGenotype }} />;
+                return <GenotypeContextMenu {...{ genotypes, selectedRows, handleGenotypeSelection, clearGenotypeColumn, copiedRows, onPaste: onPasteRowsInGenotype, onCopy: () => setCopiedRows(selectedRows), onRepeat: onRepeatRowsInGenotype, blankRows, onSelectBlankRows }} />;
             default: {
 
                 //let sampleAttribute = groupings[getSampleAttrIndex(columnIndex)] //first column blocked
@@ -383,6 +408,8 @@ function SamplesAttributes({
                             onPaste: onPasteRowsInAttribute,
                             onCopy: () => setCopiedRows(selectedRows),
                             onPasteValues: onPasteValuesInAttribute,
+                            blankRows,
+                            onSelectBlankRows,
                             inputFields
                         }}
                     />
@@ -395,6 +422,7 @@ function SamplesAttributes({
         clearGenotypeColumn,
         copiedRows,
         genotypes,
+        getBlankRowsForColumn,
         handleGenotypeSelection,
         isGroupingAttributeDefined,
         numberReplicates,
