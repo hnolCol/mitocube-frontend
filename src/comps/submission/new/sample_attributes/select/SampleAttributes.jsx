@@ -640,6 +640,13 @@ function SamplesAttributes({
         [columnWidths]
     )
 
+    // controlled selection: the table renders exactly the selectedRows state, so
+    // programmatic selections (e.g. "Select all blank rows") are reflected too
+    const selectedRegions = useMemo(
+        () => selectedRows.map(rowIndex => ({ rows: [rowIndex, rowIndex] })),
+        [selectedRows]
+    )
+
     return (
     
         <div className="tableContainer" ref={containerRef}>
@@ -655,6 +662,7 @@ function SamplesAttributes({
                     defaultColumnWidth={300}
                     minColumnWidth={minColumnWidth}
                     columnWidths={columnWidths}
+                    selection={selectedRegions}
                     onSelection={handleSelection}
                     selectedRegionTransform={selectedRegionTransform}>
                     <Column
