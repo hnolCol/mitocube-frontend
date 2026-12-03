@@ -62,14 +62,16 @@ export function createApiClient({ baseURL, getToken }) {
         (status === 401 && TOKEN_INVALID_DETAILS.includes(detail)) ||
         (status === 403 && USER_BLOCKED_DETAILS.includes(detail));
 
-      // The short-lived access token expired: silently renew the session via
-      // the refresh-token cookie and retry the original request once.
+      // The short-lived access token is gone (once its cookie expires the browser
+      // drops it, so the backend answers 401 "Not authenticated..." instead of
+      // "Token expired..."): silently renew the session via the refresh-token
+      // cookie and retry the original request once. Auth endpoints (/auth/...)
+      // are excluded, which also covers the refresh call itself.
       if (
         status === 401 &&
-        detail === TOKEN_EXPIRED_DETAIL &&
         config &&
         !config.__retriedAfterRefresh &&
-        !(config.url || "").includes("/auth/token/refresh")
+        !(config.url || "").includes("/auth/")
       ) {
         try {
           await refreshSession();
