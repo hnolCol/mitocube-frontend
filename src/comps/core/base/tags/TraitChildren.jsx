@@ -88,10 +88,11 @@ export function TraitChildren({ children_tags, onChildrenSelection, getSelection
                         selected_proteome_tags,
                         highlight
                     }} />)}
+                    </div>
                 : null}
-                </div>
+                {/* </div>
                 : null
-        }
+        } */}
     </div>)
 }
 

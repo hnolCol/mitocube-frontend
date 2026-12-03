@@ -48,7 +48,7 @@ function LinkedSubmission({ submission_tag }) {
     )
     if (!_.isString(linked_tag) || linked_tag.length === 0) return null
     return <div className="margin-top--little">
-        <strong>Linked submission (e.g. repeated experiment): </strong>
+        <strong>Linked submission: </strong>
         <SubmissionLink tag={linked_tag} />
     </div>
 }
@@ -98,7 +98,7 @@ function SubmissionOverview({ user_tag }) {
                 {/* <MultipleMetrices metrices={datasetMetrices} /> */}
                
                 <ResearchAim submission_tag={submission_tag} user_tag={user_tag} userRole={authenticationStatus?.role} />
-                <LinkedSubmission submission_tag={submission_tag} />
+                
                 </div>
 
 
@@ -134,6 +134,7 @@ function SubmissionOverview({ user_tag }) {
             <div>
                 <SampleCountOutlierWarning {...{ submission_tag }}/>
             </div>
+            <LinkedSubmission submission_tag={submission_tag} />
             <div className="flex flex--wrap align-start" style={{ gap: "2rem", marginTop: "1rem" }}>
 
                 {hasGenotype && _.isString(submission_tag) ? <div className="container--shadow padding--little margin-top--little" style={overviewBoxStyle}>
@@ -145,10 +146,10 @@ function SubmissionOverview({ user_tag }) {
                 <div className="container--shadow padding--little margin-top--little" style={overviewBoxStyle}>
                     <SubmissionProtocolsView {...{ submission_tag }} />
                 </div>
-                <div className="container--shadow padding--medium margin-top--little" style={overviewBoxStyle}>
+                {/* <div className="container--shadow padding--medium margin-top--little" style={overviewBoxStyle}>
                     <h3>Similar Submissions</h3>
                     <SimilarSubmissions {...{ submission_tag, user_tag }} />
-                </div>
+                </div> */}
                 <SubmissionModuleStatus submission_tag={submission_tag} userRole={authenticationStatus?.role} />
                 <SubmissionModuleFlow submission_tag={submission_tag} />
                 <SubmissionSampleLocations submission_tag={submission_tag} />

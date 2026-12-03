@@ -49,10 +49,10 @@ export function DownloadArchiveButton({ submission_tag, userRole }) {
             intent={hasError ? Intent.DANGER : undefined}
         >
             <Button
-                minimal
                 icon="archive"
+                variant="minimal"   
                 loading={isPending}
-                intent={hasError ? Intent.DANGER : undefined}
+                intent={hasError ? Intent.DANGER : Intent.PRIMARY}
                 onClick={handleDownload}
             />
         </Tooltip>

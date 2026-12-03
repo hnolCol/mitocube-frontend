@@ -38,12 +38,14 @@
     "@visx/zoom": "^3.3.0",
     "@vitejs/plugin-react-oxc": "^0.4.3",
     "axios": "^1.20.0",
+    "baseline-browser-mapping": "^2.11.42",
     "cross-spawn": "^8.0.0",
     "d3-scale-chromatic": "^3.0.0",
     "fast-uri": "^4.2.3",
     "framer-motion": "^10.12.4",
     "kdbush": "^4.0.2",
     "moment": "^2.31.0",
+    "nanoid": "^6.0.2",
     "prop-types": "^15.8.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
@@ -57,6 +59,7 @@
     "rehype-raw": "^7.0.0",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
+    "terser": "^5.51.4",
     "vite-plugin-require": "^1.1.10"
   },
   "devDependencies": {
