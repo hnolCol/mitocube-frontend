@@ -5,7 +5,7 @@ import { useEffect } from "react"
 import { parseClipboardValues } from "./AttributeMenu"
 
 
-export function ReplicateMenu({ selectedRows, numberReplicates, onReplicateChange, onPasteReplicates }) {
+export function ReplicateMenu({ selectedRows, numberReplicates, onReplicateChange, onPasteReplicates, blankRows = [], onSelectBlankRows = () => {} }) {
     
 
     useEffect(() => {
@@ -49,6 +49,11 @@ export function ReplicateMenu({ selectedRows, numberReplicates, onReplicateChang
             icon="clipboard"
             text="Paste replicates from clipboard"
             onClick={handlePasteFromClipboard} />
+        <MenuItem
+            icon="select"
+            disabled={blankRows.length === 0}
+            text={`Select all blank rows (${blankRows.length} row(s))`}
+            onClick={onSelectBlankRows} />
         <MenuDivider />
     {numberReplicates === 0 ? <MenuItem text="Select the number of replicates above." /> :
         <Menu>

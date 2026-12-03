@@ -25,7 +25,8 @@ export function AttributeContextMenuSearch({ attribute_tag,
                 clearAttributeTableByRowIndex = undefined,
                 repeatSelection,
                 copiedRows = [], onPaste = () => {}, onCopy = () => {}, onPasteValues = () => {},
-                inputFields = [] }) {
+                inputFields = [],
+                blankRows = [], onSelectBlankRows = () => {} }) {
     
     const [searchString, setQuery] = useState("")
     const [pasteField, setPasteField] = useState(null)
@@ -111,6 +112,7 @@ export function AttributeContextMenuSearch({ attribute_tag,
                     ))}
                 </MenuItem>
                 <MenuItem text={`Repeat Selection (${rowIdces.length} rows)`} icon="clean" onClick={() => repeatSelection(rowIdces, attribute_tag)} />
+                <MenuItem text={`Select all blank rows (${blankRows.length} row(s))`} icon="select" disabled={blankRows.length === 0} onClick={onSelectBlankRows} />
                 {inputFields.length === 1
                     ? <MenuItem
                         icon="clipboard"
