@@ -63,11 +63,10 @@ export function AddQCRunDialog({ isOpen }) {
 
             <AttributesInput
                 showSelection={false}
-               // selectedAttributes={}
                 selectedItems={qcProps.attributes.map(attrValue => attrValue[1])}
                 param_name={"allow_for_qc"}
                 matchTargetWidth={false}
-                min_state={5}
+                min_state={50}
                 min_search_string_length={0}
                 placeHolderText="Search quality control attributes."
                 handleAttributeSelection={handleAttributeSelection} />

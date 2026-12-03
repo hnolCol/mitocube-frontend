@@ -30,6 +30,6 @@ export function StateHeader({ tag, fullWidth = false, colorBackground = true, co
             color: colorFontByState ? stateColor : (isHexColorLight(stateColor) ? "black" : "white"),
             ...(fullWidth ? { width: "100%" } : null)
         }}>
-        {titleFormat(stateName)}
+        {titleFormat(stateName.replace(/_/g, " "))}
     </div>
 }

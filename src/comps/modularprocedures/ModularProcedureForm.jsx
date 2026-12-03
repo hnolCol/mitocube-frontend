@@ -230,7 +230,7 @@ export function ModularProcedureForm({ procedure_tag, isPending, isError, error,
                                 </Callout>
                                 <AttributesInput
                                     handleTraitSelection={handleTraitSelectionHierarchy}
-                                    min_state={6}
+                                    min_state={60}
                                     checkMandatoryAttributes={false}
                                     selected_traits={procedure.condition_application_trees}
                                     placeHolderText="Search attribute (liquid handler, instrument, ...)" />

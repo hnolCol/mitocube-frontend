@@ -40,7 +40,7 @@ function StateTimelineSegment({ state_tag, days, width, height }) {
             height={height}
             fill={_.isString(stateColor) ? stateColor : "#cfcfcf"}
         >
-            <title>{`${_.isString(stateName) ? stateName : state_tag}: ${_.round(days, 1)} days`}</title>
+            <title>{`${_.isString(stateName) ? stateName.replace(/_/g, " ") : state_tag}: ${_.round(days, 1)} days`}</title>
         </rect>
     )
 }

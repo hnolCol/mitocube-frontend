@@ -37,7 +37,7 @@ export function StateIndicator({ submission_tag, allowUpdate = true, padding = "
         backgroundColor: stateColor,
         fontSize : "1.1rem",
         color: isHexColorLight(stateColor) ? "black" : "white"
-        }}><div className="flex"><div>{titleFormat(stateName)}</div>
+        }}><div className="flex"><div>{titleFormat(stateName).replace(/_/g, " ")}</div>
             <div>{isSuccessPermissions && allowUpdate && permissions.state_change ? <StateSelectionMenu current_state_tag={state} onSelection={handleStateChange} /> : null }</div></div>
     </div></div>
 }
@@ -68,7 +68,7 @@ export function StaticStateIndicator({ state_tag, padding = "little" }) {
         color: isHexColorLight(stateColor) ? "black" : "white"
         }}>
             <div className="flex">
-                <div>{titleFormat(stateName)}</div>
+                <div>{titleFormat(stateName).replace(/_/g, " ")}</div>
             </div>
     </div></div>
 }

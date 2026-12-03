@@ -32,7 +32,7 @@ function StatePill({ state_tag }) {
     if (!_.isString(stateName) || !_.isString(stateColor)) return null;
     return (
         <span className="compact__state" style={{ backgroundColor: stateColor, color: isHexColorLight(stateColor) ? "black" : "white" }}>
-            {titleFormat(stateName)}
+            {titleFormat(stateName).replace(/_/g, " ")}
         </span>
     );
 }
@@ -51,7 +51,7 @@ function StateTimelineSegment({ state_tag, days, percent }) {
     return (
         <div
             style={{ width: `${percent}%`, height: "100%", backgroundColor: _.isString(stateColor) ? stateColor : "#cfcfcf" }}
-            title={`${_.isString(stateName) ? stateName : state_tag}: ${_.round(days, 1)} days`}
+            title={`${_.isString(stateName) ? stateName.replace(/_/g, " ") : state_tag}: ${_.round(days, 1)} days`}
         />
     );
 }

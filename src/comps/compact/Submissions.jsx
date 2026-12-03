@@ -28,7 +28,7 @@ function StatePill({ state_tag }) {
                 color: isHexColorLight(stateColor) ? "black" : "white",
             }}
         >
-            {titleFormat(stateName)}
+            {titleFormat(stateName).replace(/_/g, " ")}
         </span>
     );
 }
@@ -45,7 +45,7 @@ function StateOption({ state_tag, current = false }) {
     const { data: stateColor } = api.states.useGetStateColor({ tag: state_tag }, { enabled: _.isNumber(state_tag) });
     return (
         <option value={String(state_tag)} disabled={current} style={{ color: _.isString(stateColor) ? stateColor : undefined }}>
-            {current ? "✔ " : ""}{_.isString(stateName) ? titleFormat(stateName) : state_tag}
+            {current ? "✔ " : ""}{_.isString(stateName) ? titleFormat(stateName).replace(/_/g, " ") : state_tag}
         </option>
     );
 }
