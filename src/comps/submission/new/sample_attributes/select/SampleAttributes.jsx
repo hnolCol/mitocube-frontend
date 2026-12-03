@@ -78,12 +78,12 @@ const getGridColumnKey = (columnIndex, groupings) =>
 const DEFAULT_ROW_HEIGHT = 60
 // one rendered line (trait tag row or input row incl. the unit dropdown); deliberately the
 // same for value-bearing and empty traits so typing a value never changes the estimated height
-const ROW_PX = 32
-const TRAIT_BLOCK_MARGIN_PX = 10
-const NESTED_BLOCK_PX = 18
+const ROW_PX = 28
+const TRAIT_BLOCK_MARGIN_PX = 6
+const NESTED_BLOCK_PX = 10
 // a trait-selection (non-input) item additionally renders a TraitInput search row and paddings
-const TRAIT_SELECTION_EXTRA_PX = 38
-const CELL_BASE_PX = 14
+const TRAIT_SELECTION_EXTRA_PX = 32
+const CELL_BASE_PX = 8
 const GENOTYPE_TAG_PX = 90
 const GENOTYPE_ROW_PX = 26
 
