@@ -176,8 +176,8 @@ function App() {
     }
     );
 
-  const { mutateAsync: refreshSession } = api.authentication.session.useRefreshSession();
-  const { mutate: logoutSession } = api.authentication.session.useLogoutSession();
+  const { mutateAsync: refreshSession } = api.authentication.token.useRefreshSession();
+  const { mutate: logoutSession } = api.authentication.token.useLogoutSession();
 
   useEffect(() => {
     // Store the location.pathname and search params for redirect after login
