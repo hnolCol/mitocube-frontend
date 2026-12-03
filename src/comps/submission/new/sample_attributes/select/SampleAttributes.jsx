@@ -76,13 +76,14 @@ const getDynamicColumnWidths = (containerWidth, groupings, hiddenColumns) => {
 // heights on every mount feeds back into the table layout, which makes scrolling jump.
 // Data-derived heights only change when the user edits data, never while scrolling.
 const DEFAULT_ROW_HEIGHT = 60
-const TRAIT_ROW_PX = 22
-const INPUT_ROW_PX = 30
-const TRAIT_BLOCK_MARGIN_PX = 4
-const NESTED_BLOCK_PX = 8
-const CELL_BASE_PX = 10
+// one rendered line (trait tag row or input row incl. the unit dropdown); deliberately the
+// same for value-bearing and empty traits so typing a value never changes the estimated height
+const ROW_PX = 30
+const TRAIT_BLOCK_MARGIN_PX = 8
+const NESTED_BLOCK_PX = 12
+const CELL_BASE_PX = 14
 const GENOTYPE_TAG_PX = 90
-const GENOTYPE_ROW_PX = 24
+const GENOTYPE_ROW_PX = 26
 
 // cache key ignoring the per-row reference id so bulk-pasted identical subtrees share one computation
 const getTraitBlockCacheKey = (traitNode) =>
@@ -90,17 +91,18 @@ const getTraitBlockCacheKey = (traitNode) =>
         .map(c => `${c.type}|${c.tag}|${c.value ?? ""}|${c.type === "trait" ? `[${getTraitBlockCacheKey(c)}]` : ""}`)
         .join(";")}`
 
-// a compact child-attribute item renders as one input line and can share a grid row with
-// another compact item; items with nested trait subtrees render full width
+// a compact child-attribute item renders as one line and can share a grid row with another
+// compact item (the two-column grid); only items with nested trait subtrees render full width.
+// Compactness is derived from the structure (nested attributes), never from trait values,
+// so entering a value cannot re-pair items and change the estimated height.
 const isCompactChildItem = (childAttribute) => {
     const traits = _.isArray(childAttribute.children) ? childAttribute.children.filter(c => c.type === "trait") : []
-    if (traits.length === 0) return true
-    return traits.every(t => t.value !== undefined && !(_.isArray(t.children) && t.children.some(c => c.type === "attribute")))
+    return traits.every(t => !(_.isArray(t.children) && t.children.some(c => c.type === "attribute")))
 }
 
 const getChildItemHeight = (childAttribute, cache) => {
     const traits = _.isArray(childAttribute.children) ? childAttribute.children.filter(c => c.type === "trait") : []
-    if (traits.length === 0) return INPUT_ROW_PX
+    if (traits.length === 0) return ROW_PX
     return traits.reduce((sum, trait) => sum + getTraitBlockHeight(trait, cache), 0)
 }
 
@@ -130,11 +132,10 @@ const getTraitBlockHeight = (traitNode, cache) => {
     const cached = cache.get(cacheKey)
     if (cached !== undefined) return cached
 
-    const ownRow = traitNode.value !== undefined ? INPUT_ROW_PX : TRAIT_ROW_PX
     const childAttributes = _.isArray(traitNode.children) ? traitNode.children.filter(c => c.type === "attribute") : []
     const height = childAttributes.length > 0
-        ? ownRow + getChildItemsHeight(childAttributes, cache) + NESTED_BLOCK_PX
-        : ownRow
+        ? ROW_PX + getChildItemsHeight(childAttributes, cache) + NESTED_BLOCK_PX
+        : ROW_PX
 
     cache.set(cacheKey, height)
     return height
