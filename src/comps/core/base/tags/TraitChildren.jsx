@@ -242,7 +242,7 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
 
     return <div style={{ ...(highlight ? { color: "#fff" } : null), ...(spanFullWidth ? { gridColumn: "1 / -1" } : null) }}> {
         isSuccess ?
-            <div style={{marginLeft : `${index * 8}px`}}>
+            <div style={{marginLeft : `${index * 6}px`}}>
                 {attribute.allow_input ?
                     <div className='flex flex-column'>
                         <div className='flex center-items'>
