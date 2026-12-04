@@ -117,13 +117,13 @@ function Runlist() {
     const exportRunlistToTxtFile = (runlist) => {
         if (!runlist) return
         const { instruments, ...info } = runlist
-        // the runlist can have multiple instruments, render them as a readable list in the download
+        // the runlist can have multiple instruments, export their tags as a readable list in the download
         const infoString = objectToKeyValueString({
-            obj: { ...info, "instruments": (instruments || []).map(i => i.text).filter(Boolean).join(", ") },
+            obj: { ...info, "instruments": (instruments || []).map(i => i.tag).filter(Boolean).join(", ") },
             ignoreKeys: ["runs"]
         })
         const runString = arrayObjectsToString({ array: runlist.runs })
-        downloadTxtFile(`${infoString}\\n\\n\\n${runString}`, `${submission_tag}-${runlist.tag}-${runlist.n_runs}-runs.txt`)
+        downloadTxtFile(`${infoString}\n\n\n${runString}`, `${submission_tag}-${runlist.tag}-${runlist.n_runs}-runs.txt`)
     }
 
     const handleDeleteRunlist = (rl_tag) => {
