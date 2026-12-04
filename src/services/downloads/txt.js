@@ -42,10 +42,11 @@ export function objectToKeyValueString({ obj, cellSep = "\t", lineSep = "\n", ig
  * @param {Object[]} props.array - The array ob objects to be exported. Assumes that all keys are the same for each item in the array. 
  * @param {String} props.cellSep - The cell separator string, defaults to tab "\t"
  * @param {String} props.lineSep - Line separator string, defaults to "\n"
+ * @param {String[]} props.ignoreKeys - List of keys to be ignored.
  */
-export function arrayObjectsToString({ array = [], cellSep = "\t", lineSep = "\n" }) {
+export function arrayObjectsToString({ array = [], cellSep = "\t", lineSep = "\n", ignoreKeys = [] }) {
     //find headers 
-    const keyNames = _.keys(array[0])
+    const keyNames = _.keys(array[0]).filter(keyName => !ignoreKeys.includes(keyName))
     const headerString = keyNames.join(cellSep)
     const dataString = _.map(array, item => _.map(keyNames, keyName => item[keyName]).join(cellSep)).join(lineSep)
     return `${headerString}\n${dataString}`

@@ -122,7 +122,7 @@ function Runlist() {
             obj: { ...info, "instruments": (instruments || []).map(i => i.tag).filter(Boolean).join(", ") },
             ignoreKeys: ["runs"]
         })
-        const runString = arrayObjectsToString({ array: runlist.runs })
+        const runString = arrayObjectsToString({ array: runlist.runs, ignoreKeys: ["measured_at"] })
         downloadTxtFile(`${infoString}\n\n\n${runString}`, `${submission_tag}-${runlist.tag}-${runlist.n_runs}-runs.txt`)
     }
 
