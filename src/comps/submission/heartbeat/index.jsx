@@ -90,9 +90,16 @@ function getLaneRows(submissions, windowStart, windowEnd, showCompleted, now) {
  * @description Legend entry for one submission state: a circle in the state color and
  * the state name (names and colors are prefetched by the view).
  */
-function StateLegendEntry({ state_tag, colorOf, nameOf }) {
+function StateLegendEntry({ state_tag, colorOf, nameOf, selected = false, onClick = undefined }) {
     return (
-        <span className="flex center-items" style={{ gap: "0.3rem" }}>
+        <Button
+            small
+            minimal
+            active={selected}
+            disabled={!_.isFunction(onClick)}
+            onClick={() => onClick(state_tag)}
+            style={{ gap: "0.3rem" }}
+        >
             <span
                 style={{
                     width: "10px", height: "10px", borderRadius: "50%",
@@ -101,14 +108,17 @@ function StateLegendEntry({ state_tag, colorOf, nameOf }) {
                 }}
             />
             {_.capitalize(nameOf(state_tag) || `State ${state_tag}`)}
-        </span>
+            {selected ? " (filtered)" : ""}
+        </Button>
     );
 }
 
 StateLegendEntry.propTypes = {
     state_tag: PropTypes.number.isRequired,
     colorOf: PropTypes.func.isRequired,
-    nameOf: PropTypes.func.isRequired
+    nameOf: PropTypes.func.isRequired,
+    selected: PropTypes.bool,
+    onClick: PropTypes.func
 }
 
 /**
@@ -274,6 +284,8 @@ SubmissionHeartbeatView.propTypes = {
     showCompleted: PropTypes.bool,
     sizeBySampleCount: PropTypes.bool,
     onBrushEnd: PropTypes.func,
+    selectedState: PropTypes.number,
+    onSelectedStateChange: PropTypes.func,
     submissionTitleMap: PropTypes.object,
     areTitlesReady: PropTypes.bool
 }
@@ -293,6 +305,8 @@ function SubmissionHeartbeatView({
     showCompleted = false,
     sizeBySampleCount = false,
     onBrushEnd = undefined,
+    selectedState = null,
+    onSelectedStateChange = undefined,
     submissionTitleMap = new Map(),
     areTitlesReady = false
 }) {
@@ -347,7 +361,16 @@ function SubmissionHeartbeatView({
             {!isReady ? <Spinner /> : <>
             <div className="flex flex--wrap center-items" style={{ gap: "0.75rem", marginBottom: "0.75rem" }}>
                 {stateTags.map((state_tag) => (
-                    <StateLegendEntry key={state_tag} state_tag={state_tag} colorOf={colorOf} nameOf={nameOf} />
+                    <StateLegendEntry
+                        key={state_tag}
+                        state_tag={state_tag}
+                        colorOf={colorOf}
+                        nameOf={nameOf}
+                        selected={selectedState === state_tag}
+                        onClick={_.isFunction(onSelectedStateChange)
+                            ? (tag) => onSelectedStateChange(selectedState === tag ? null : tag)
+                            : undefined}
+                    />
                 ))}
             </div>
             <Card style={{ marginBottom: "0.75rem", padding: "0.5rem" }}>
@@ -401,6 +424,7 @@ SubmissionHeartbeat.propTypes = {
 function SubmissionHeartbeat({ userRole = 0 }) {
     const [days, setDays] = useState(180);
     const [showCompleted, setShowCompleted] = useState(false);
+    const [selectedState, setSelectedState] = useState(null);
     const [sizeBySampleCount, setSizeBySampleCount] = useState(false);
     const [brushedDomain, setBrushedDomain] = useState(null);
 
@@ -423,7 +447,16 @@ function SubmissionHeartbeat({ userRole = 0 }) {
         () => _.isArray(data?.submissions) ? getLaneRows(data.submissions, windowStart, windowEnd, showCompleted, now) : [],
         [data, windowStart, windowEnd, showCompleted, now]
     );
-    const laneTags = useMemo(() => laneRows.map((row) => row.tag), [laneRows]);
+    // the lane plot can be filtered to the submissions whose state at the end of the
+    // visualized window is the selected state (clicking a legend entry)
+    const visibleLaneRows = useMemo(() => {
+        if (!_.isFinite(selectedState)) return laneRows;
+        return laneRows.filter((row) => {
+            const lastEventInWindow = _.last((row.history || []).filter((event) => event.since <= windowEnd));
+            return _.get(lastEventInWindow, "state_tag") === selectedState;
+        });
+    }, [laneRows, selectedState, windowEnd]);
+    const laneTags = useMemo(() => visibleLaneRows.map((row) => row.tag), [visibleLaneRows]);
     // average time in days from submission to the first done (or later) state
     const { averageDaysToDoneDatabase, averageDaysToDoneWindow } = useMemo(() => {
         const submissions = _.isArray(data?.submissions) ? data.submissions : [];
@@ -517,8 +550,8 @@ function SubmissionHeartbeat({ userRole = 0 }) {
                         <div>average time from submission to done (finished in the window)</div>
                     </div>
                     <div>
-                        <div style={{ fontSize: "1.4rem", fontWeight: 600 }}>{laneRows.length}</div>
-                        <div>shown in the time window</div>
+                        <div style={{ fontSize: "1.4rem", fontWeight: 600 }}>{visibleLaneRows.length}</div>
+                        <div>shown in the time window{_.isFinite(selectedState) ? " (state filtered)" : ""}</div>
                     </div>
                 </div>
             </Card>
@@ -531,14 +564,16 @@ function SubmissionHeartbeat({ userRole = 0 }) {
                     Component={SubmissionHeartbeatView}
                     submission_tags={laneTags}
                     {...{
-                        laneRows,
+                        laneRows: visibleLaneRows,
                         cumulative,
                         days,
                         windowStart,
                         windowEnd,
                         showCompleted,
                         sizeBySampleCount,
-                        onBrushEnd: setBrushedDomain
+                        onBrushEnd: setBrushedDomain,
+                        selectedState,
+                        onSelectedStateChange: setSelectedState
                     }}
                 />
             ) : null}
