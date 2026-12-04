@@ -56,3 +56,9 @@ overflow-y: auto;
 .tableContainer > div:first-child {
 height: 100%;
 }
+/* blueprint#3955: the frozen header quadrant (z-index 1, right 0) covers the top of the
+body's vertical scrollbar, hiding the thumb at scroll position 0 - shrink the header
+quadrant by the scrollbar width so the scrollbar stays visible */
+.tableContainer .bp6-table-quadrant-top {
+right: 17px;
+}
