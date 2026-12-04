@@ -242,7 +242,7 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
 
     return <div style={{ ...(highlight ? { color: "#fff" } : null), ...(spanFullWidth ? { gridColumn: "1 / -1" } : null) }}> {
         isSuccess ?
-            <div style={{marginLeft : `${index * 6}px`}}>
+            <div style={{marginLeft : `${index * 2}px`}}>
                 {attribute.allow_input ?
                     <div className='flex flex-column'>
                         <div className='flex center-items'>
@@ -296,7 +296,7 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
 
             
                         
-                        <motion.div  style={{marginTop : "0.1rem", paddingTop : "0.1rem", width : "100%", backgroundColor : "transparent", color : highlight ? "#fff" : undefined, borderRadius : "0.2rem", marginBottom : "0.25rem", paddingLeft : "0.25rem", paddingRight : "0.25rem"}}>
+                        <motion.div  style={{marginTop : "0.1rem", paddingTop : "0.1rem", width : "100%", backgroundColor : "transparent", color : highlight ? "#fff" : undefined, borderRadius : "0.2rem", marginBottom : "0.25rem", paddingLeft : "0.1rem", paddingRight : "0.25rem"}}>
                             <TraitInput
                                 attribute_tag={attribute_tag}
                                 highlight={highlight}
@@ -310,7 +310,7 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
                                         <Trait trait_tag={s.tag} /> 
                                         <RemoveButton fontColor={highlight ? "#fff" : undefined} onRemove={() => handleRemove(_.concat(track_path, [{ type: "trait", tag: s.tag, id: referenceID }]))} /> 
                                     </div>
-                                    <div className="margin-left--medium">
+                                    <div className="margin-left--little" style={{borderLeft : "1px solid #ccc"}}>
                                         <TraitChildren
                                             key={`children-${s.tag}-${referenceID}-${s.type}-${s.value}-${attribute_tag}-${rowIndex}`}
                                             children_tags={children}

@@ -112,6 +112,7 @@ function TraitWithValueInputComponent({
                                             <RemoveButton fontColor={fontColor} onRemove={(e) => onRemove([{ "tag": attribute_tag, "type": "attribute", "id" : referenceID }, { "tag": trait_tag, "type": "trait", "id": referenceID }], [rowIndex], referenceID)} /> : null}
                                     </div>
                                     {hasChildren ?
+                                        <div className="margin-left--little" style={{borderLeft : "1px solid #ccc"}}>
                                         <TraitChildren
                                             children_tags={children} {...{
                                             onChildrenSelection,
@@ -124,7 +125,7 @@ function TraitWithValueInputComponent({
                                             checkAttributeRequiredTraits,
                                             selected_proteome_tags,
                                             highlight,
-                                        }} /> : null}
+                                        }} /></div>: null}
                         </div> : 
                             <div className="flex center-items justify-space-between" style={{ width: "100%" }}>
                                 <div className="flex center-items" style={{ width: "100%" }}>
