@@ -277,6 +277,7 @@ CumulativeTooltipContent.propTypes = {
 
 SubmissionHeartbeatView.propTypes = {
     laneRows: PropTypes.array.isRequired,
+    minRows: PropTypes.number,
     cumulative: PropTypes.array,
     days: PropTypes.number,
     windowStart: PropTypes.number,
@@ -298,6 +299,7 @@ SubmissionHeartbeatView.propTypes = {
  */
 function SubmissionHeartbeatView({
     laneRows = [],
+    minRows = undefined,
     cumulative = [],
     days = 180,
     windowStart = undefined,
@@ -331,11 +333,13 @@ function SubmissionHeartbeatView({
     }, [windowStart, windowEnd, now, days]);
     // the bottom overview chart always shows the last year
     const overviewDomain = useMemo(() => [now - OVERVIEW_DAYS * 86400000, now], [now]);
+    // two lines per tick: the time gone from today (bold, first line) above the
+    // date in normal weight - the charts render the first line bold
     const tickFormat = (value) => {
         const label = moment(value).format("DD MMM");
         const days = _.round((now - value) / 86400000);
-        if (days < 1) return `${label} (today)`;
-        return `${label} (${days} day${days === 1 ? "" : "s"} ago)`;
+        const ago = days < 1 ? "today" : `${days} day${days === 1 ? "" : "s"} ago`;
+        return `${ago}\n${label}`;
     };
 
     const [chartAreaWidth, setChartAreaWidth] = useState(null)
@@ -377,6 +381,7 @@ function SubmissionHeartbeatView({
                 <ChartDownloadButton svgID="heartbeat-lane" fileName="submission-heartbeat.svg" />
                 <HeartbeatLaneChart
                     rows={laneRows}
+                    minRows={minRows}
                     width={chartWidth}
                     days={days}
                     domain={domain}
@@ -565,6 +570,7 @@ function SubmissionHeartbeat({ userRole = 0 }) {
                     submission_tags={laneTags}
                     {...{
                         laneRows: visibleLaneRows,
+                        minRows: laneRows.length,
                         cumulative,
                         days,
                         windowStart,
