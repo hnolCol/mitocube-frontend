@@ -47,10 +47,10 @@ function AnnotationEnrichmentTable({ listOptions = [], selectedListKeys = [], su
     const targetProteins = useMemo(() => [...selectedTags], [selectedTags])
     const universeIsSubmissions = _.isArray(submission_tags) && submission_tags.length > 0
 
-    const { data: enrichment, isLoading, isFetching, isError, error } = api.annotations.queryAnnotations.useGetAnnotationEnrichment(
+    const { data: enrichment, isLoading, isFetching, isError, error } = api.annotations.queryAnnotations.usePostAnnotationEnrichment(
         {
-            target_proteins: targetProteins.join(";"),
-            submission_tags: universeIsSubmissions ? submission_tags.join(";") : undefined,
+            target_proteins: targetProteins,
+            submission_tags: universeIsSubmissions ? submission_tags : undefined,
             proteome_tag: !universeIsSubmissions && _.isString(proteome_tag) ? proteome_tag : undefined,
             search_string: _.isString(searchString) && searchString.length > 0 ? searchString : undefined,
             min_overlap: 2,
