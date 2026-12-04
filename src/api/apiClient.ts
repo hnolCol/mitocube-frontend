@@ -36,16 +36,25 @@ export function createApiClient({ baseURL, getToken }) {
 
   // Shared in-flight refresh call so parallel 401s trigger only one refresh.
   let refreshPromise: Promise<unknown> | null = null;
+  let lastRefreshFailedAt = 0;
+  const REFRESH_COOLDOWN_MS = 30_000;
   const refreshSession = () => {
     if (!refreshPromise) {
       refreshPromise = instance
         .post("/auth/token/refresh")
+        .catch((e) => {
+          lastRefreshFailedAt = Date.now();
+          throw e;
+        })
         .finally(() => {
           refreshPromise = null;
         });
     }
     return refreshPromise;
   };
+  // After a failed refresh (e.g. no refresh cookie because the browser
+  // rejected it), don't fire another refresh for every failing request.
+  const refreshOnCooldown = () => Date.now() - lastRefreshFailedAt < REFRESH_COOLDOWN_MS;
 
   // Optional: response handling
   instance.interceptors.response.use(
@@ -71,6 +80,7 @@ export function createApiClient({ baseURL, getToken }) {
         status === 401 &&
         config &&
         !config.__retriedAfterRefresh &&
+        !refreshOnCooldown() &&
         !(config.url || "").includes("/auth/")
       ) {
         try {
