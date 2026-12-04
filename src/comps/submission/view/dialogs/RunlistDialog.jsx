@@ -344,7 +344,7 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
             obj: { ...info, "instruments": (instruments || []).map(i => i.tag).filter(Boolean).join(", ") },
             ignoreKeys: ["runs"]
         })
-        let runString = arrayObjectsToString({ array: runlist.runs})
+        let runString = arrayObjectsToString({ array: runlist.runs, ignoreKeys: ["measured_at"] })
         //finally download the data
         downloadTxtFile(`${infoString}\n\n\n${runString}`, `${submission.tag}-${runlist.tag}-${runlist.n_runs}-runs.txt`)
         
