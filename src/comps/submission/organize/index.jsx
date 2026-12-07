@@ -303,7 +303,8 @@ function PlusIconButton({ onClick, title = "Assign modular procedure" }) {
 OrganizeSubmissionCard.propTypes = {
     row: PropTypes.object.isRequired,
     maxTotalDays: PropTypes.number,
-    isCurator: PropTypes.bool
+    isCurator: PropTypes.bool,
+    showSampleStateInfo: PropTypes.bool
 }
 
 
@@ -314,11 +315,30 @@ OrganizeSubmissionCard.propTypes = {
  * state duration and the "+" assign button on the last. Clicking the card opens the submission.
  * @returns {JSX.Element}
  */
-export function OrganizeSubmissionCard({ row, maxTotalDays, isCurator = false }) {
+export function OrganizeSubmissionCard({ row, maxTotalDays, isCurator = false, showSampleStateInfo = false }) {
     const queryClient = useQueryClient()
     const redirect = useNavigate()
     const [isAssignDialogOpen, setAssignDialogOpen] = useState(false)
     const { mutate: unlinkProcedure } = api.modularProcedures.modify.useUnlinkModularProcedureFromSubmission()
+    // in the sample-state grouped SUBMITTED column, mixed submissions get an info sign whose
+    // tooltip lists how many of the samples are in which processing state
+    const { data: sampleStates } = api.samples.processingStates.useGetSubmissionSampleProcessingStates(
+        { tag: row.submission_tag }, { enabled: showSampleStateInfo === true && _.isString(row.submission_tag), staleTime: 60000 })
+    const { data: sampleStateEnum } = api.samples.processingStates.useGetSampleProcessingStates(
+        {}, { enabled: showSampleStateInfo === true })
+    const sampleStateDistribution = useMemo(() => {
+        const entries = _.isArray(sampleStates) ? sampleStates : []
+        const withState = _.countBy(_.compact(_.map(entries, "state_tag")))
+        const withoutState = entries.length - _.sum(_.values(withState))
+        const parts = _.sortBy(_.keys(withState), _.toNumber).map((tag) => {
+            const name = _.findKey(sampleStateEnum, (state) => state.tag === _.toNumber(tag))
+            return { tag: _.toNumber(tag), n: withState[tag], label: _.isString(name) ? titleFormat(name) : `State ${tag}` }
+        })
+        if (withoutState > 0) parts.unshift({ tag: null, n: withoutState, label: "no state yet" })
+        return parts
+    }, [sampleStates, sampleStateEnum])
+    const isSampleStateMixed = sampleStateDistribution.length > 1
+    const sampleStateDistributionText = sampleStateDistribution.map((part) => `${part.n}× ${part.label}`).join(", ")
     // assigning a module on the Organize tab continues directly in the execution setup page:
     // the page creates a new draft execution of the module (backend-generated ID, stable URL)
     // where the plates, sample placement, transfer map and values are designed
@@ -339,6 +359,12 @@ export function OrganizeSubmissionCard({ row, maxTotalDays, isCurator = false })
                 <UserFullName tag={row.user_tag} />
                 <span>·</span>
                 <span>{row.sample_count} sample{row.sample_count === 1 ? "" : "s"}</span>
+                {showSampleStateInfo && isSampleStateMixed ? (
+                    <span className="font-size--smallest" style={{ color: "#c87619", cursor: "help" }}
+                        title={`Processing states of the samples: ${sampleStateDistributionText} — the submission is grouped by its least advanced sample`}>
+                        ⓘ mixed
+                    </span>
+                ) : null}
             </div>
             <div className="flex center-items gap--little" style={{ flexWrap: "wrap" }}>
                 <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -481,9 +507,11 @@ export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator =
                                     {groupRows.length} submission{groupRows.length === 1 ? "" : "s"} · {_.sumBy(groupRows, "sample_count")} samples
                                 </span>
                             </div>
-                            {groupRows.map((row) => <OrganizeSubmissionCard key={row.submission_tag} row={row} maxTotalDays={maxTotalDays} isCurator={isCurator} />)}
+                            {groupRows.map((row) => <OrganizeSubmissionCard key={row.submission_tag} row={row} maxTotalDays={maxTotalDays} isCurator={isCurator} showSampleStateInfo />)}
                         </div>
                     }) : null}
+                {groupBySampleState && _.size(sampleStateGroups) === 0 && sortedRows.length > 0 ?
+                    <div className="font-size--smallest" style={{ color: "#888" }}>Resolving the sample states ...</div> : null}
                 {groupBySampleState ?
                     sortedRows.map((row) => <SampleStateGroupProbe key={row.submission_tag} submission_tag={row.submission_tag} onReport={reportSampleStateGroup} />) : null}
                 {!groupBySampleState ?
