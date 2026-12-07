@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import PropTypes from "prop-types"
 import _ from "lodash"
 import { motion } from "framer-motion"
@@ -7,12 +7,13 @@ import { Dialog, DialogBody } from "@blueprintjs/core"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/api"
+import { titleFormat } from "@/services/format/string"
 import APIError from "@/comps/core/error/APIerror"
 import { OptionButton } from "@/comps/core/base/buttons/OptionButton"
 import { CreatedAt } from "@/comps/core/metrics/CreatedAt"
 import { StateHeader } from "../view/StateHeader"
 import { UserFullName } from "@/comps/core/input/api/UserInput"
-import { TinyXButton } from "@/comps/modularprocedures/Shared"
+import { TinyXButton, SUBMISSION_STATES } from "@/comps/modularprocedures/Shared"
 
 const CURATOR_ROLE = 2 // must match the backend user role encoding; curators and admins are >= 2
 const DEFAULT_VISIBLE_PER_STATE = 8
@@ -386,7 +387,26 @@ OrganizeStateColumn.propTypes = {
     state_tag: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
     rows: PropTypes.array.isRequired,
     maxTotalDays: PropTypes.number,
-    isCurator: PropTypes.bool
+    isCurator: PropTypes.bool,
+    groupBySampleState: PropTypes.bool
+}
+
+
+/**
+ * @description Invisible probe that resolves the sample processing state group of a submission
+ * (the least advanced of its samples, or null when none of the samples has a state yet) and
+ * reports it to the grouped SUBMITTED column of the Organize tab.
+ * @returns {null} Renders nothing.
+ */
+function SampleStateGroupProbe({ submission_tag, onReport }) {
+    const { data: sampleStates } = api.samples.processingStates.useGetSubmissionSampleProcessingStates(
+        { tag: submission_tag }, { enabled: _.isString(submission_tag), staleTime: 60000 })
+    useEffect(() => {
+        const entries = _.isArray(sampleStates) ? sampleStates : []
+        const stateTags = _.compact(_.map(entries, "state_tag"))
+        if (_.isFunction(onReport)) onReport(submission_tag, stateTags.length > 0 ? _.min(stateTags) : null)
+    }, [submission_tag, sampleStates, onReport])
+    return null
 }
 
 
@@ -398,13 +418,37 @@ OrganizeStateColumn.propTypes = {
  * remaining ones can be expanded.
  * @returns {JSX.Element}
  */
-export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator = false }) {
+export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator = false, groupBySampleState = false }) {
     const [showAll, setShowAll] = useState(false)
+    const [sampleStateGroups, setSampleStateGroups] = useState({})
     const sortedRows = _.orderBy(rows, ["duration_days"], ["desc"])
     const visibleRows = showAll ? sortedRows : sortedRows.slice(0, DEFAULT_VISIBLE_PER_STATE)
     const hiddenCount = sortedRows.length - visibleRows.length
     const sampleCount = _.sumBy(sortedRows, "sample_count")
     const userCount = _.uniq(_.map(sortedRows, "user_tag")).length
+    const { data: sampleStateEnum } = api.samples.processingStates.useGetSampleProcessingStates(
+        {}, { enabled: groupBySampleState })
+    const reportSampleStateGroup = useCallback((submission_tag, group) => {
+        setSampleStateGroups((prev) => _.isEqual(prev[submission_tag], group) ? prev : { ...prev, [submission_tag]: group })
+    }, [])
+    // the submissions are grouped by the least advanced sample of the submission (its
+    // bottleneck): a project whose samples are partially digested sits in the LYSED group
+    const sampleStateGroupsOrdered = useMemo(() => {
+        if (!groupBySampleState) return []
+        const keys = new Set()
+        sortedRows.forEach((row) => {
+            if (_.has(sampleStateGroups, row.submission_tag)) keys.add(sampleStateGroups[row.submission_tag])
+        })
+        return [null, ..._.sortBy([...keys].filter(_.isFinite))] // no state yet first, then ascending
+    }, [groupBySampleState, sortedRows, sampleStateGroups])
+    const sampleStateGroupRows = (group) =>
+        sortedRows.filter((row) => _.has(sampleStateGroups, row.submission_tag) && sampleStateGroups[row.submission_tag] === group)
+    const sampleStateGroupName = (group) => group === null ?
+        "No processing state yet" :
+        titleFormat(_.findKey(sampleStateEnum, (state) => state.tag === group) || `State ${group}`)
+    const sampleStateGroupColor = (group) => group === null ?
+        "#cfcfcf" :
+        _.get(_.find(sampleStateEnum, (state) => state.tag === group), "color", "#9e9e9e")
     return (
         <div className="submission__state_container" style={{ minWidth: "22rem", maxWidth: "26rem", maxHeight: "80vh", display: "flex", flexDirection: "column" }}>
             <div className="submission__header__container" style={{ flexDirection: "column", alignItems: "stretch", gap: "0.25rem" }}>
@@ -425,7 +469,25 @@ export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator =
                 </div>
             </div>
             <div style={{ overflowY: "auto", minHeight: 0, display: "flex", flexDirection: "column", gap: "0.3rem", paddingRight: "0.25rem" }}>
-                {visibleRows.map((row) => <OrganizeSubmissionCard key={row.submission_tag} row={row} maxTotalDays={maxTotalDays} isCurator={isCurator} />)}
+                {groupBySampleState ?
+                    sampleStateGroupsOrdered.map((group) => {
+                        const groupRows = sampleStateGroupRows(group)
+                        if (groupRows.length === 0) return null
+                        return <div key={_.isFinite(group) ? group : "none"} style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                            <div className="flex center-items gap--little" style={{ margin: "0.25rem 0 0.1rem 0" }}>
+                                <span style={{ width: "0.6rem", height: "0.6rem", borderRadius: "50%", display: "inline-block", flexShrink: 0, background: sampleStateGroupColor(group) }} />
+                                <span className="font-size--small" style={{ fontWeight: 600 }}>{sampleStateGroupName(group)}</span>
+                                <span className="font-size--smallest" style={{ color: "#888" }}>
+                                    {groupRows.length} submission{groupRows.length === 1 ? "" : "s"} · {_.sumBy(groupRows, "sample_count")} samples
+                                </span>
+                            </div>
+                            {groupRows.map((row) => <OrganizeSubmissionCard key={row.submission_tag} row={row} maxTotalDays={maxTotalDays} isCurator={isCurator} />)}
+                        </div>
+                    }) : null}
+                {groupBySampleState ?
+                    sortedRows.map((row) => <SampleStateGroupProbe key={row.submission_tag} submission_tag={row.submission_tag} onReport={reportSampleStateGroup} />) : null}
+                {!groupBySampleState ?
+                    visibleRows.map((row) => <OrganizeSubmissionCard key={row.submission_tag} row={row} maxTotalDays={maxTotalDays} isCurator={isCurator} />) : null}
                 {sortedRows.length > DEFAULT_VISIBLE_PER_STATE ? (
                     <button className="basic-button basic-button--small" onClick={() => setShowAll(prev => !prev)}>
                         {showAll ? `Show top ${DEFAULT_VISIBLE_PER_STATE}` : `Show all (${hiddenCount} more)`}
@@ -448,6 +510,7 @@ export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator =
  */
 export function OrganizeSubmissions({ userRole }) {
     const [unassignedOnly, setUnassignedOnly] = useState(false)
+    const [groupBySampleState, setGroupBySampleState] = useState(false)
     const isCurator = _.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= CURATOR_ROLE
     const { data, isLoading, isFetching, isError, error } = api.stats.submissionDurations.useGetCurrentStateDurations({}, { staleTime: 0 })
     if (isError) return <APIError error={error} />
@@ -464,11 +527,20 @@ export function OrganizeSubmissions({ userRole }) {
                 <OptionButton isSelected={unassignedOnly} onClick={() => setUnassignedOnly(prev => !prev)}>
                     <span>Unassigned only</span>
                 </OptionButton>
+                <OptionButton isSelected={groupBySampleState} onClick={() => setGroupBySampleState(prev => !prev)}>
+                    <span>Group submitted by sample state</span>
+                </OptionButton>
             </div>
             {rows.length === 0 ? <div>{unassignedOnly ? "No unassigned submissions. All planned!" : "No open submissions. All done!"}</div> : null}
+            {groupBySampleState ?
+                <div className="font-size--smallest" style={{ color: "#888" }}>
+                    The SUBMITTED column is grouped by the processing state of the samples (the least advanced sample
+                    of a submission decides the group) — the sample states are set on the samples tab of a submission.
+                </div> : null}
             <div className="flex gap--default" style={{ alignItems: "flex-start", overflowX: "auto" }}>
                 {stateTags.map((state_tag) => (
-                    <OrganizeStateColumn key={state_tag} state_tag={state_tag} rows={rowsByState[state_tag]} maxTotalDays={maxTotalDays} isCurator={isCurator} />
+                    <OrganizeStateColumn key={state_tag} state_tag={state_tag} rows={rowsByState[state_tag]} maxTotalDays={maxTotalDays} isCurator={isCurator}
+                        groupBySampleState={groupBySampleState && _.toNumber(state_tag) === SUBMISSION_STATES.SUBMITTED} />
                 ))}
             </div>
         </div>
