@@ -1,5 +1,6 @@
 import { Button } from "@blueprintjs/core";
 import { AddProteome } from "./Add";
+import { AddCustomProtein } from "./CustomProtein";
 import { ProteomesView } from "./Table";
 import { api } from "@/api";
 export function AdminProteomes({ }) {
@@ -12,6 +13,10 @@ export function AdminProteomes({ }) {
                 <h3>Proteomes</h3>
                 <div>
                     <AddProteome can_insert={isSuccess && proteomePermissions.create} />
+                </div>
+                <div className="margin-top--little">
+                    <h4>Custom proteins</h4>
+                    <AddCustomProtein can_insert={isSuccess && proteomePermissions.upload} />
                 </div>
             </div>
 

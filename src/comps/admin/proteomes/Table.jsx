@@ -28,6 +28,7 @@ function ProteomeItem({ tag, can_update = false }) {
     const { data: proteinCount } = api.proteomes.countProteomes.useGetProteomeProteinCount({ tag }, { enabled: _.isString(tag) });
     const { data: proteomeText } = api.proteomes.queryProteomes.useGetProteomeText({ tag }, { enabled: _.isString(tag) });
     const { data: createdAt } = api.proteomes.queryProteomes.useGetProteomeCreatedAt({ tag }, { enabled: _.isString(tag) });
+    const { data: isCustom } = api.proteomes.queryProteomes.useGetProteomeIsCustom({ tag }, { enabled: _.isString(tag) });
 
 
     return <div className="flex justify-space-between padding--little margin--little bg--white div--round">
@@ -35,7 +36,7 @@ function ProteomeItem({ tag, can_update = false }) {
             <CreatedAt createdat={createdAt} />
             <div style={{height : "80%", borderLeft : "0.5px solid darkgrey", marginLeft : "1rem"}}></div>
             <div className="margin-left--medium" style={{width : "min(15rem, 30vw)"}}>
-                <h4>{tag}</h4>
+                <h4>{tag}{isCustom ? <span className="font-size--small text--warning"> (custom)</span> : null}</h4>
                 <span className="font-size--small">{proteomeText}</span>
             </div>
             <div style={{height : "100%", borderLeft : "0.5px solid darkgrey", marginRight : "1rem"}} />

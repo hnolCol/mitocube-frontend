@@ -32,7 +32,7 @@ import { impressumAPI } from "./impressum";
 import { conditionApplicationAPI } from "./condition_applications";
 import genotypes from "@/types/genotypes";
 import { genotypesQueryAPI, genotypesModifyAPI, genotypesCAQueryAPI } from "./genotypes";
-import { proteomesQueryAPI, proteomesPostAPI, proteomesCountAPI } from "./proteomes";
+import { proteomesQueryAPI, proteomesPostAPI, proteomesCountAPI, proteomesCustomProteinAPI } from "./proteomes";
 import { annotationsModifyAPI, annotationsQueryAPI } from "./annotations";
 import { symptomsModifyAPI, symptomsQueryAPI } from "./maintenance/symptoms";
 import { sparepartsModifyAPI, sparepartsQueryAPI } from "./maintenance/spareparts";
@@ -84,7 +84,8 @@ export const api = {
     proteomes : {
         queryProteomes : proteomesQueryAPI,
         postProteome : proteomesPostAPI,
-        countProteomes : proteomesCountAPI  
+        countProteomes : proteomesCountAPI,
+        postCustomProtein : proteomesCustomProteinAPI
     },
     features : {
         correlations : featuresCorelationsAPI,
