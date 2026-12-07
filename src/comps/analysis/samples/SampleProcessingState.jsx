@@ -1,4 +1,5 @@
 import _ from "lodash"
+import { HTMLSelect } from "@blueprintjs/core"
 import { api } from "@/api"
 import { titleFormat } from "@/services/format/string"
 
@@ -56,12 +57,11 @@ export function SampleProcessingStateSelect({ value, onChange }) {
 
     const { data: states } = api.samples.processingStates.useGetSampleProcessingStates()
 
-    return <select
-        className="basic-button"
+    return <HTMLSelect
         value={_.isNumber(value) ? value : ""}
         onChange={(event) => onChange(_.toNumber(event.target.value))}>
         <option value="" disabled>Select processing state...</option>
         {_.map(states, (state, stateName) =>
             <option key={stateName} value={state.tag}>{titleFormat(stateName)}</option>)}
-    </select>
+    </HTMLSelect>
 }
