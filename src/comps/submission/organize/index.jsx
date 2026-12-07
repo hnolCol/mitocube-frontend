@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import PropTypes from "prop-types"
 import _ from "lodash"
 import { motion } from "framer-motion"
@@ -7,12 +7,13 @@ import { Dialog, DialogBody } from "@blueprintjs/core"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/api"
+import { titleFormat } from "@/services/format/string"
 import APIError from "@/comps/core/error/APIerror"
 import { OptionButton } from "@/comps/core/base/buttons/OptionButton"
 import { CreatedAt } from "@/comps/core/metrics/CreatedAt"
 import { StateHeader } from "../view/StateHeader"
 import { UserFullName } from "@/comps/core/input/api/UserInput"
-import { TinyXButton } from "@/comps/modularprocedures/Shared"
+import { TinyXButton, SUBMISSION_STATES } from "@/comps/modularprocedures/Shared"
 
 const CURATOR_ROLE = 2 // must match the backend user role encoding; curators and admins are >= 2
 const DEFAULT_VISIBLE_PER_STATE = 8
@@ -159,10 +160,24 @@ AssignProcedureDialog.propTypes = {
 export function AssignProcedureDialog({ submission_tag, assignedProcedureTags = [], onClose, onAssigned }) {
     const queryClient = useQueryClient()
     const [selectedTag, setSelectedTag] = useState(null)
+    const [blockedTags, setBlockedTags] = useState([])
     const { data: procedure_tags } = api.modularProcedures.query.useGetModularProceduresByQuery(
         { status: "PUBLISHED", latest_only: true }, { staleTime: 300000 })
     const { mutate: linkProcedure, isPending, isError, error } = api.modularProcedures.modify.useLinkModularProcedureToSubmission()
     const options = (_.isArray(procedure_tags) ? procedure_tags : []).filter(tag => !assignedProcedureTags.includes(tag))
+    // the current processing states of the submission's samples: modules that require a sample
+    // processing state the samples do not have stay visible but are disabled
+    const { data: submissionSampleStates } = api.samples.processingStates.useGetSubmissionSampleProcessingStates(
+        { tag: submission_tag }, { enabled: _.isString(submission_tag), staleTime: 60000 })
+    const { data: sampleStateEnum } = api.samples.processingStates.useGetSampleProcessingStates()
+    const handleBlockedChange = useCallback((procedure_tag, blocked) => {
+        setBlockedTags((prev) => {
+            const next = new Set(prev)
+            if (blocked) { next.add(procedure_tag) } else { next.delete(procedure_tag) }
+            return next.size === prev.length ? prev : [...next]
+        })
+    }, [])
+    const blockedSelected = blockedTags.includes(selectedTag)
     return (
         <Dialog title="Assign modular procedure" isOpen={_.isString(submission_tag)} onClose={onClose}>
             <DialogBody>
@@ -174,12 +189,19 @@ export function AssignProcedureDialog({ submission_tag, assignedProcedureTags = 
                     onChange={(e) => setSelectedTag(e.target.value || null)}
                 >
                     <option value="">{options.length === 0 ? "No published procedures available" : "Select procedure…"}</option>
-                    {options.map(tag => <ProcedureOption key={tag} procedure_tag={tag} />)}
+                    {options.map(tag => <ProcedureOption key={tag} procedure_tag={tag}
+                        sample_states={submissionSampleStates} states_enum={sampleStateEnum}
+                        onBlockedChange={handleBlockedChange} />)}
                 </select>
+                {_.isString(submission_tag) ?
+                    <div className="font-size--smallest" style={{ color: "#888", marginTop: "0.25rem" }}>
+                        Modules that require a sample processing state the samples of this submission do not have
+                        are disabled but shown — the sample states are set on the samples tab.
+                    </div> : null}
                 <div className="flex center-items gap--default margin-top--little">
                     <button
                         className="basic-button"
-                        disabled={!_.isString(selectedTag) || isPending}
+                        disabled={!_.isString(selectedTag) || blockedSelected || isPending}
                         onClick={() => linkProcedure({ tag: selectedTag, submission_tag }, {
                             onSuccess: () => {
                                 queryClient.invalidateQueries({ queryKey: ["getCurrentStateDurations"] })
@@ -205,10 +227,22 @@ ProcedureOption.propTypes = {
  * @description Select option resolving a modular procedure tag to its title and version.
  * @returns {JSX.Element}
  */
-function ProcedureOption({ procedure_tag }) {
+function ProcedureOption({ procedure_tag, sample_states, states_enum, onBlockedChange }) {
     const { data: procedure } = api.modularProcedures.query.useGetModularProcedureByTag(
         { tag: procedure_tag }, { enabled: _.isString(procedure_tag), staleTime: 300000 })
-    return <option value={procedure_tag}>{procedure?.title || procedure_tag}{_.isFinite(_.toNumber(procedure?.version)) ? ` (v${procedure.version})` : ""}</option>
+    // a module with a required sample state is blocked while not every sample of the
+    // submission is currently in that state (including samples without any state)
+    const requiredState = procedure?.required_sample_state
+    const requiredTag = _.isString(requiredState) ? _.get(states_enum, [requiredState, "tag"]) : undefined
+    const blocked = _.isString(requiredState) && (_.isArray(sample_states) === false || sample_states.length === 0 ||
+        !_.isNumber(requiredTag) || !sample_states.every((entry) => entry.state_tag === requiredTag))
+    useEffect(() => {
+        if (_.isFunction(onBlockedChange)) onBlockedChange(procedure_tag, blocked)
+    }, [procedure_tag, blocked, onBlockedChange])
+    return <option value={procedure_tag} disabled={blocked}>
+        {procedure?.title || procedure_tag}{_.isFinite(_.toNumber(procedure?.version)) ? ` (v${procedure.version})` : ""}
+        {blocked && _.isString(requiredState) ? ` — requires samples in state ${requiredState}` : ""}
+    </option>
 }
 
 
@@ -269,7 +303,8 @@ function PlusIconButton({ onClick, title = "Assign modular procedure" }) {
 OrganizeSubmissionCard.propTypes = {
     row: PropTypes.object.isRequired,
     maxTotalDays: PropTypes.number,
-    isCurator: PropTypes.bool
+    isCurator: PropTypes.bool,
+    showSampleStateInfo: PropTypes.bool
 }
 
 
@@ -280,11 +315,30 @@ OrganizeSubmissionCard.propTypes = {
  * state duration and the "+" assign button on the last. Clicking the card opens the submission.
  * @returns {JSX.Element}
  */
-export function OrganizeSubmissionCard({ row, maxTotalDays, isCurator = false }) {
+export function OrganizeSubmissionCard({ row, maxTotalDays, isCurator = false, showSampleStateInfo = false }) {
     const queryClient = useQueryClient()
     const redirect = useNavigate()
     const [isAssignDialogOpen, setAssignDialogOpen] = useState(false)
     const { mutate: unlinkProcedure } = api.modularProcedures.modify.useUnlinkModularProcedureFromSubmission()
+    // in the sample-state grouped SUBMITTED column, mixed submissions get an info sign whose
+    // tooltip lists how many of the samples are in which processing state
+    const { data: sampleStates } = api.samples.processingStates.useGetSubmissionSampleProcessingStates(
+        { tag: row.submission_tag }, { enabled: showSampleStateInfo === true && _.isString(row.submission_tag), staleTime: 60000 })
+    const { data: sampleStateEnum } = api.samples.processingStates.useGetSampleProcessingStates(
+        {}, { enabled: showSampleStateInfo === true })
+    const sampleStateDistribution = useMemo(() => {
+        const entries = _.isArray(sampleStates) ? sampleStates : []
+        const withState = _.countBy(_.compact(_.map(entries, "state_tag")))
+        const withoutState = entries.length - _.sum(_.values(withState))
+        const parts = _.sortBy(_.keys(withState), _.toNumber).map((tag) => {
+            const name = _.findKey(sampleStateEnum, (state) => state.tag === _.toNumber(tag))
+            return { tag: _.toNumber(tag), n: withState[tag], label: _.isString(name) ? titleFormat(name) : `State ${tag}` }
+        })
+        if (withoutState > 0) parts.unshift({ tag: null, n: withoutState, label: "no state yet" })
+        return parts
+    }, [sampleStates, sampleStateEnum])
+    const isSampleStateMixed = sampleStateDistribution.length > 1
+    const sampleStateDistributionText = sampleStateDistribution.map((part) => `${part.n}× ${part.label}`).join(", ")
     // assigning a module on the Organize tab continues directly in the execution setup page:
     // the page creates a new draft execution of the module (backend-generated ID, stable URL)
     // where the plates, sample placement, transfer map and values are designed
@@ -305,6 +359,12 @@ export function OrganizeSubmissionCard({ row, maxTotalDays, isCurator = false })
                 <UserFullName tag={row.user_tag} />
                 <span>·</span>
                 <span>{row.sample_count} sample{row.sample_count === 1 ? "" : "s"}</span>
+                {showSampleStateInfo && isSampleStateMixed ? (
+                    <span className="font-size--smallest" style={{ color: "#c87619", cursor: "help" }}
+                        title={`Processing states of the samples: ${sampleStateDistributionText} — the submission is grouped by its least advanced sample`}>
+                        ⓘ mixed
+                    </span>
+                ) : null}
             </div>
             <div className="flex center-items gap--little" style={{ flexWrap: "wrap" }}>
                 <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -353,7 +413,26 @@ OrganizeStateColumn.propTypes = {
     state_tag: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
     rows: PropTypes.array.isRequired,
     maxTotalDays: PropTypes.number,
-    isCurator: PropTypes.bool
+    isCurator: PropTypes.bool,
+    groupBySampleState: PropTypes.bool
+}
+
+
+/**
+ * @description Invisible probe that resolves the sample processing state group of a submission
+ * (the least advanced of its samples, or null when none of the samples has a state yet) and
+ * reports it to the grouped SUBMITTED column of the Organize tab.
+ * @returns {null} Renders nothing.
+ */
+function SampleStateGroupProbe({ submission_tag, onReport }) {
+    const { data: sampleStates } = api.samples.processingStates.useGetSubmissionSampleProcessingStates(
+        { tag: submission_tag }, { enabled: _.isString(submission_tag), staleTime: 60000 })
+    useEffect(() => {
+        const entries = _.isArray(sampleStates) ? sampleStates : []
+        const stateTags = _.compact(_.map(entries, "state_tag"))
+        if (_.isFunction(onReport)) onReport(submission_tag, stateTags.length > 0 ? _.min(stateTags) : null)
+    }, [submission_tag, sampleStates, onReport])
+    return null
 }
 
 
@@ -365,13 +444,37 @@ OrganizeStateColumn.propTypes = {
  * remaining ones can be expanded.
  * @returns {JSX.Element}
  */
-export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator = false }) {
+export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator = false, groupBySampleState = false }) {
     const [showAll, setShowAll] = useState(false)
+    const [sampleStateGroups, setSampleStateGroups] = useState({})
     const sortedRows = _.orderBy(rows, ["duration_days"], ["desc"])
     const visibleRows = showAll ? sortedRows : sortedRows.slice(0, DEFAULT_VISIBLE_PER_STATE)
     const hiddenCount = sortedRows.length - visibleRows.length
     const sampleCount = _.sumBy(sortedRows, "sample_count")
     const userCount = _.uniq(_.map(sortedRows, "user_tag")).length
+    const { data: sampleStateEnum } = api.samples.processingStates.useGetSampleProcessingStates(
+        {}, { enabled: groupBySampleState })
+    const reportSampleStateGroup = useCallback((submission_tag, group) => {
+        setSampleStateGroups((prev) => _.isEqual(prev[submission_tag], group) ? prev : { ...prev, [submission_tag]: group })
+    }, [])
+    // the submissions are grouped by the least advanced sample of the submission (its
+    // bottleneck): a project whose samples are partially digested sits in the LYSED group
+    const sampleStateGroupsOrdered = useMemo(() => {
+        if (!groupBySampleState) return []
+        const keys = new Set()
+        sortedRows.forEach((row) => {
+            if (_.has(sampleStateGroups, row.submission_tag)) keys.add(sampleStateGroups[row.submission_tag])
+        })
+        return [null, ..._.sortBy([...keys].filter(_.isFinite))] // no state yet first, then ascending
+    }, [groupBySampleState, sortedRows, sampleStateGroups])
+    const sampleStateGroupRows = (group) =>
+        sortedRows.filter((row) => _.has(sampleStateGroups, row.submission_tag) && sampleStateGroups[row.submission_tag] === group)
+    const sampleStateGroupName = (group) => group === null ?
+        "No processing state yet" :
+        titleFormat(_.findKey(sampleStateEnum, (state) => state.tag === group) || `State ${group}`)
+    const sampleStateGroupColor = (group) => group === null ?
+        "#cfcfcf" :
+        _.get(_.find(sampleStateEnum, (state) => state.tag === group), "color", "#9e9e9e")
     return (
         <div className="submission__state_container" style={{ minWidth: "22rem", maxWidth: "26rem", maxHeight: "80vh", display: "flex", flexDirection: "column" }}>
             <div className="submission__header__container" style={{ flexDirection: "column", alignItems: "stretch", gap: "0.25rem" }}>
@@ -392,7 +495,27 @@ export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator =
                 </div>
             </div>
             <div style={{ overflowY: "auto", minHeight: 0, display: "flex", flexDirection: "column", gap: "0.3rem", paddingRight: "0.25rem" }}>
-                {visibleRows.map((row) => <OrganizeSubmissionCard key={row.submission_tag} row={row} maxTotalDays={maxTotalDays} isCurator={isCurator} />)}
+                {groupBySampleState ?
+                    sampleStateGroupsOrdered.map((group) => {
+                        const groupRows = sampleStateGroupRows(group)
+                        if (groupRows.length === 0) return null
+                        return <div key={_.isFinite(group) ? group : "none"} style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                            <div className="flex center-items gap--little" style={{ margin: "0.25rem 0 0.1rem 0" }}>
+                                <span style={{ width: "0.6rem", height: "0.6rem", borderRadius: "50%", display: "inline-block", flexShrink: 0, background: sampleStateGroupColor(group) }} />
+                                <span className="font-size--small" style={{ fontWeight: 600 }}>{sampleStateGroupName(group)}</span>
+                                <span className="font-size--smallest" style={{ color: "#888" }}>
+                                    {groupRows.length} submission{groupRows.length === 1 ? "" : "s"} · {_.sumBy(groupRows, "sample_count")} samples
+                                </span>
+                            </div>
+                            {groupRows.map((row) => <OrganizeSubmissionCard key={row.submission_tag} row={row} maxTotalDays={maxTotalDays} isCurator={isCurator} showSampleStateInfo />)}
+                        </div>
+                    }) : null}
+                {groupBySampleState && _.size(sampleStateGroups) === 0 && sortedRows.length > 0 ?
+                    <div className="font-size--smallest" style={{ color: "#888" }}>Resolving the sample states ...</div> : null}
+                {groupBySampleState ?
+                    sortedRows.map((row) => <SampleStateGroupProbe key={row.submission_tag} submission_tag={row.submission_tag} onReport={reportSampleStateGroup} />) : null}
+                {!groupBySampleState ?
+                    visibleRows.map((row) => <OrganizeSubmissionCard key={row.submission_tag} row={row} maxTotalDays={maxTotalDays} isCurator={isCurator} />) : null}
                 {sortedRows.length > DEFAULT_VISIBLE_PER_STATE ? (
                     <button className="basic-button basic-button--small" onClick={() => setShowAll(prev => !prev)}>
                         {showAll ? `Show top ${DEFAULT_VISIBLE_PER_STATE}` : `Show all (${hiddenCount} more)`}
@@ -415,6 +538,7 @@ export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator =
  */
 export function OrganizeSubmissions({ userRole }) {
     const [unassignedOnly, setUnassignedOnly] = useState(false)
+    const [groupBySampleState, setGroupBySampleState] = useState(false)
     const isCurator = _.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= CURATOR_ROLE
     const { data, isLoading, isFetching, isError, error } = api.stats.submissionDurations.useGetCurrentStateDurations({}, { staleTime: 0 })
     if (isError) return <APIError error={error} />
@@ -431,11 +555,20 @@ export function OrganizeSubmissions({ userRole }) {
                 <OptionButton isSelected={unassignedOnly} onClick={() => setUnassignedOnly(prev => !prev)}>
                     <span>Unassigned only</span>
                 </OptionButton>
+                <OptionButton isSelected={groupBySampleState} onClick={() => setGroupBySampleState(prev => !prev)}>
+                    <span>Group submitted by sample state</span>
+                </OptionButton>
             </div>
             {rows.length === 0 ? <div>{unassignedOnly ? "No unassigned submissions. All planned!" : "No open submissions. All done!"}</div> : null}
+            {groupBySampleState ?
+                <div className="font-size--smallest" style={{ color: "#888" }}>
+                    The SUBMITTED column is grouped by the processing state of the samples (the least advanced sample
+                    of a submission decides the group) — the sample states are set on the samples tab of a submission.
+                </div> : null}
             <div className="flex gap--default" style={{ alignItems: "flex-start", overflowX: "auto" }}>
                 {stateTags.map((state_tag) => (
-                    <OrganizeStateColumn key={state_tag} state_tag={state_tag} rows={rowsByState[state_tag]} maxTotalDays={maxTotalDays} isCurator={isCurator} />
+                    <OrganizeStateColumn key={state_tag} state_tag={state_tag} rows={rowsByState[state_tag]} maxTotalDays={maxTotalDays} isCurator={isCurator}
+                        groupBySampleState={groupBySampleState && _.toNumber(state_tag) === SUBMISSION_STATES.SUBMITTED} />
                 ))}
             </div>
         </div>

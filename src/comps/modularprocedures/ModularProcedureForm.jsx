@@ -17,7 +17,7 @@ import { TabNavigation } from "@/comps/submission/new/panels/TabNavigation";
 const INIT_PROCEDURE = { title: "", description: "", condition_application_tags: [], condition_application_trees: [], protocol_tags: [],
     input_plate_format: "", input_plate_type: "", output_plate_format: "", output_plate_type: "",
     input_attribute_tags: [], output_attribute_tags: [], success_submission_state: "",
-    required_submission_state: "",
+    required_submission_state: "", success_sample_state: "", required_sample_state: "",
     pubmed_ids: "", min_output_wells_per_sample: "", max_output_wells_per_sample: "" }
 
 const SUBMISSION_STATE_OPTIONS = ["PROCESSED", "MEASURING", "ANALYSIS", "DONE"]
@@ -42,6 +42,8 @@ export function ModularProcedureForm({ procedure_tag, isPending, isError, error,
 
     const isEditMode = _.isString(procedure_tag)
     const [procedure, setProcedure] = useState(INIT_PROCEDURE)
+    const { data: sampleProcessingStates } = api.samples.processingStates.useGetSampleProcessingStates()
+    const sampleStateNames = _.keys(sampleProcessingStates)
     const [protocolSearchString, setProtocolSearchString] = useState("")
     const [tabKey, setTabKey] = useState({ current: "basics", prev: undefined })
 
@@ -73,6 +75,8 @@ export function ModularProcedureForm({ procedure_tag, isPending, isError, error,
                 output_attribute_tags: existingProcedure.output_attribute_tags || [],
                 success_submission_state: existingProcedure.success_submission_state || "",
                 required_submission_state: existingProcedure.required_submission_state || "",
+                success_sample_state: existingProcedure.success_sample_state || "",
+                required_sample_state: existingProcedure.required_sample_state || "",
                 pubmed_ids: (existingProcedure.pubmed_ids || []).join(", "),
                 min_output_wells_per_sample: _.toString(existingProcedure.min_output_wells_per_sample || ""),
                 max_output_wells_per_sample: _.toString(existingProcedure.max_output_wells_per_sample || "")
@@ -352,6 +356,26 @@ export function ModularProcedureForm({ procedure_tag, isPending, isError, error,
                                     onChange={(e) => setProcedure({ ...procedure, success_submission_state: e.target.value })}>
                                     <option value="">Do not change the submission state</option>
                                     {SUBMISSION_STATE_OPTIONS.map((state) => <option key={state} value={state}>{state}</option>)}
+                                </select>
+                                <Callout intent="primary" title="Required Sample State (optional)">
+                                    If set, executions of this procedure only accept samples that are currently in this
+                                    processing state (e.g. LYSED). The processing states of the samples are set by the
+                                    curators on the samples tab of the submission; samples in another state cannot be
+                                    placed into a run of this module.
+                                </Callout>
+                                <select className="text-input" value={procedure.required_sample_state}
+                                    onChange={(e) => setProcedure({ ...procedure, required_sample_state: e.target.value })}>
+                                    <option value="">Any sample processing state</option>
+                                    {sampleStateNames.map((state) => <option key={state} value={state}>{state}</option>)}
+                                </select>
+                                <Callout intent="primary" title="Success Sample State (optional)">
+                                    If set, confirming an execution of this procedure as successful automatically sets
+                                    the processing state of the processed samples (e.g. to DIGESTED).
+                                </Callout>
+                                <select className="text-input" value={procedure.success_sample_state}
+                                    onChange={(e) => setProcedure({ ...procedure, success_sample_state: e.target.value })}>
+                                    <option value="">Do not change the sample processing state</option>
+                                    {sampleStateNames.map((state) => <option key={state} value={state}>{state}</option>)}
                                 </select>
                                 <Callout intent="primary" title="Publication references (optional)">
                                     PubMed IDs of the publications this module is based on (comma separated, e.g. 12345678, 87654321).

@@ -23,6 +23,33 @@ const submissionColor = (index) => SUBMISSION_COLORS[index % SUBMISSION_COLORS.l
 
 
 /**
+ * @description Warning label for submissions whose samples are not in the sample processing
+ * state required by the module (e.g. LYSED) — rendered in the pooled-submission search and the
+ * assigned submissions list of the execution setup. The submissions stay selectable (their
+ * samples just cannot be placed into the run), so they are highlighted instead of hidden.
+ * Returns null if the module has no required sample state or the submission matches it.
+ * @returns {JSX.Element|null} The warning label.
+ */
+function SampleStateWarningLabel({ submission_tag, required_sample_state }) {
+    const isEnabled = _.isString(required_sample_state) && _.isString(submission_tag)
+    const { data: sampleStates } = api.samples.processingStates.useGetSubmissionSampleProcessingStates(
+        { tag: submission_tag }, { enabled: isEnabled, staleTime: 60000 })
+    const { data: stateEnum } = api.samples.processingStates.useGetSampleProcessingStates(
+        {}, { enabled: isEnabled })
+    if (!isEnabled) return null
+    const requiredTag = _.get(stateEnum, [required_sample_state, "tag"])
+    if (!_.isNumber(requiredTag)) return null
+    const entries = _.isArray(sampleStates) ? sampleStates : []
+    const nMatching = entries.filter((entry) => entry.state_tag === requiredTag).length
+    if (entries.length > 0 && nMatching === entries.length) return null
+    return <span className="font-size--smallest" style={{ color: "#c87619", flexShrink: 0 }}
+        title={`This module only accepts samples in the processing state ${required_sample_state}: ${nMatching} of ${entries.length} samples of this submission match.`}>
+        ⚠ {nMatching}/{entries.length} samples in state {required_sample_state}
+    </span>
+}
+
+
+/**
  * @description The execution setup page: a three column workflow in the style of the Organize and
  * Modular Processes tabs. LEFT: the input plate with all assigned submissions on top (each in its
  * color so the samples are recognizable on the plate), further submissions can be pooled in, the
@@ -975,6 +1002,7 @@ export function ExecutionSetupPage() {
                                 background: submissionColor(index) }} />
                             {submission_tag}
                             {extraSubmissionTags.includes(submission_tag) ? <em className="font-size--smallest" style={{ color: "#888" }}>(added)</em> : null}
+                            <SampleStateWarningLabel submission_tag={submission_tag} required_sample_state={procedure?.required_sample_state} />
                         </span>
                         <span className="font-size--smallest" style={{ color: "#888", flexShrink: 0 }}>
                             {`${unplaced.length} of ${(samplesOfSubmission[submission_tag] || []).length} unplaced`}
@@ -991,10 +1019,16 @@ export function ExecutionSetupPage() {
                         selected_submission_tags={extraSubmissionTags}
                         onSelect={(tag) => handleAddExtraSubmission(tag)}
                         state={submissionStateTag(procedure?.required_submission_state)}
+                        renderExtra={(tag) => <SampleStateWarningLabel submission_tag={tag} required_sample_state={procedure?.required_sample_state} />}
                         minimal={true} />
                     {_.isString(procedure?.required_submission_state) ?
                         <div className="font-size--smallest" style={{ color: "#888" }}>
                             Only submissions in state {procedure.required_submission_state} can be pooled into this module.
+                        </div> : null}
+                    {_.isString(procedure?.required_sample_state) ?
+                        <div className="font-size--smallest" style={{ color: "#888" }}>
+                            This module only accepts samples in the processing state {procedure.required_sample_state} —
+                            pooled submissions that do not match are highlighted and their samples must not be placed into this run.
                         </div> : null}
                 </div>
 
@@ -1115,7 +1149,9 @@ export function ExecutionSetupPage() {
                       procedure?.min_output_wells_per_sample > 1 || procedure?.max_output_wells_per_sample ?
                           `${procedure.min_output_wells_per_sample || 1}-${procedure.max_output_wells_per_sample || "n"} output wells per sample` : null,
                       procedure?.required_submission_state ? `requires submissions in state ${procedure.required_submission_state}` : null,
-                      procedure?.success_submission_state ? `success sets submissions to ${procedure.success_submission_state}` : null]
+                      procedure?.success_submission_state ? `success sets submissions to ${procedure.success_submission_state}` : null,
+                      procedure?.required_sample_state ? `requires samples in state ${procedure.required_sample_state}` : null,
+                      procedure?.success_sample_state ? `success sets samples to ${procedure.success_sample_state}` : null]
                         .filter((part) => part).join(" · ")}
                 </div>
 
