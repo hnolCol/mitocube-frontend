@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import PropTypes from "prop-types"
 import _ from "lodash"
 import { motion } from "framer-motion"
@@ -159,10 +159,24 @@ AssignProcedureDialog.propTypes = {
 export function AssignProcedureDialog({ submission_tag, assignedProcedureTags = [], onClose, onAssigned }) {
     const queryClient = useQueryClient()
     const [selectedTag, setSelectedTag] = useState(null)
+    const [blockedTags, setBlockedTags] = useState([])
     const { data: procedure_tags } = api.modularProcedures.query.useGetModularProceduresByQuery(
         { status: "PUBLISHED", latest_only: true }, { staleTime: 300000 })
     const { mutate: linkProcedure, isPending, isError, error } = api.modularProcedures.modify.useLinkModularProcedureToSubmission()
     const options = (_.isArray(procedure_tags) ? procedure_tags : []).filter(tag => !assignedProcedureTags.includes(tag))
+    // the current processing states of the submission's samples: modules that require a sample
+    // processing state the samples do not have stay visible but are disabled
+    const { data: submissionSampleStates } = api.samples.processingStates.useGetSubmissionSampleProcessingStates(
+        { tag: submission_tag }, { enabled: _.isString(submission_tag), staleTime: 60000 })
+    const { data: sampleStateEnum } = api.samples.processingStates.useGetSampleProcessingStates()
+    const handleBlockedChange = useCallback((procedure_tag, blocked) => {
+        setBlockedTags((prev) => {
+            const next = new Set(prev)
+            if (blocked) { next.add(procedure_tag) } else { next.delete(procedure_tag) }
+            return next.size === prev.length ? prev : [...next]
+        })
+    }, [])
+    const blockedSelected = blockedTags.includes(selectedTag)
     return (
         <Dialog title="Assign modular procedure" isOpen={_.isString(submission_tag)} onClose={onClose}>
             <DialogBody>
@@ -174,12 +188,19 @@ export function AssignProcedureDialog({ submission_tag, assignedProcedureTags = 
                     onChange={(e) => setSelectedTag(e.target.value || null)}
                 >
                     <option value="">{options.length === 0 ? "No published procedures available" : "Select procedure…"}</option>
-                    {options.map(tag => <ProcedureOption key={tag} procedure_tag={tag} />)}
+                    {options.map(tag => <ProcedureOption key={tag} procedure_tag={tag}
+                        sample_states={submissionSampleStates} states_enum={sampleStateEnum}
+                        onBlockedChange={handleBlockedChange} />)}
                 </select>
+                {_.isString(submission_tag) ?
+                    <div className="font-size--smallest" style={{ color: "#888", marginTop: "0.25rem" }}>
+                        Modules that require a sample processing state the samples of this submission do not have
+                        are disabled but shown — the sample states are set on the samples tab.
+                    </div> : null}
                 <div className="flex center-items gap--default margin-top--little">
                     <button
                         className="basic-button"
-                        disabled={!_.isString(selectedTag) || isPending}
+                        disabled={!_.isString(selectedTag) || blockedSelected || isPending}
                         onClick={() => linkProcedure({ tag: selectedTag, submission_tag }, {
                             onSuccess: () => {
                                 queryClient.invalidateQueries({ queryKey: ["getCurrentStateDurations"] })
@@ -205,10 +226,22 @@ ProcedureOption.propTypes = {
  * @description Select option resolving a modular procedure tag to its title and version.
  * @returns {JSX.Element}
  */
-function ProcedureOption({ procedure_tag }) {
+function ProcedureOption({ procedure_tag, sample_states, states_enum, onBlockedChange }) {
     const { data: procedure } = api.modularProcedures.query.useGetModularProcedureByTag(
         { tag: procedure_tag }, { enabled: _.isString(procedure_tag), staleTime: 300000 })
-    return <option value={procedure_tag}>{procedure?.title || procedure_tag}{_.isFinite(_.toNumber(procedure?.version)) ? ` (v${procedure.version})` : ""}</option>
+    // a module with a required sample state is blocked while not every sample of the
+    // submission is currently in that state (including samples without any state)
+    const requiredState = procedure?.required_sample_state
+    const requiredTag = _.isString(requiredState) ? _.get(states_enum, [requiredState, "tag"]) : undefined
+    const blocked = _.isString(requiredState) && (_.isArray(sample_states) === false || sample_states.length === 0 ||
+        !_.isNumber(requiredTag) || !sample_states.every((entry) => entry.state_tag === requiredTag))
+    useEffect(() => {
+        if (_.isFunction(onBlockedChange)) onBlockedChange(procedure_tag, blocked)
+    }, [procedure_tag, blocked, onBlockedChange])
+    return <option value={procedure_tag} disabled={blocked}>
+        {procedure?.title || procedure_tag}{_.isFinite(_.toNumber(procedure?.version)) ? ` (v${procedure.version})` : ""}
+        {blocked && _.isString(requiredState) ? ` — requires samples in state ${requiredState}` : ""}
+    </option>
 }
 
 
