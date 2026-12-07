@@ -358,7 +358,7 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
                 <p>Success. The runlist has been created. You can create additional runlists for this submission
                     later, for example if the same samples are measured with a different setup  each one is kept
                     separately and can be downloaded or deleted independently.
-                    <Button text="Download" onClick={() => exportRunlistToTxtFile()} />
+                    <button className="basic-button--small" onClick={() => exportRunlistToTxtFile()}>Download</button>
                 </p></DialogBody> : runlistLoading ? <Loading /> : runlistSubmitIsError ? <div><APIError error={runlistSubmitError} /></div> :
                 <DialogBody><div className="padding--medium">
                     <p>Specify below how to create the run list. Note, that <strong>run and sample are not interchangeable.</strong>. Imagine the sample are fractionated, then there will be multiple <strong>runs</strong> for a single <strong>sample</strong>.
