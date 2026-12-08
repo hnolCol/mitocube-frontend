@@ -55,7 +55,8 @@ export function SubmissionFilterSelection({
                 ...prevValues,
                 sort_by_views: selectedSortBy === "views" ? true : false,
                 sort_order: selectedSortBy === "date_asc" ? "asc" : "desc",
-                sort_by_state_duration: selectedSortBy === "state_duration" ? true : false
+                sort_by_state_duration: selectedSortBy === "state_duration" ? true : false,
+                sort_by_samples: selectedSortBy === "samples" ? true : false
             }
         })
     }, [selectedSortBy])
@@ -83,7 +84,7 @@ export function SubmissionFilterSelection({
                             className="search-input"
                             value={searchString}
                             onChange={(e) => setSearchString(e.target.value)}
-                            placeholder="Search by title, tag, or metatext ..."
+                            placeholder="Search by title, tag, metatext, or user name ..."
                          />
                     </div>
             
