@@ -1,6 +1,6 @@
-import { useRef } from "react";
+import { useRef, useState, useEffect } from "react";
 import { useInView } from "framer-motion";
-import { Button, Callout } from "@blueprintjs/core";
+import { Button, Callout, Checkbox } from "@blueprintjs/core";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import _ from "lodash";
 
@@ -24,14 +24,19 @@ function ProteomeUpdating({ tag, can_update = false }) {
     const inView = useInView(ref, { amount: 0.2 });
     // use in the query options to enable polling only when visible
     const { data: isUpdating } = api.proteomes.queryProteomes.useGetProteomeIsUpdating({tag}, { enabled: _.isString(tag) && inView, refetchInterval : inView ? PROTEOME_UPDATE_POLL_MS : false});
+    //the current reviewed setting of the proteome is the default for the update
+    const { data: isReviewed } = api.proteomes.queryProteomes.useGetProteomeIsReviewed({tag}, { enabled: _.isString(tag) })
+    const [reviewed, setReviewed] = useState(null)
+    useEffect(() => { if (_.isBoolean(isReviewed) && reviewed === null) setReviewed(isReviewed) }, [isReviewed, reviewed])
     const queryClient = useQueryClient()
     const { mutate, isLoading: isTriggeringUpdate, isError, error } = api.proteomes.postProteome.usePostProteome()
 
     const handleUpdate = () => {
         if (!_.isString(tag) || tag.length === 0) return
         //the API re-downloads the proteome from Uniprot and updates the entries (upsert).
-        //reviewed is omitted so the API preserves the reviewed state of the existing proteome.
-        mutate({ proteome_tag : tag }, {
+        //the current reviewed setting from the UI is passed so the update uses it instead
+        //of preserving the reviewed state the proteome was originally added with.
+        mutate({ proteome_tag : tag, reviewed : _.isBoolean(reviewed) ? reviewed : undefined }, {
             onSuccess : () => {
                 queryClient.invalidateQueries({queryKey : ["getProteomeProteinCount", tag]})
                 queryClient.invalidateQueries({queryKey : ["getProteomeText", tag]})
@@ -42,7 +47,10 @@ function ProteomeUpdating({ tag, can_update = false }) {
     return (<div ref={ref} className="flex flex-column center-items">
         {isUpdating || isTriggeringUpdate ? <span className="text--warning">Updating...</span> : <span className="text--success">Up to date</span>}
         {isError ? <APIError error={error} /> : null}
-        {can_update && !isUpdating && !isTriggeringUpdate ? <Button small={true} icon="refresh" text="Update" intent="primary" onClick={handleUpdate} /> : null}
+        {can_update && !isUpdating && !isTriggeringUpdate ? <div className="flex center-items">
+            <Checkbox className="margin-right--little" label="Reviewed only" checked={_.isBoolean(reviewed) ? reviewed : false} onChange={() => setReviewed(prev => !prev)} />
+            <Button small={true} icon="refresh" text="Update" intent="primary" onClick={handleUpdate} />
+        </div> : null}
     </div>)
 }
 
