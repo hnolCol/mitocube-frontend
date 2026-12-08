@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { useInView } from "framer-motion";
-import { Button, Callout, Checkbox } from "@blueprintjs/core";
+import { Button, Callout, Checkbox, ProgressBar } from "@blueprintjs/core";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import _ from "lodash";
 
@@ -23,7 +23,10 @@ function ProteomeUpdating({ tag, can_update = false }) {
     // useInView returns a boolean, not an object
     const inView = useInView(ref, { amount: 0.2 });
     // use in the query options to enable polling only when visible
-    const { data: isUpdating } = api.proteomes.queryProteomes.useGetProteomeIsUpdating({tag}, { enabled: _.isString(tag) && inView, refetchInterval : inView ? PROTEOME_UPDATE_POLL_MS : false});
+    const { data: progress } = api.proteomes.queryProteomes.useGetProteomeUpdateProgress({tag}, { enabled: _.isString(tag) && inView, refetchInterval : inView ? PROTEOME_UPDATE_POLL_MS : false});
+    const isUpdating = progress?.updating === true
+    const nTotal = progress?.n_total
+    const nInserted = progress?.n_inserted
     //the current reviewed setting of the proteome is the default for the update
     const { data: isReviewed } = api.proteomes.queryProteomes.useGetProteomeIsReviewed({tag}, { enabled: _.isString(tag) })
     const [reviewed, setReviewed] = useState(null)
@@ -45,7 +48,10 @@ function ProteomeUpdating({ tag, can_update = false }) {
     }
 
     return (<div ref={ref} className="flex flex-column center-items">
-        {isUpdating || isTriggeringUpdate ? <span className="text--warning">Updating...</span> : <span className="text--success">Up to date</span>}
+        {isUpdating || isTriggeringUpdate ? <div className="flex flex-column center-items">
+            <span className="text--warning">{_.isFinite(nInserted) && _.isFinite(nTotal) ? `Updating... ${nInserted.toLocaleString()} / ${nTotal.toLocaleString()} entries` : "Updating..."}</span>
+            {_.isFinite(nInserted) && _.isFinite(nTotal) && nTotal > 0 ? <ProgressBar value={nInserted / nTotal} stripes={!isTriggeringUpdate} style={{width : "12rem"}} /> : null}
+        </div> : <span className="text--success">Up to date</span>}
         {isError ? <APIError error={error} /> : null}
         {can_update && !isUpdating && !isTriggeringUpdate ? <div className="flex center-items">
             <Checkbox className="margin-right--little" label="Reviewed only" checked={_.isBoolean(reviewed) ? reviewed : false} onChange={() => setReviewed(prev => !prev)} />
@@ -87,13 +93,20 @@ function ProteomeItem({ tag, can_update = false }) {
 const ProteomesUpdatingBanner = ({ tags }) => {
     const updatingQueries = useQueries({
         queries: (_.isArray(tags) ? tags : []).map((tag) => ({
-            queryKey: ["getProteomeIsUpdating", tag],
-            queryFn: async () => (await apiClient.get(`/proteomes/${tag}/is_updating`)).data,
+            queryKey: ["getProteomeUpdateProgress", tag],
+            queryFn: async () => (await apiClient.get(`/proteomes/${tag}/update_progress`)).data,
             refetchInterval: PROTEOME_UPDATE_POLL_MS,
             enabled: _.isString(tag) && tag.length > 0
         }))
     })
-    const updatingTags = (_.isArray(tags) ? tags : []).filter((tag, idx) => updatingQueries[idx]?.data === true)
+    const updatingTags = (_.isArray(tags) ? tags : []).map((tag, idx) => {
+        const progress = updatingQueries[idx]?.data
+        if (!progress?.updating) return null
+        //the progress refers to the insertion of the proteome entries into the database
+        return _.isFinite(progress?.n_inserted) && _.isFinite(progress?.n_total)
+            ? `${tag} (${progress.n_inserted.toLocaleString()} / ${progress.n_total.toLocaleString()} entries)`
+            : tag
+    }).filter((entry) => _.isString(entry))
     if (updatingTags.length === 0) return null
     return <Callout intent="primary" icon="refresh" className="margin--little">
         {`The following proteomes are currently being added/updated: ${updatingTags.join(", ")}. The list refreshes automatically when the update is finished.`}
