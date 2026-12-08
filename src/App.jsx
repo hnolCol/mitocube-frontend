@@ -153,7 +153,7 @@ function App() {
   const [applicationInfo, setApplicationInfo] = useState(initApplicationInfo);
 
   // set up filter for datasets/submissions
-  const [submissionsQuery, setSubmissionQuery] = useState({ attributes: "", plain: "", minimalView: false });
+  const [submissionsQuery, setSubmissionQuery] = useState({ attributes: "", plain: "", minimalView: false, detailView: false });
   const [submissionFilter, setSubmissionFilter] = useState({});
 
   const location = useLocation();
