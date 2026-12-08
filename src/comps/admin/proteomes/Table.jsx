@@ -10,7 +10,7 @@ import { CreatedAt } from "../../core/metrics/CreatedAt";
 import { api } from "@/api";
 import { apiClient } from "@/api/client";
 
-const PROTEOME_UPDATE_POLL_MS = 10000
+const PROTEOME_UPDATE_POLL_MS = 5000
 
 
 
@@ -23,7 +23,7 @@ function ProteomeUpdating({ tag, can_update = false }) {
     // useInView returns a boolean, not an object
     const inView = useInView(ref, { amount: 0.2 });
     // use in the query options to enable polling only when visible
-    const { data: isUpdating } = api.proteomes.queryProteomes.useGetProteomeIsUpdating({tag}, { enabled: _.isString(tag) && inView, refetchInterval : inView ? 7500 : false});
+    const { data: isUpdating } = api.proteomes.queryProteomes.useGetProteomeIsUpdating({tag}, { enabled: _.isString(tag) && inView, refetchInterval : inView ? PROTEOME_UPDATE_POLL_MS : false});
     const queryClient = useQueryClient()
     const { mutate, isLoading: isTriggeringUpdate, isError, error } = api.proteomes.postProteome.usePostProteome()
 
