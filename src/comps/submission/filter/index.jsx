@@ -109,6 +109,15 @@ export function SubmissionFilterSelection({
             </div>
             </div>
             <div className="margin-top--little">
+    <h4>Detail View</h4>
+    <div className="flex center-items" style={{ marginTop: "0.3rem", marginBottom: "0.3rem" }}>
+        <OptionButton
+            onClick={() => setSubmissionQuery(prevValues => { return { ...prevValues, detailView: !prevValues.detailView } })}
+            isSelected={submissionsQuery.detailView === true}
+            children={<span>{submissionsQuery.detailView ? "On" : "Off"}</span>}
+        />
+        <span className="padding-left--little">{submissionsQuery.detailView ? "Tag and sample count shown" : "Title only"}</span>
+    </div>
     <h4>View By</h4>
     <div className="flex center-items" style={{ marginTop: "0.3rem", marginBottom: "0.3rem" }}>
         {SUBMISSIONS_BY_OPTIONS.filter(option => option !== "My Submissions").map(option => (

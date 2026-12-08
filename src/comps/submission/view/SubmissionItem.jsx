@@ -16,7 +16,8 @@ import { UserFullName } from "@/comps/core/input/api/UserInput";
 
 MinimalSubmissionItem.propTypes = {
     tag: PropTypes.string.isRequired,
-    state_tag: PropTypes.oneOfType([PropTypes.string, PropTypes.number])
+    state_tag: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    detailView: PropTypes.bool
 }
 
 SubmissionStateColorLine.propTypes = {
@@ -47,11 +48,12 @@ export function SubmissionStateColorLine({ state_tag }) {
  * @description A minimal submission item that displays the created at date and the title of the submission.
  * @returns {JSX.Element} A minimal submission item that displays the created at date and the title of the submission.
  */
-export function MinimalSubmissionItem({ tag, state_tag, onClick, redirectOnClick = true, showCreatedAt = true, showStateHeaders = true, showUserName = true }) {
+export function MinimalSubmissionItem({ tag, state_tag, onClick, redirectOnClick = true, showCreatedAt = true, showStateHeaders = true, showUserName = true, detailView = false }) {
     const redirect = useNavigate()
     const { data: created_at } = api.submissions.core.useGetSubmissionCreatedAt({ tag }, { enabled: _.isString(tag) && tag.length > 0 })
     const { data: fetchedStateTag } = api.submissions.states.useGetSubmissionState({ tag }, { enabled: showStateHeaders && state_tag == null && _.isString(tag) && tag.length > 0 })
     const { data: submissionOwner } = api.submissions.users.useGetSubmissionOwner({ tag }, { enabled: showUserName && _.isString(tag) && tag.length > 0 })
+    const { data: sample_tags } = api.submissions.samples.useGetSubmissionSampleTags({ tag }, { enabled: detailView && _.isString(tag) && tag.length > 0, staleTime: 600000 })
     const effectiveStateTag = state_tag != null ? state_tag : fetchedStateTag
     return (
         <div className="flex width--full">
@@ -65,7 +67,9 @@ export function MinimalSubmissionItem({ tag, state_tag, onClick, redirectOnClick
                 }} whileHover={{ scale: 1.01 }} className="submission-item-btn width--expand">
                 <div className="flex">
                     <div>{_.isNumber(created_at) && showCreatedAt ? <div className="flex justify-space-between" style={{ width: "6rem" }}><CreatedAt createdat={created_at} addFromNow={false} /> <span>|</span></div> : null}</div>
+                    {detailView && _.isString(tag) ? <div className="flex justify-space-between" style={{ width: "8rem", paddingLeft: "1rem" }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tag}</span> <span>|</span></div> : null}
                     {showUserName && submissionOwner ? <div className="flex justify-space-between" style={{ width: "8rem",  paddingLeft : "1rem"}}><UserFullName tag={submissionOwner} /> <span>|</span></div> : null}
+                    {detailView ? <div className="flex justify-space-between" style={{ width: "7rem", paddingLeft: "1rem" }}><span>{_.isArray(sample_tags) ? `${sample_tags.length} sample${sample_tags.length === 1 ? "" : "s"}` : null}</span> <span>|</span></div> : null}
                     <span className="padding-left--little"> <SubmissionTitle tag={tag} showEdit={false} showCopyToClipboard={false} /> </span>
                 </div>
             </motion.button>

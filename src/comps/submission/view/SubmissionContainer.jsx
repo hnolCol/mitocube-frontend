@@ -37,7 +37,7 @@ SubmissionsByUser.propTypes = {
  * @param {boolean} [props.minimal = true] - If true, uses MinimalSubmissionItem, otherwise uses SubmissionItem.
  * @returns {JSX.Element} The SubmissionsByState component.
  */
-export function SubmissionsByState({ submission_by_state, minimal = true}) {
+export function SubmissionsByState({ submission_by_state, minimal = true, submissionsQuery }) {
 
     
     const { data: submissionStates } = api.submissions.states.useGetStates()
@@ -53,7 +53,7 @@ export function SubmissionsByState({ submission_by_state, minimal = true}) {
                             {submission_by_state[state_tag].map((submission_tag, submissionIdx) => {
                                 return (
                                     <div key={`${submission_tag}-${submissionIdx}`}>
-                                        {minimal ? <MinimalSubmissionItem tag={submission_tag} state_tag={state_tag} /> : null}
+                                        {minimal ? <MinimalSubmissionItem tag={submission_tag} state_tag={state_tag} detailView={submissionsQuery?.detailView === true} /> : null}
                                     </div>
                                 )
                             })}
@@ -65,7 +65,7 @@ export function SubmissionsByState({ submission_by_state, minimal = true}) {
     )
 }
 
-export function SubmissionsByUser({ submission_by_user, minimal = true}) {
+export function SubmissionsByUser({ submission_by_user, minimal = true, submissionsQuery }) {
     const user_tags = _.keys(submission_by_user)
     return (
         <div>
@@ -77,7 +77,7 @@ export function SubmissionsByUser({ submission_by_user, minimal = true}) {
                         return (
                             <div key={`${submission_tag}-${submissionIdx}`}>
                                 {/* // If minimalView is true, use MinimalSubmissionItem, otherwise use SubmissionItem */}
-                                {minimal ? <MinimalSubmissionItem tag={submission_tag} /> : null}
+                                {minimal ? <MinimalSubmissionItem tag={submission_tag} detailView={submissionsQuery?.detailView === true} /> : null}
                             </div>
                         )
                     })}
@@ -102,7 +102,7 @@ SubmissionBy.propTypes = {
     validState: PropTypes.number
 }
 
-export function SubmissionsByDate({ submission_by_date, minimal = true}) {
+export function SubmissionsByDate({ submission_by_date, minimal = true, submissionsQuery }) {
     const date_tags = _.keys(submission_by_date)
     return (
         <div>
@@ -114,7 +114,7 @@ export function SubmissionsByDate({ submission_by_date, minimal = true}) {
                         return (
                             <div key={`${submission_tag}-${submissionIdx}`}>
                                 {/* // If minimalView is true, use MinimalSubmissionItem, otherwise use SubmissionItem */}
-                                {minimal ? <MinimalSubmissionItem tag={submission_tag} /> : null}
+                                {minimal ? <MinimalSubmissionItem tag={submission_tag} detailView={submissionsQuery?.detailView === true} /> : null}
                             </div>
                         )
                     })}
