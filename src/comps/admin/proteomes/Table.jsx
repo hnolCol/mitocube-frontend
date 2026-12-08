@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { useInView } from "framer-motion";
-import { Button, Callout, Checkbox, ProgressBar } from "@blueprintjs/core";
+import { Button, Callout, HTMLSelect, ProgressBar } from "@blueprintjs/core";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import _ from "lodash";
 
@@ -27,19 +27,27 @@ function ProteomeUpdating({ tag, can_update = false }) {
     const isUpdating = progress?.updating === true
     const nTotal = progress?.n_total
     const nInserted = progress?.n_inserted
-    //the current reviewed setting of the proteome is the default for the update
+    //the current import mode of the proteome is the default for the update
     const { data: isReviewed } = api.proteomes.queryProteomes.useGetProteomeIsReviewed({tag}, { enabled: _.isString(tag) })
-    const [reviewed, setReviewed] = useState(null)
-    useEffect(() => { if (_.isBoolean(isReviewed) && reviewed === null) setReviewed(isReviewed) }, [isReviewed, reviewed])
+    const { data: isOnePerGene } = api.proteomes.queryProteomes.useGetProteomeIsOnePerGene({tag}, { enabled: _.isString(tag) })
+    const [mode, setMode] = useState(null)
+    useEffect(() => {
+        if (mode !== null || !_.isBoolean(isReviewed) || !_.isBoolean(isOnePerGene)) return
+        setMode(isOnePerGene ? "one_per_gene" : (isReviewed ? "reviewed" : "all"))
+    }, [isReviewed, isOnePerGene, mode])
     const queryClient = useQueryClient()
     const { mutate, isLoading: isTriggeringUpdate, isError, error } = api.proteomes.postProteome.usePostProteome()
 
     const handleUpdate = () => {
         if (!_.isString(tag) || tag.length === 0) return
         //the API re-downloads the proteome from Uniprot and updates the entries (upsert).
-        //the current reviewed setting from the UI is passed so the update uses it instead
-        //of preserving the reviewed state the proteome was originally added with.
-        mutate({ proteome_tag : tag, reviewed : _.isBoolean(reviewed) ? reviewed : undefined }, {
+        //the import mode selected in the UI is passed so the update uses it instead of
+        //preserving the mode the proteome was originally added with.
+        mutate({
+            proteome_tag : tag,
+            reviewed : mode === "reviewed" ? true : (mode === "all" ? false : undefined),
+            one_per_gene : mode === "one_per_gene" ? true : (mode === "all" ? false : undefined)
+        }, {
             onSuccess : () => {
                 queryClient.invalidateQueries({queryKey : ["getProteomeProteinCount", tag]})
                 queryClient.invalidateQueries({queryKey : ["getProteomeText", tag]})
@@ -54,7 +62,11 @@ function ProteomeUpdating({ tag, can_update = false }) {
         </div> : <span className="text--success">Up to date</span>}
         {isError ? <APIError error={error} /> : null}
         {can_update && !isUpdating && !isTriggeringUpdate ? <div className="flex center-items">
-            <Checkbox className="margin-right--little" label="Reviewed only" checked={_.isBoolean(reviewed) ? reviewed : false} onChange={() => setReviewed(prev => !prev)} />
+            <HTMLSelect className="margin-right--little" disabled={!_.isString(mode)} value={_.isString(mode) ? mode : "all"} onChange={(e) => setMode(e.target.value)}>
+                <option value="all">All entries</option>
+                <option value="reviewed">Reviewed only</option>
+                <option value="one_per_gene">One per gene</option>
+            </HTMLSelect>
             <Button small={true} icon="refresh" text="Update" intent="primary" onClick={handleUpdate} />
         </div> : null}
     </div>)
