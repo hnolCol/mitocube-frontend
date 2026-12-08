@@ -90,11 +90,14 @@ export function ProtocolPrintButtons({ protocol, markdownRef }) {
     )
 }
 
-export function ProtocolView({ protocol_tag, handleEdit, updateTrigger }) { 
+export function ProtocolView({ protocol_tag, handleEdit, updateTrigger, user_tag, userRole }) { 
 
     const markdownRef = useRef(null)
     const { data: protocol, isLoading, isError, error, isSuccess, refetch } = api.protocols.query.useGetProtocolByTag({ tag: protocol_tag }, { enabled: _.isString(protocol_tag) })
     useEffect(() => { if (_.isNumber(updateTrigger)) refetch() }, [updateTrigger])
+    
+    // backend enforced on PATCH /api/protocols/{tag}: curators may edit every protocol, others only their own
+    const canEdit = _.isFunction(handleEdit) && (_.toNumber(userRole) >= 3 || protocol?.user_tag === user_tag)
     
     const isModified = protocol?.modified_at !== null && protocol?.modified_at !== protocol?.created_at && protocol?.modified_user_tags?.length > 0
     if (isLoading) return <Loading /> 
@@ -113,7 +116,7 @@ export function ProtocolView({ protocol_tag, handleEdit, updateTrigger }) {
         <div className="flex flex-column" style={{marginTop : "1rem", marginBottom : "1rem"}}>
             <ProtocolSubmissions protocol_tag={protocol_tag} />
         </div>
-        {_.isFunction(handleEdit) ? <button className="basic-button basic-button--highlighted" onClick={() => { handleEdit() }}>Edit Protocol</button> : null}
+        {canEdit ? <button className="basic-button basic-button--highlighted" onClick={() => { handleEdit() }}>Edit Protocol</button> : null}
         <div className="flex gap--small" style={{ marginTop: "1rem" }}>
             <ProtocolPrintButtons protocol={protocol} markdownRef={markdownRef} />
         </div>

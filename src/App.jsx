@@ -484,7 +484,7 @@ function App() {
             <Route path="/admin/externalservice" element={<AdminExternalService userRole={authenticationStatus.role} />} />
             <Route path="/admin/annotations" element={<AdminAnnotations userRole={authenticationStatus.role} />} />
             <Route path="/admin/news" element={<NewsManagement {...{ authenticationStatus }} />} />
-             <Route path="/admin/protocols" element={<AdminProtocols />} />
+            <Route path="/admin/protocols" element={<AdminProtocols authenticationStatus={authenticationStatus} />} />
              <Route path="/admin/externalresources" element={<AdminExternalResources />} />
              <Route path="/admin/terms-of-use" element={<PolicyManagement policyType={TERMS_OF_USE} />} />,
              <Route path="/admin/data-protection" element={<PolicyManagement policyType={DATA_PROTECTION} />} />,
