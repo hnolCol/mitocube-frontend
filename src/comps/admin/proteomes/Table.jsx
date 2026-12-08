@@ -1,10 +1,15 @@
 import { useRef } from "react";
 import { useInView } from "framer-motion";
+import { Callout } from "@blueprintjs/core";
+import { useQueries } from "@tanstack/react-query";
 import _ from "lodash";
 
 import Loading from "../../core/base/loading";
 import { CreatedAt } from "../../core/metrics/CreatedAt";
 import { api } from "@/api";
+import { apiClient } from "@/api/client";
+
+const PROTEOME_UPDATE_POLL_MS = 10000
 
 
 
@@ -52,10 +57,27 @@ function ProteomeItem({ tag, can_update = false }) {
 }
 
 
+const ProteomesUpdatingBanner = ({ tags }) => {
+    const updatingQueries = useQueries({
+        queries: (_.isArray(tags) ? tags : []).map((tag) => ({
+            queryKey: ["getProteomeIsUpdating", tag],
+            queryFn: async () => (await apiClient.get(`/proteomes/${tag}/is_updating`)).data,
+            refetchInterval: PROTEOME_UPDATE_POLL_MS,
+            enabled: _.isString(tag) && tag.length > 0
+        }))
+    })
+    const updatingTags = (_.isArray(tags) ? tags : []).filter((tag, idx) => updatingQueries[idx]?.data === true)
+    if (updatingTags.length === 0) return null
+    return <Callout intent="primary" icon="refresh" className="margin--little">
+        {`The following proteomes are currently being added/updated: ${updatingTags.join(", ")}. The list refreshes automatically when the update is finished.`}
+    </Callout>
+}
+
+
 export function ProteomesView() {
     
-    const { data : proteomes, isLoading } = api.proteomes.queryProteomes.useGetProteomeBySearchString({search_string : "", limit : 20});
-    const {data : count} = api.proteomes.countProteomes.useGetProteomeCount();
+    const { data : proteomes, isLoading } = api.proteomes.queryProteomes.useGetProteomeBySearchString({search_string : "", limit : 20}, {refetchInterval : PROTEOME_UPDATE_POLL_MS});
+    const {data : count} = api.proteomes.countProteomes.useGetProteomeCount({}, {refetchInterval : PROTEOME_UPDATE_POLL_MS});
     const { data: proteomePermissions, isSuccess} = api.proteomes.queryProteomes.useGetProteomePermissions({});
     
 
@@ -63,6 +85,7 @@ export function ProteomesView() {
 
         <div>
             {isLoading ? <Loading /> : <div>
+                <ProteomesUpdatingBanner tags={proteomes} />
                 <span>{`Total: ${_.isNumber(count) ? count : 'NaN'} proteome(s)`}</span>
                 {_.isArray(proteomes) ? proteomes.map((proteome_tag, idx) =>
                     <ProteomeItem key={`${proteome_tag}-${idx}`} tag={proteome_tag} can_update={isSuccess &&proteomePermissions.update} />) : null}

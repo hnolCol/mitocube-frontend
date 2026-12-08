@@ -1,17 +1,27 @@
-import { Button, Checkbox, InputGroup } from "@blueprintjs/core";
+import { Button, Callout, Checkbox, InputGroup, Spinner } from "@blueprintjs/core";
 import { useState } from "react";
 import _ from "lodash"
+import { useQueryClient } from "@tanstack/react-query";
 import APIError from "../../core/error/APIerror";
 import { api } from "@/api";
 
 export function AddProteome({ can_insert = false}) {
     const [proteomes, setProteomes] = useState({proteome_tag : "", reviewed : true})
-    const { mutate, isLoading, isError, error } = api.proteomes.postProteome.usePostProteome()
+    const [submittedTag, setSubmittedTag] = useState("")
+    const queryClient = useQueryClient()
+    const { mutate, isLoading, isError, error, isSuccess, data } = api.proteomes.postProteome.usePostProteome()
     
 
     const handleProteomeSubmit = (e) => {
         if (_.isString(proteomes.proteome_tag) && proteomes.proteome_tag.length > 2) { //API checks for more comprehensive things
-            mutate(proteomes)
+            setSubmittedTag(proteomes.proteome_tag.trim())
+            mutate(proteomes, {
+                onSuccess : () => {
+                    queryClient.invalidateQueries({queryKey : ["getProteome"]})
+                    queryClient.invalidateQueries({queryKey : ["getProteomeCount"]})
+                    queryClient.invalidateQueries({queryKey : ["getProteomeProteinCount"]})
+                }
+            })
         }
     }
 
@@ -20,13 +30,23 @@ export function AddProteome({ can_insert = false}) {
             <div>
             <p>Add a proteome using the Uniprot <a href="https://www.uniprot.org/proteomes?query=*">reference proteome.</a></p>
             <div className="flex">
-                <InputGroup disabled={!can_insert} placeholder="Enter uniprot proteome id(s) (UP....)" value={proteomes.proteome_tag} onValueChange={(value) => setProteomes(prevValues => {return {...prevValues, proteome_tag : value}})} fill/>
-                <Button disabled={!can_insert} icon="plus" onClick={handleProteomeSubmit} small={true} intent="primary" />
+                <InputGroup disabled={!can_insert || isLoading} placeholder="Enter uniprot proteome id(s) (UP....)" value={proteomes.proteome_tag} onValueChange={(value) => setProteomes(prevValues => {return {...prevValues, proteome_tag : value}})} fill/>
+                <Button disabled={!can_insert || isLoading} icon="plus" onClick={handleProteomeSubmit} small={true} intent="primary" />
             </div>
             <p>Add multiple proteome tags by separating them using a ';'.</p>
             <Checkbox label="Reviewed entries only" checked={proteomes.reviewed} onChange={() => setProteomes(prevValues => { return { ...prevValues, reviewed: !prevValues.reviewed } })} />
-            {isLoading ? <p><h2>Loading...</h2> You will be notified via mail when the proteome has been successfully added (takes several minutes depending on the proteome size and the download speed).</p> :
-                isError ? <APIError error={error} /> : null}
+            {isLoading ?
+                <Callout intent="primary" icon="cloud-download" title={`Adding proteome ${submittedTag}...`}>
+                    <div className="flex center-items">
+                        <Spinner size={16} />
+                        <span className="margin-left--little">The proteome entries are being downloaded from Uniprot. This can take several minutes depending on the proteome size and the download speed. You will be notified via mail when the proteome has been successfully added. You can leave this page - the update continues in the background.</span>
+                    </div>
+                </Callout>
+                : null}
+            {isSuccess && !isLoading ?
+                <Callout intent="success" icon="tick">{_.isObject(data) && _.isString(data.message) ? data.message : `The proteome ${submittedTag} was added.`}</Callout>
+                : null}
+            {isError ? <APIError error={error} /> : null}
             </div>
 
     )
