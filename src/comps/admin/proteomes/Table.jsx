@@ -49,7 +49,7 @@ function ProteomeUpdating({ tag, can_update = false }) {
 
     return (<div ref={ref} className="flex flex-column center-items">
         {isUpdating || isTriggeringUpdate ? <div className="flex flex-column center-items">
-            <span className="text--warning">{_.isFinite(nInserted) && _.isFinite(nTotal) ? `Updating... ${nInserted.toLocaleString()} / ${nTotal.toLocaleString()} entries` : "Updating..."}</span>
+            <span className="text--warning">{_.isFinite(nInserted) && _.isFinite(nTotal) ? `Updating... ${nInserted.toLocaleString()} / ${nTotal.toLocaleString()} entries` : "Downloading from Uniprot..."}</span>
             {_.isFinite(nInserted) && _.isFinite(nTotal) && nTotal > 0 ? <ProgressBar value={nInserted / nTotal} stripes={!isTriggeringUpdate} style={{width : "12rem"}} /> : null}
         </div> : <span className="text--success">Up to date</span>}
         {isError ? <APIError error={error} /> : null}
@@ -105,7 +105,7 @@ const ProteomesUpdatingBanner = ({ tags }) => {
         //the progress refers to the insertion of the proteome entries into the database
         return _.isFinite(progress?.n_inserted) && _.isFinite(progress?.n_total)
             ? `${tag} (${progress.n_inserted.toLocaleString()} / ${progress.n_total.toLocaleString()} entries)`
-            : tag
+            : `${tag} (downloading)`
     }).filter((entry) => _.isString(entry))
     if (updatingTags.length === 0) return null
     return <Callout intent="primary" icon="refresh" className="margin--little">
