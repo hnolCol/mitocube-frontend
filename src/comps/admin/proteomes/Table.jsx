@@ -29,8 +29,9 @@ function ProteomeUpdating({ tag, can_update = false }) {
 
     const handleUpdate = () => {
         if (!_.isString(tag) || tag.length === 0) return
-        //the API re-downloads the proteome from Uniprot and updates the entries (upsert)
-        mutate({ proteome_tag : tag, reviewed : true }, {
+        //the API re-downloads the proteome from Uniprot and updates the entries (upsert).
+        //reviewed is omitted so the API preserves the reviewed state of the existing proteome.
+        mutate({ proteome_tag : tag }, {
             onSuccess : () => {
                 queryClient.invalidateQueries({queryKey : ["getProteomeProteinCount", tag]})
                 queryClient.invalidateQueries({queryKey : ["getProteomeText", tag]})
