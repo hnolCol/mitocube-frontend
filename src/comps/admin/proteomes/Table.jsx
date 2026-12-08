@@ -1,10 +1,11 @@
 import { useRef } from "react";
 import { useInView } from "framer-motion";
-import { Callout } from "@blueprintjs/core";
-import { useQueries } from "@tanstack/react-query";
+import { Button, Callout } from "@blueprintjs/core";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import _ from "lodash";
 
 import Loading from "../../core/base/loading";
+import APIError from "../../core/error/APIerror";
 import { CreatedAt } from "../../core/metrics/CreatedAt";
 import { api } from "@/api";
 import { apiClient } from "@/api/client";
@@ -15,15 +16,33 @@ const PROTEOME_UPDATE_POLL_MS = 10000
 
 
 
+const ADMIN_ROLE = 4 // must match UserRolesEnum.ADMIN in the backend; updating a proteome (re-download from Uniprot) requires admin rights
+
 function ProteomeUpdating({ tag, can_update = false }) {
     const ref = useRef(null);
     // useInView returns a boolean, not an object
     const inView = useInView(ref, { amount: 0.2 });
-    // use inView in the query options to enable polling only when visible
+    // use in the query options to enable polling only when visible
     const { data: isUpdating } = api.proteomes.queryProteomes.useGetProteomeIsUpdating({tag}, { enabled: _.isString(tag) && inView, refetchInterval : inView ? 7500 : false});
+    const queryClient = useQueryClient()
+    const { mutate, isLoading: isTriggeringUpdate, isError, error } = api.proteomes.postProteome.usePostProteome()
+
+    const handleUpdate = () => {
+        if (!_.isString(tag) || tag.length === 0) return
+        //the API re-downloads the proteome from Uniprot and updates the entries (upsert).
+        //reviewed is omitted so the API preserves the reviewed state of the existing proteome.
+        mutate({ proteome_tag : tag }, {
+            onSuccess : () => {
+                queryClient.invalidateQueries({queryKey : ["getProteomeProteinCount", tag]})
+                queryClient.invalidateQueries({queryKey : ["getProteomeText", tag]})
+            }
+        })
+    }
+
     return (<div ref={ref} className="flex flex-column center-items">
-        {isUpdating ? <span className="text--warning">Updating...</span> : <span className="text--success">Up to date</span>}
-        {can_update && !isUpdating && <button  className="dialog-button">Update</button>}
+        {isUpdating || isTriggeringUpdate ? <span className="text--warning">Updating...</span> : <span className="text--success">Up to date</span>}
+        {isError ? <APIError error={error} /> : null}
+        {can_update && !isUpdating && !isTriggeringUpdate ? <Button small={true} icon="refresh" text="Update" intent="primary" onClick={handleUpdate} /> : null}
     </div>)
 }
 
@@ -88,7 +107,7 @@ export function ProteomesView() {
                 <ProteomesUpdatingBanner tags={proteomes} />
                 <span>{`Total: ${_.isNumber(count) ? count : 'NaN'} proteome(s)`}</span>
                 {_.isArray(proteomes) ? proteomes.map((proteome_tag, idx) =>
-                    <ProteomeItem key={`${proteome_tag}-${idx}`} tag={proteome_tag} can_update={isSuccess &&proteomePermissions.update} />) : null}
+                    <ProteomeItem key={`${proteome_tag}-${idx}`} tag={proteome_tag} can_update={isSuccess && proteomePermissions.update && _.isFinite(proteomePermissions.role) && proteomePermissions.role >= ADMIN_ROLE} />) : null}
             </div>}
 
 
