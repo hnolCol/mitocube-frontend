@@ -1,5 +1,6 @@
 
 import { useNavigate } from "react-router";
+import { useState } from "react";
 import { CreatedAt } from "../../core/metrics/CreatedAt";
 import { motion } from "framer-motion";
 import PropTypes from "prop-types"
@@ -54,7 +55,14 @@ export function MinimalSubmissionItem({ tag, state_tag, onClick, redirectOnClick
     const { data: fetchedStateTag } = api.submissions.states.useGetSubmissionState({ tag }, { enabled: showStateHeaders && state_tag == null && _.isString(tag) && tag.length > 0 })
     const { data: submissionOwner } = api.submissions.users.useGetSubmissionOwner({ tag }, { enabled: showUserName && _.isString(tag) && tag.length > 0 })
     const { data: sample_tags } = api.submissions.samples.useGetSubmissionSampleTags({ tag }, { enabled: detailView && _.isString(tag) && tag.length > 0, staleTime: 600000 })
+    const [tagCopied, setTagCopied] = useState(false)
     const effectiveStateTag = state_tag != null ? state_tag : fetchedStateTag
+    const copyTag = () => {
+        if (!_.isString(tag)) return
+        navigator.clipboard.writeText(tag)
+        setTagCopied(true)
+        setTimeout(() => setTagCopied(false), 1200)
+    }
     return (
         <div className="flex width--full">
             {showStateHeaders && effectiveStateTag != null ? <SubmissionStateColorLine state_tag={effectiveStateTag} /> : null}
@@ -67,9 +75,14 @@ export function MinimalSubmissionItem({ tag, state_tag, onClick, redirectOnClick
                 }} whileHover={{ scale: 1.01 }} className="submission-item-btn width--expand">
                 <div className="flex">
                     <div>{_.isNumber(created_at) && showCreatedAt ? <div className="flex justify-space-between" style={{ width: "6rem" }}><CreatedAt createdat={created_at} addFromNow={false} /> <span>|</span></div> : null}</div>
-                    {detailView && _.isString(tag) ? <div className="flex justify-space-between" style={{ width: "8rem", paddingLeft: "1rem" }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tag}</span> <span>|</span></div> : null}
-                    {showUserName && submissionOwner ? <div className="flex justify-space-between" style={{ width: "8rem",  paddingLeft : "1rem"}}><UserFullName tag={submissionOwner} /> <span>|</span></div> : null}
+                    {detailView && _.isString(tag) ? <div className="flex justify-space-between" style={{ width: "8rem", paddingLeft: "1rem" }}><motion.span
+                        onClick={(e) => { copyTag(); e.stopPropagation() }}
+                        whileHover={{ scale: 1.05 }}
+                        animate={{ opacity: tagCopied ? [0.4, 1] : 1 }}
+                        style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", cursor: "pointer", color: tagCopied ? "#2da44e" : undefined }}
+                    >{tagCopied ? "\u2713" : tag}</motion.span> <span>|</span></div> : null}
                     {detailView ? <div className="flex justify-space-between" style={{ width: "7rem", paddingLeft: "1rem" }}><span>{_.isArray(sample_tags) ? `${sample_tags.length} sample${sample_tags.length === 1 ? "" : "s"}` : null}</span> <span>|</span></div> : null}
+                    {showUserName && submissionOwner ? <div className="flex justify-space-between" style={{ width: "8rem",  paddingLeft : "1rem"}}><UserFullName tag={submissionOwner} /> <span>|</span></div> : null}
                     <span className="padding-left--little"> <SubmissionTitle tag={tag} showEdit={false} showCopyToClipboard={false} /> </span>
                 </div>
             </motion.button>
