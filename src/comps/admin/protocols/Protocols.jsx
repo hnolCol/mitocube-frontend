@@ -7,7 +7,7 @@ import { ProtocolsContainer } from "./ProtocolContainer";
 import { ProtocolView } from "./ProtocolView";
 import { EditProtocol } from "./EditProtocol";
 
-export function AdminProtocols() {
+export function AdminProtocols({ authenticationStatus }) {
 
     const [searchString, setSearchString] = useState("")
     const [triggerUpdate, setTriggerUpdate] = useState(undefined)
@@ -59,6 +59,8 @@ export function AdminProtocols() {
             
             <ProtocolView
                 protocol_tag={drawerProps.protocol_tag}
+                user_tag={authenticationStatus?.tag}
+                userRole={authenticationStatus?.role}
                 handleEdit={() => {
                     setDialogProps({
                         isOpen: true,

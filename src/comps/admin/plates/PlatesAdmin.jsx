@@ -294,15 +294,17 @@ function PlateItem({ plate, onDelete, disabled, isCurator }) {
                         <div className="flex align-center" style={{ gap: "0.4rem", flexShrink: 0 }}>
                             <span style={{ fontSize: "0.75rem", color: "#777" }}>created by {plate.created_by}</span>
                             {_.isNumber(plate.created_at) ? <CreatedAt createdat={plate.created_at} /> : null}
-                            <PlatePrintButton plate={plate} disabled={false} />
-                            <button className="basic-button--small font-color--error" title={disabled ? "In use in a runlist, cannot be deleted" : "Delete"} onClick={(e) => {
-                                    e.stopPropagation()
-                                    if (!disabled) onDelete()
-                                }}
-                                disabled={disabled}
-                            >
-                                ✕
-                            </button>
+                            {isCurator ? <PlatePrintButton plate={plate} /> : null}
+                            {isCurator ? (
+                                <button className="basic-button--small font-color--error" title={disabled ? "In use in a runlist, cannot be deleted" : "Delete"} onClick={(e) => {
+                                        e.stopPropagation()
+                                        if (!disabled) onDelete()
+                                    }}
+                                    disabled={disabled}
+                                >
+                                    ✕
+                                </button>
+                            ) : null}
                         </div>
                     </div>
                     {showDetails ? (

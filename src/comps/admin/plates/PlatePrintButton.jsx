@@ -20,22 +20,29 @@ export function PlatePrintButton({ plate, disabled = false }) {
         { tag: plate.tag }, { enabled: false })
 
     const handlePrint = async () => {
+        const win = window.open("", "_blank", "width=1000,height=800")
+        if (!win) return
         const { data: layout } = await refetch()
-        if (!_.isObject(layout)) return
+        if (!_.isObject(layout)) {
+            win.document.open()
+            win.document.write(`<!DOCTYPE html><html><body><p>Could not load the layout of plate ${escapeHtml(plate.name)}.</p></body></html>`)
+            win.document.close()
+            return
+        }
         const submissionColor = (tag) => {
             const index = _.findIndex(layout.submissions, s => s.submission_tag === tag)
             return SUBMISSION_COLORS[((index % SUBMISSION_COLORS.length) + SUBMISSION_COLORS.length) % SUBMISSION_COLORS.length]
         }
-        const wellsHtml = _.map(layout.wells, well => {
+        const wellCells = _.map(layout.wells, well => {
             const color = well.submission_tag ? submissionColor(well.submission_tag) : "#ffffff"
             return (
                 `<td class="well${well.submission_tag ? " used" : ""}" style="background-color:${color}">
                     <span>${escapeHtml(well.position)}</span>
                 </td>`
             )
-        }).join("")
-        const wellRows = _.chunk(wellsHtml, layout.columns)
-            .map(rowCells => `<tr>${rowCells.join("")}</tr>`).join("")
+        })
+        const wellRows = _.map(_.chunk(wellCells, layout.columns),
+            rowCells => `<tr>${rowCells.join("")}</tr>`).join("")
         const legendHtml = _.map(layout.submissions, s => {
             const positions = _.map(
                 _.filter(layout.wells, w => w.submission_tag === s.submission_tag),
@@ -53,8 +60,6 @@ export function PlatePrintButton({ plate, disabled = false }) {
         }).join("")
         const applications = _.map(plate.applications || [], app =>
             `<tr><th>${escapeHtml(app.attribute_text)}</th><td>${escapeHtml(app.trait_text)}</td></tr>`).join("")
-        const win = window.open("", "_blank", "width=1000,height=800")
-        if (!win) return
         win.document.open()
         win.document.write(`<!DOCTYPE html>
 <html>

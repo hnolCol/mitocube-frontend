@@ -40,8 +40,8 @@ export function GenotypeItem({ tag, showDetails = false, updateGenotypeList, use
   const isCreator = _.isString(creator) && creator === userTag
   // edit: creator, global curators, or group curators of the creator's research group (backend enforced)
   const canShowEditButton = (isSuccess && permissions.edit && sameGroup) || isCreator || isAtLeastCurator
-  // delete: admins always, group curators only for sample-free genotypes of their own group (backend enforced)
-  const canShowRemoveButton = isSuccess && permissions.delete && (isAdmin || (sameGroup && (sampleCount ?? 0) === 0))
+  // delete: curators and admins always, group curators only for sample-free genotypes of their own group (backend enforced)
+  const canShowRemoveButton = isSuccess && permissions.delete && (isAtLeastCurator || (sameGroup && (sampleCount ?? 0) === 0))
 
   const { mutate: deleteGenotype } = api.genotypes.modifyGenotypes.useDeleteGenotype({
     onSuccess: () => {
