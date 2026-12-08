@@ -16,10 +16,17 @@ export function AddProteome({ can_insert = false}) {
         if (_.isString(proteomes.proteome_tag) && proteomes.proteome_tag.length > 2) { //API checks for more comprehensive things
             setSubmittedTag(proteomes.proteome_tag.trim())
             mutate(proteomes, {
+                //immediately refetch the proteome list so the proteome (and the updating
+                //banner) appear as soon as the backend has flagged the proteome as updating
+                onMutate : () => {
+                    queryClient.invalidateQueries({queryKey : ["getProteome"]})
+                    queryClient.invalidateQueries({queryKey : ["getProteomeIsUpdating"]})
+                },
                 onSuccess : () => {
                     queryClient.invalidateQueries({queryKey : ["getProteome"]})
                     queryClient.invalidateQueries({queryKey : ["getProteomeCount"]})
                     queryClient.invalidateQueries({queryKey : ["getProteomeProteinCount"]})
+                    queryClient.invalidateQueries({queryKey : ["getProteomeIsUpdating"]})
                 }
             })
         }
