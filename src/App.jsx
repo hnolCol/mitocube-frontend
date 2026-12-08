@@ -126,6 +126,7 @@ import { api } from "./api";
 import { SubmissionCompare } from "./comps/analysis/compare";
 import { queryClient } from "./api/queryClient";
 import { UNAUTHORIZED_EVENT } from "./api/apiClient";
+import { getItemFromLocalStorage } from "./services/localstorage";
 
 
 
@@ -153,7 +154,7 @@ function App() {
   const [applicationInfo, setApplicationInfo] = useState(initApplicationInfo);
 
   // set up filter for datasets/submissions
-  const [submissionsQuery, setSubmissionQuery] = useState({ attributes: "", plain: "", minimalView: false, detailView: false });
+  const [submissionsQuery, setSubmissionQuery] = useState({ attributes: "", plain: "", minimalView: false, detailView: getItemFromLocalStorage({ itemName: "submissionsDetailView" }).itemValue === "true" });
   const [submissionFilter, setSubmissionFilter] = useState({});
 
   const location = useLocation();

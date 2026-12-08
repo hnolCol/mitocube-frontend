@@ -12,6 +12,7 @@ import { useSearchParams } from "react-router";
 import { UserDatasetFilter } from "./UserFilter"
 import { ConsortiumFilter } from "./ConsortiumFilter"
 import { ResearchGroupFilter } from "./ResearchGroupFilter"
+import { saveInLocalStorage } from "@/services/localstorage"
 
 
 const LIMIT_OPTIONS = [20, 30, 50, 100, 150]
@@ -112,7 +113,11 @@ export function SubmissionFilterSelection({
     <h4>Detail View</h4>
     <div className="flex center-items" style={{ marginTop: "0.3rem", marginBottom: "0.3rem" }}>
         <OptionButton
-            onClick={() => setSubmissionQuery(prevValues => { return { ...prevValues, detailView: !prevValues.detailView } })}
+            onClick={() => setSubmissionQuery(prevValues => {
+                const detailView = !prevValues.detailView
+                saveInLocalStorage({ itemName: "submissionsDetailView", itemValue: detailView ? "true" : "false" })
+                return { ...prevValues, detailView }
+            })}
             isSelected={submissionsQuery.detailView === true}
             children={<span>{submissionsQuery.detailView ? "On" : "Off"}</span>}
         />

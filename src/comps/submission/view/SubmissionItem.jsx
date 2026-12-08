@@ -80,7 +80,7 @@ export function MinimalSubmissionItem({ tag, state_tag, onClick, redirectOnClick
                         whileHover={{ scale: 1.05 }}
                         animate={{ opacity: tagCopied ? [0.4, 1] : 1 }}
                         style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", cursor: "pointer", color: tagCopied ? "#2da44e" : undefined }}
-                    >{tagCopied ? "Copied!" : tag}</motion.span> <span>|</span></div> : null}
+                    >{tagCopied ? "\u2713" : tag}</motion.span> <span>|</span></div> : null}
                     {detailView ? <div className="flex justify-space-between" style={{ width: "7rem", paddingLeft: "1rem" }}><span>{_.isArray(sample_tags) ? `${sample_tags.length} sample${sample_tags.length === 1 ? "" : "s"}` : null}</span> <span>|</span></div> : null}
                     {showUserName && submissionOwner ? <div className="flex justify-space-between" style={{ width: "8rem",  paddingLeft : "1rem"}}><UserFullName tag={submissionOwner} /> <span>|</span></div> : null}
                     <span className="padding-left--little"> <SubmissionTitle tag={tag} showEdit={false} showCopyToClipboard={false} /> </span>
