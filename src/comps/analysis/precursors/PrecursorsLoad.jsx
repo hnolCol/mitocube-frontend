@@ -45,7 +45,7 @@ function PrecursorsLoad({ submission_tag, protein_tag }) {
     }, [protein_tag]);
 
     const {
-        data: sequenceData,
+        data: sequenceDataRaw,
         isLoading: sequenceLoading,
         isError: sequenceError,
         error: sequenceErrorObj
@@ -53,6 +53,12 @@ function PrecursorsLoad({ submission_tag, protein_tag }) {
         { tag: firstProteinTag },
         { enabled: _.isString(firstProteinTag), staleTime: Infinity }
     );
+
+    // The sequence endpoint returns a list of {feature_tag, sequence}; take the first entry
+    const sequenceData = useMemo(() => {
+        if (_.isArray(sequenceDataRaw)) return sequenceDataRaw[0];
+        return sequenceDataRaw;
+    }, [sequenceDataRaw]);
 
     const { ca_attribute_tags, ca_tags } = useMemo(() => {
         if (!caIsSuccess || !_.isObject(attribute_ca_tags)) return { ca_attribute_tags: [], ca_tags: [] };
