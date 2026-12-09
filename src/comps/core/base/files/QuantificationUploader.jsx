@@ -170,8 +170,8 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
      * Validate file before processing
      */
     const validateFile = useCallback((selectedFile) => {
-        if (!selectedFile.name.endsWith(".txt") && !selectedFile.name.endsWith(".csv")) {
-            setErrorMessage("Please upload a .txt or .csv file");
+        if (![".txt", ".csv", ".tsv"].some((ext) => selectedFile.name.endsWith(ext))) {
+            setErrorMessage("Please upload a .txt, .csv or .tsv file");
             return false;
         }
         if (selectedFile.size > MAX_FILE_SIZE) {
@@ -747,11 +747,11 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
                         <span style={{ marginLeft: 12, color: "#6b7280", fontSize: 14 }}>(Change file)</span>
                     </>
                 ) : (
-                    "Click or drag to select a .txt or .csv file"
+                    "Click or drag to select a .txt, .csv or .tsv file"
                 )}
                 <input
                     type="file"
-                    accept=".txt,.csv"
+                    accept=".txt,.csv,.tsv"
                     onChange={handleFileChange}
                     disabled={uploadStatus === "uploading"}
                     style={{ display: "none" }}
