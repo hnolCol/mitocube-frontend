@@ -14,6 +14,17 @@ const ROWS_PER_CHUNK = 20000;
 const READ_SIZE = 4 * 1024 * 1024;
 
 /**
+ * Parse a quantification value cell. Returns the numeric value or null if the cell
+ * is empty or not a number (e.g. "NA"), so missing values can be dropped before upload.
+ */
+const parseQuantificationValue = (raw) => {
+    const trimmed = _.trim(raw);
+    if (trimmed === "") return null;
+    const value = Number(trimmed);
+    return Number.isFinite(value) ? value : null;
+};
+
+/**
  * Quantification type configurations.
  * Each type defines its required columns, column auto-mapping keywords,
  * line parser and the api hook used to upload a chunk.
@@ -35,11 +46,15 @@ const QUANTIFICATION_TYPES = {
             value: ["value", "intensity", "amount"],
             tag: ["protein_id", "key", "protein.id", "proteingroup", "protein", "id"],
         },
-        parseLine: (cols, columnIndex) => ({
-            sample_tag: cols[columnIndex.sample_tag],
-            value: cols[columnIndex.value],
-            tag: cols[columnIndex.tag],
-        }),
+        parseLine: (cols, columnIndex) => {
+            const value = parseQuantificationValue(cols[columnIndex.value]);
+            if (value === null) return null;
+            return {
+                sample_tag: cols[columnIndex.sample_tag],
+                value: value,
+                tag: cols[columnIndex.tag],
+            };
+        },
     },
     precursor: {
         title: "Upload Precursor Quantification File",
@@ -155,8 +170,8 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
      * Validate file before processing
      */
     const validateFile = useCallback((selectedFile) => {
-        if (!selectedFile.name.endsWith(".txt") && !selectedFile.name.endsWith(".csv")) {
-            setErrorMessage("Please upload a .txt or .csv file");
+        if (![".txt", ".csv", ".tsv"].some((ext) => selectedFile.name.endsWith(ext))) {
+            setErrorMessage("Please upload a .txt, .csv or .tsv file");
             return false;
         }
         if (selectedFile.size > MAX_FILE_SIZE) {
@@ -303,7 +318,8 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
                 const bytesPerLine = readBytes / Math.max(lines.length, 1);
                 for (const line of lines) {
                     if (line.trim() === "") continue;
-                    rows.push(type.parseLine(line.split(/\t|,/), colIndex));
+                    const parsed = type.parseLine(line.split(/\t|,/), colIndex);
+                    if (parsed !== null) rows.push(parsed);
                     bytes += bytesPerLine;
                     if (rows.length >= ROWS_PER_CHUNK) {
                         yield { index: chunkIndex++, data: rows, bytes };
@@ -314,7 +330,10 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
             }
 
             if (!cancelledRef.current) {
-                if (buffer.trim() !== "") rows.push(type.parseLine(buffer.split(/\t|,/), colIndex));
+                if (buffer.trim() !== "") {
+                    const parsed = type.parseLine(buffer.split(/\t|,/), colIndex);
+                    if (parsed !== null) rows.push(parsed);
+                }
                 if (rows.length > 0) yield { index: chunkIndex++, data: rows, bytes };
             }
         },
@@ -362,13 +381,16 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
                     if (lines.length > 0) {
                         const chunkData = lines
                             .filter((line) => line.trim() !== "")
-                            .map((line) => type.parseLine(line.split(/\t|,/), colIndex));
+                            .map((line) => type.parseLine(line.split(/\t|,/), colIndex))
+                            .filter((parsed) => parsed !== null);
 
-                        chunks.push({ index: chunkIndex, data: chunkData });
-                        totalLines += chunkData.length;
-                        chunkIndex++;
+                        if (chunkData.length > 0) {
+                            chunks.push({ index: chunkIndex, data: chunkData });
+                            totalLines += chunkData.length;
+                            chunkIndex++;
 
-                        onProgress(position, fileSize);
+                            onProgress(position, fileSize);
+                        }
                     }
 
                     // Yield to event loop to prevent UI freeze
@@ -377,8 +399,11 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
 
                 // Process any remaining buffer
                 if (buffer.trim() !== "" && !cancelledRef.current) {
-                    chunks.push({ index: chunkIndex, data: [type.parseLine(buffer.split(/\t|,/), colIndex)] });
-                    totalLines += 1;
+                    const parsed = type.parseLine(buffer.split(/\t|,/), colIndex);
+                    if (parsed !== null) {
+                        chunks.push({ index: chunkIndex, data: [parsed] });
+                        totalLines += 1;
+                    }
                 }
 
                 return { chunks, totalLines };
@@ -722,11 +747,11 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
                         <span style={{ marginLeft: 12, color: "#6b7280", fontSize: 14 }}>(Change file)</span>
                     </>
                 ) : (
-                    "Click or drag to select a .txt or .csv file"
+                    "Click or drag to select a .txt, .csv or .tsv file"
                 )}
                 <input
                     type="file"
-                    accept=".txt,.csv"
+                    accept=".txt,.csv,.tsv"
                     onChange={handleFileChange}
                     disabled={uploadStatus === "uploading"}
                     style={{ display: "none" }}
