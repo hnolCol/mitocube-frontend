@@ -89,9 +89,12 @@ function PrecursorsViz({
     const handleSequencePrecursorClick = (precursor) => {
         handlePrecursorSelect(precursor.tag);
     };
-
     if (!sequence) {
-        return <Loading />;
+        return (
+            <div style={{ padding: "2rem", textAlign: "center", color: "#666", backgroundColor: "#f8f9fa", borderRadius: "5px", border: "1px solid #e9ecef" }}>
+                <p>No sequence available for protein {selectedProteinTag}.</p>
+            </div>
+        );
     }
 
     // No precursors quantified for this protein in the submission
