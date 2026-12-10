@@ -555,8 +555,10 @@ export function Network({
                             return node.tag
                         }
                         const allLabelIndices = new Set([...Array.from(labelIndices), ...Array.from(externalLabelIndices)])
-                        return allLabelIndices.size > 0 ? Array.from(allLabelIndices).map(labelIndex => <ScatterLabel {...{
-                        key: `${labelIndex}-${chartIdx}`,data: data, xaxisName, yaxisName, xScale, yScale, labelNames, index: labelIndex, text: labelTextByIndex(labelIndex),
+                        return allLabelIndices.size > 0 ? Array.from(allLabelIndices).map(labelIndex => <ScatterLabel
+                        key={`${labelIndex}-${chartIdx}`}
+                        {...{
+                        data: data, xaxisName, yaxisName, xScale, yScale, labelNames, index: labelIndex, text: labelTextByIndex(labelIndex),
                         fontSize: 11, fill: "#3d4148", halo: true,
                         opacity: searchIndices.size === 0 ? 1 : searchIndices.has(labelIndex) ? 1 : 0.5
                     }}
