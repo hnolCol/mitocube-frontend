@@ -54,6 +54,7 @@ export function PathwayProteinTable({
     const [searchString, setSearchString] = useState("")
     const [sortState, setSortState] = useState({ key: "log2FC", order: "desc" })
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+    const [hoveredRowTag, setHoveredRowTag] = useState(undefined)
 
     const rows = useMemo(() => {
         let rows = (_.isArray(proteinTags) ? proteinTags : []).map(tag => ({
@@ -143,8 +144,15 @@ export function PathwayProteinTable({
                         {visibleRows.map(({ tag, name, log2FC }) => (
                             <tr
                                 key={tag}
-                                onMouseEnter={() => handleRowHover(tag)}
-                                onMouseLeave={() => handleRowHover(undefined)}
+                                style={{ backgroundColor: hoveredRowTag === tag ? "#eef3f8" : undefined, cursor: "pointer" }}
+                                onMouseEnter={() => {
+                                    setHoveredRowTag(tag)
+                                    handleRowHover(tag)
+                                }}
+                                onMouseLeave={() => {
+                                    setHoveredRowTag(undefined)
+                                    handleRowHover(undefined)
+                                }}
                             >
                                 <td>
                                     <span
