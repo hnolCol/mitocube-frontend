@@ -72,13 +72,13 @@ const QUANTIFICATION_TYPES = {
             { key: "protein_group_tag", label: "Protein Group Tag" },
         ],
         columnKeywords: {
-            sample_tag: ["sample_tag", "sample", "sample id", "sample name", "sample_tag_id"],
+            sample_tag: ["R.FileName","sample_tag", "sample", "sample id", "sample name", "sample_tag_id"],
             peptide_tag: ["peptide", "stripped sequence", "peptide_tag", "sequence", "strippedsequence", "stripped.sequence"],
-            value: ["value", "intensity", "amount", "abundance", "quant", "quantity"],
+            value: ["value", "intensity", "amount", "abundance", "quant", "quantity", "PG.Log2Quantity"],
             score: ["score", "cscore", "confidence", "probability", "pep score", "psm score"],
             rt: ["rt", "retention time", "retention_time", "retentiontime", "elution time", "elution_time", "elutiontime"],
             charge: ["charge", "z", "precursor charge", "precursor_charge"],
-            protein_group_tag: ["protein group", "protein_group", "protein group tag", "protein_group_tag", "protein group id", "protein_group_id"],
+            protein_group_tag: ["PG.ProteinGroups", "protein group", "protein_group", "protein group tag", "protein_group_tag", "protein group id", "protein_group_id"],
         },
         parseLine: (cols, columnIndex) => ({
             sample_tag: cols[columnIndex.sample_tag],
