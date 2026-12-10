@@ -189,8 +189,8 @@ export function MitomapNetwork({ }) {
                 ) : null}
             </div>
         ) : (
-        <div className="padding--medium" style={{ width: "400px", flexShrink: 0, height: "90vh", overflowY: "auto" }}>
-            <button className="basic-button--small div--expand margin--little" style={annotationGroupPanelOpen ? { backgroundColor: HIGHLIGHT_COLOR, color: "white" } : {}}
+        <div className="padding--medium" style={{ width: "400px", flexShrink: 0, overflowY: "auto" }}>
+            <button className="basic-button--small margin--little" style={{ width : "100%", ...(annotationGroupPanelOpen ? { backgroundColor: HIGHLIGHT_COLOR, color: "white" } : {}) }}
                 onClick={() => setAnnotationGroupPanelOpen(prev => !prev)}>
                 <span>Annotation Group</span>
             </button>
