@@ -142,14 +142,6 @@ export function MitomapNetwork({ }) {
         return map
     }, [prefetchedProteinTags, prefetchedProteinTagQueries])
 
-    // label the proteins of the selected pathway in the network (like the volcano plot)
-    const externalLabelResult = useMemo(() => ({
-        values: pathwayProteinTags,
-        //an empty trigger (instead of undefined) clears the labels when the pathway is deselected
-        trigger: selectedPathway?.tag ?? "",
-        key: "tag",
-    }), [pathwayProteinTags, selectedPathway])
-
     const numericKeyNames = network_dataValid ? _.filter(_.keys(network_data.nodes[0]), keyName => _.isNumber(network_data.nodes[0][keyName])) : []
     const extraLimitNames = log2FCFieldName ? _.uniq([...numericKeyNames, log2FCFieldName]) : numericKeyNames
 
@@ -243,7 +235,6 @@ export function MitomapNetwork({ }) {
                             data={enrichedNodes}
                             extraLimitNames={extraLimitNames}
                             dataName={networkProps.type}
-                            externalLabelResult={externalLabelResult}
                             keyNames={[{ xaxisName: "x", yaxisName: "y" }]}
                             isPointChart={[true]}>
                             {
@@ -251,7 +242,7 @@ export function MitomapNetwork({ }) {
                                     data, chartIdx, xaxisName, yaxisName, valid, limits,
                                     findDataInRectangle, setHoverDataInRectangle, findClosestPoint,
                                     handleStringSearch, handleSearchByDataIndex, filterDataInKeyByValue,
-                                    hoverProps, filterProps, labelProps, externalLabelProps, rerenderAxis,
+                                    hoverProps, filterProps, labelProps, rerenderAxis,
                                     triggerResetAxis, setTriggerResetAxisZoom
                                 }, didx) => {
                                 return (
@@ -299,9 +290,7 @@ export function MitomapNetwork({ }) {
                                             svgID : "network-scatter" + networkProps.type,
                                             onAnnotationNodeClick: handleAnnotationNodeClick,
                                             onProteinNodeClick: handleProteinNodeClick,
-                                            proteinTagMap: proteinTagMap,
-                                            externalLabelIndices: externalLabelProps?.externalLabelIndices,
-                                            externalLabelRerender: externalLabelProps?.externalLabelRerender
+                                            proteinTagMap: proteinTagMap
                                         }} />
                                     </div>)
                                 })}
