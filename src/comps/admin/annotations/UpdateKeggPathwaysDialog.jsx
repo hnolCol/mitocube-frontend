@@ -40,9 +40,10 @@ export function UpdateKeggPathwaysDialog({ isOpen, onClose, onSuccess }) {
                 <p className="margin--none-reset">
                     Downloads the metabolic pathways from KEGG for every UniProt reference
                     proteome in the database (custom proteomes such as the ctrl proteome are
-                    ignored) and updates the KEGG pathway annotations (one annotation group
-                    per proteome). The download runs in the background and can take several
-                    minutes per proteome.
+                    ignored) and updates the KEGG Pathways annotations (one shared annotation
+                    group; each proteome's protein membership is refreshed within the pooled
+                    pathway annotations). The download runs in the background and can take
+                    several minutes per proteome.
                 </p>
 
                 {proteomesAreLoading && <span>Loading proteomes...</span>}
