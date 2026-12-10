@@ -102,9 +102,16 @@ export function MitomapNetwork({ }) {
     }, [network_dataValid, network_data, log2FCFieldName, log2FCByTag])
 
     const [selectedPathway, setSelectedPathway] = useState(undefined)
+    //protein nodes that were clicked individually - their gene names are prefetched so their labels show the gene name
+    const [clickedProteinTags, setClickedProteinTags] = useState([])
 
     const handleAnnotationNodeClick = (node) => {
         setSelectedPathway(prev => prev?.tag === node?.tag ? undefined : { tag: node?.tag, text: node?.text })
+    }
+
+    const handleProteinNodeClick = (node) => {
+        if (!_.isString(node?.tag)) return
+        setClickedProteinTags(prev => prev.includes(node.tag) ? prev : [...prev, node.tag])
     }
 
     const pathwayProteinTags = useMemo(() => {
@@ -118,17 +125,22 @@ export function MitomapNetwork({ }) {
             .filter(_.isString)
     }, [network_dataValid, network_data, selectedPathway])
 
-    // prefetch the gene names of the selected pathway's proteins so the
-    // network labels and the table can show them without per-node requests
-    const { tagQueries: pathwayProteinTagQueries } = usePrefetchProteins(pathwayProteinTags)
+    // prefetch the gene names of the selected pathway's proteins (and of individually
+    // clicked protein nodes) so the network labels and the table can show them without
+    // per-node requests
+    const prefetchedProteinTags = useMemo(
+        () => _.uniq([...pathwayProteinTags, ...clickedProteinTags]),
+        [pathwayProteinTags, clickedProteinTags]
+    )
+    const { tagQueries: prefetchedProteinTagQueries } = usePrefetchProteins(prefetchedProteinTags)
     const proteinTagMap = useMemo(() => {
         const map = new Map()
-        pathwayProteinTags.forEach((tag, idx) => {
-            const q = pathwayProteinTagQueries?.[idx]
+        prefetchedProteinTags.forEach((tag, idx) => {
+            const q = prefetchedProteinTagQueries?.[idx]
             if (_.isObject(q?.data) && _.isString(q.data.gene_name)) map.set(tag, { text: q.data.gene_name })
         })
         return map
-    }, [pathwayProteinTags, pathwayProteinTagQueries])
+    }, [prefetchedProteinTags, prefetchedProteinTagQueries])
 
     // label the proteins of the selected pathway in the network (like the volcano plot)
     const externalLabelResult = useMemo(() => ({
@@ -286,6 +298,7 @@ export function MitomapNetwork({ }) {
                                             handleSearchByDataIndex, filterDataInKeyByValue,
                                             svgID : "network-scatter" + networkProps.type,
                                             onAnnotationNodeClick: handleAnnotationNodeClick,
+                                            onProteinNodeClick: handleProteinNodeClick,
                                             proteinTagMap: proteinTagMap,
                                             externalLabelIndices: externalLabelProps?.externalLabelIndices,
                                             externalLabelRerender: externalLabelProps?.externalLabelRerender

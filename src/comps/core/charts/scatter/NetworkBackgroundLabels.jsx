@@ -4,7 +4,7 @@ import { Text } from "@visx/text"
 
 const FONT_SIZE = 11
 const CHAR_WIDTH = FONT_SIZE * 0.55
-const MAX_CHARS = 30
+const MAX_CHARS = 60
 const PADDING = 4
 const HASH_CELL_SIZE = 20
 

@@ -63,6 +63,9 @@ const ScatterLabel = React.memo(
         // splitIndex = 0,
         offset = 5,
         opacity = 1,
+        fontSize = undefined,
+        fill = undefined,
+        halo = false,
         // isFeature = true,
         rerenderDependency = [],
         setRequiredProteinTags,
@@ -90,6 +93,11 @@ const ScatterLabel = React.memo(
             dx={moveLeft ? - offset : offset}
             dy={-offset}
             fillOpacity={opacity}
+            fontSize={fontSize}
+            fill={fill}
+            stroke={halo ? "#ffffff" : undefined}
+            strokeWidth={halo ? 2 : undefined}
+            paintOrder={halo ? "stroke" : undefined}
         >
             {text}
         </Text>
