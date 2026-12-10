@@ -12,6 +12,8 @@ import { PersistentCollapse } from "@/comps/core/base/collapse/Collapse"
 import { HIGHLIGHT_COLOR } from "@mitocube/viz/src/colors/palette"
 import { getItemFromLocalStorage, saveInLocalStorage } from "@/services/localstorage"
 import { AnnotationMapDistribution } from "./AnnotationMapDistribution"
+import { PathwayProteinTable } from "./PathwayProteinTable"
+import { usePrefetchProteins } from "@/api/orchestrated/proteins"
 
 export function MitomapNetwork({ }) {
 
@@ -98,6 +100,43 @@ export function MitomapNetwork({ }) {
             return { ...node, [log2FCFieldName]: log2FCByTag[node.tag] }
         })
     }, [network_dataValid, network_data, log2FCFieldName, log2FCByTag])
+
+    const [selectedPathway, setSelectedPathway] = useState(undefined)
+
+    const handleAnnotationNodeClick = (node) => {
+        setSelectedPathway(prev => prev?.tag === node?.tag ? undefined : { tag: node?.tag, text: node?.text })
+    }
+
+    const pathwayProteinTags = useMemo(() => {
+        if (!network_dataValid || !_.isObject(selectedPathway) || !_.isString(selectedPathway.tag)) return []
+        const nodeIdx = _.findIndex(network_data.nodes, node => node?.tag === selectedPathway.tag)
+        if (nodeIdx < 0) return []
+        return (_.isArray(network_data.links) ? network_data.links : [])
+            .filter(([a, b]) => a === nodeIdx || b === nodeIdx)
+            .map(([a, b]) => a === nodeIdx ? b : a)
+            .map(idx => network_data.nodes[idx]?.tag)
+            .filter(_.isString)
+    }, [network_dataValid, network_data, selectedPathway])
+
+    // prefetch the gene names of the selected pathway's proteins so the
+    // network labels and the table can show them without per-node requests
+    const { tagQueries: pathwayProteinTagQueries } = usePrefetchProteins(pathwayProteinTags)
+    const proteinTagMap = useMemo(() => {
+        const map = new Map()
+        pathwayProteinTags.forEach((tag, idx) => {
+            const q = pathwayProteinTagQueries?.[idx]
+            if (_.isObject(q?.data) && _.isString(q.data.gene_name)) map.set(tag, { text: q.data.gene_name })
+        })
+        return map
+    }, [pathwayProteinTags, pathwayProteinTagQueries])
+
+    // label the proteins of the selected pathway in the network (like the volcano plot)
+    const externalLabelResult = useMemo(() => ({
+        values: pathwayProteinTags,
+        //an empty trigger (instead of undefined) clears the labels when the pathway is deselected
+        trigger: selectedPathway?.tag ?? "",
+        key: "tag",
+    }), [pathwayProteinTags, selectedPathway])
 
     const numericKeyNames = network_dataValid ? _.filter(_.keys(network_data.nodes[0]), keyName => _.isNumber(network_data.nodes[0][keyName])) : []
     const extraLimitNames = log2FCFieldName ? _.uniq([...numericKeyNames, log2FCFieldName]) : numericKeyNames
@@ -192,6 +231,7 @@ export function MitomapNetwork({ }) {
                             data={enrichedNodes}
                             extraLimitNames={extraLimitNames}
                             dataName={networkProps.type}
+                            externalLabelResult={externalLabelResult}
                             keyNames={[{ xaxisName: "x", yaxisName: "y" }]}
                             isPointChart={[true]}>
                             {
@@ -199,7 +239,7 @@ export function MitomapNetwork({ }) {
                                     data, chartIdx, xaxisName, yaxisName, valid, limits,
                                     findDataInRectangle, setHoverDataInRectangle, findClosestPoint,
                                     handleStringSearch, handleSearchByDataIndex, filterDataInKeyByValue,
-                                    hoverProps, filterProps, labelProps, rerenderAxis,
+                                    hoverProps, filterProps, labelProps, externalLabelProps, rerenderAxis,
                                     triggerResetAxis, setTriggerResetAxisZoom
                                 }, didx) => {
                                 return (
@@ -244,7 +284,11 @@ export function MitomapNetwork({ }) {
                                             tooltipNameIsFeature: { "tag": true },
                                             legend: true,
                                             handleSearchByDataIndex, filterDataInKeyByValue,
-                                            svgID : "network-scatter" + networkProps.type
+                                            svgID : "network-scatter" + networkProps.type,
+                                            onAnnotationNodeClick: handleAnnotationNodeClick,
+                                            proteinTagMap: proteinTagMap,
+                                            externalLabelIndices: externalLabelProps?.externalLabelIndices,
+                                            externalLabelRerender: externalLabelProps?.externalLabelRerender
                                         }} />
                                     </div>)
                                 })}
@@ -252,6 +296,17 @@ export function MitomapNetwork({ }) {
                 </>
             )}
         </div>
+
+        {_.isObject(selectedPathway) ? (
+            <PathwayProteinTable
+                pathwayTag={selectedPathway.tag}
+                pathwayText={selectedPathway.text}
+                proteinTags={pathwayProteinTags}
+                log2FCByTag={log2FCByTag}
+                log2FCFieldName={log2FCFieldName}
+                onClose={() => setSelectedPathway(undefined)}
+            />
+        ) : null}
     </div>)
 }
 
