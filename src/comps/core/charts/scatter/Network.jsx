@@ -135,6 +135,8 @@ export function Network({
     onAnnotationNodeClick,
     onProteinNodeClick,
     proteinTagMap,
+    externalHoverIndices = new Set(),
+    externalHoverRerender = [],
     externalLabelIndices = new Set(),
     externalLabelRerender = [],
     activeAnnotationTag,
@@ -522,6 +524,24 @@ export function Network({
                         polyMapKeyName : "type",
                         fill: "#e01919",
                         rerenderDependency: rerenderHover
+                    }} /> : null}
+                    {/* Rerender externally hovered points (e.g. hovering a protein in the pathway table) */}
+                    {validDataInput && externalHoverIndices.size > 0 ? <ScatterPoints {...{
+                        data: data,
+                        indices : externalHoverIndices,
+                        valid,
+                        xScale,
+                        yScale,
+                        xaxisName,
+                        yaxisName,
+                        sizeScale,
+                        sizeName,
+                        colorName: undefined,
+                        glyphMap : { "annotation": "rect"},
+                        checkPolyMap : true,
+                        polyMapKeyName : "type",
+                        fill: "#e01919",
+                        rerenderDependency: _.concat(externalHoverRerender, xScale.domain(), yScale.domain())
                     }} /> : null}
                 </g>
                 {indicateDataSize ? <ChartTopLeftLabel {...{ margins, labelTexts: [`n=${data.length}`,colorName], textOffset: 3 }} /> : null}
