@@ -69,7 +69,8 @@ export function computeBackgroundLabelPositions({ data, linkIdcs, xScale, yScale
     const spatialHash = buildSpatialHash(pixelPoints)
 
     const linksByNode = new Map()
-    (_.isArray(linkIdcs) ? linkIdcs : []).forEach(([a, b]) => {
+    const links = _.isArray(linkIdcs) ? linkIdcs : []
+    links.forEach(([a, b]) => {
         if (!linksByNode.has(a)) linksByNode.set(a, [])
         if (!linksByNode.has(b)) linksByNode.set(b, [])
         linksByNode.get(a).push(b)
