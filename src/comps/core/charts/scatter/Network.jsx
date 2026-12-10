@@ -135,6 +135,8 @@ export function Network({
     onAnnotationNodeClick,
     onProteinNodeClick,
     proteinTagMap,
+    externalHoverIndices = new Set(),
+    externalHoverRerender = [],
     externalLabelIndices = new Set(),
     externalLabelRerender = [],
     activeAnnotationTag,
@@ -523,6 +525,24 @@ export function Network({
                         fill: "#e01919",
                         rerenderDependency: rerenderHover
                     }} /> : null}
+                    {/* Rerender externally hovered points (e.g. hovering a protein in the pathway table) */}
+                    {validDataInput && externalHoverIndices.size > 0 ? <ScatterPoints {...{
+                        data: data,
+                        indices : externalHoverIndices,
+                        valid,
+                        xScale,
+                        yScale,
+                        xaxisName,
+                        yaxisName,
+                        sizeScale,
+                        sizeName,
+                        colorName: undefined,
+                        glyphMap : { "annotation": "rect"},
+                        checkPolyMap : true,
+                        polyMapKeyName : "type",
+                        fill: "#e01919",
+                        rerenderDependency: _.concat(externalHoverRerender, xScale.domain(), yScale.domain())
+                    }} /> : null}
                 </g>
                 {indicateDataSize ? <ChartTopLeftLabel {...{ margins, labelTexts: [`n=${data.length}`,colorName], textOffset: 3 }} /> : null}
                 <g>
@@ -535,8 +555,10 @@ export function Network({
                             return node.tag
                         }
                         const allLabelIndices = new Set([...Array.from(labelIndices), ...Array.from(externalLabelIndices)])
-                        return allLabelIndices.size > 0 ? Array.from(allLabelIndices).map(labelIndex => <ScatterLabel {...{
-                        key: `${labelIndex}-${chartIdx}`,data: data, xaxisName, yaxisName, xScale, yScale, labelNames, index: labelIndex, text: labelTextByIndex(labelIndex),
+                        return allLabelIndices.size > 0 ? Array.from(allLabelIndices).map(labelIndex => <ScatterLabel
+                        key={`${labelIndex}-${chartIdx}`}
+                        {...{
+                        data: data, xaxisName, yaxisName, xScale, yScale, labelNames, index: labelIndex, text: labelTextByIndex(labelIndex),
                         fontSize: 11, fill: "#3d4148", halo: true,
                         opacity: searchIndices.size === 0 ? 1 : searchIndices.has(labelIndex) ? 1 : 0.5
                     }}

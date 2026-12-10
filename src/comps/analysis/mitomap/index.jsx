@@ -19,6 +19,7 @@ export function MitomapNetwork({ }) {
 
     const { submission_tag } = useOutletContext() 
     const [networkProps, setNetworkProps] = useState({ type: "pathway", comp_type: "pairwise", statProps: {} })
+    const [annotationGroupPanelOpen, setAnnotationGroupPanelOpen] = useState(true)
     const [selectedAnnotationGroupTag, setSelectedAnnotationGroupTag] = useState(undefined)
     const [pairwiseTestParams, setPairwiseTestParams] = useState(undefined)
     const [pairwiseOpen, setPairwiseOpen] = useState(true)
@@ -142,14 +143,6 @@ export function MitomapNetwork({ }) {
         return map
     }, [prefetchedProteinTags, prefetchedProteinTagQueries])
 
-    // label the proteins of the selected pathway in the network (like the volcano plot)
-    const externalLabelResult = useMemo(() => ({
-        values: pathwayProteinTags,
-        //an empty trigger (instead of undefined) clears the labels when the pathway is deselected
-        trigger: selectedPathway?.tag ?? "",
-        key: "tag",
-    }), [pathwayProteinTags, selectedPathway])
-
     const numericKeyNames = network_dataValid ? _.filter(_.keys(network_data.nodes[0]), keyName => _.isNumber(network_data.nodes[0][keyName])) : []
     const extraLimitNames = log2FCFieldName ? _.uniq([...numericKeyNames, log2FCFieldName]) : numericKeyNames
 
@@ -167,19 +160,35 @@ export function MitomapNetwork({ }) {
         setLog2FCAppliedMessage(true)
     }, [volcanoIsSuccess, log2FCFieldName, pairwiseTestParams])
 
+    // protein hovered in the pathway protein table - highlighted in the network
+    const [hoveredProteinTag, setHoveredProteinTag] = useState(undefined)
+    const externalHoverResult = useMemo(() => ({
+        values: _.isString(hoveredProteinTag) ? [hoveredProteinTag] : [],
+        //an empty trigger (instead of undefined) clears the highlight when the hover ends
+        trigger: hoveredProteinTag ?? "",
+        key: "tag",
+    }), [hoveredProteinTag])
+
     if (isLoading || isFetching) {
         return <div>Loading...</div>
     }
 
     return (<div className="div--expand flex" style={{ alignContent: "flex-start" }}>
-        <div className="padding--medium" style={{ width: "400px", flexShrink: 0, height: "90vh", overflowY: "auto" }}>
-            <h4>Select Annotation Group</h4>
-            <AnnotationGroupSelectionMenu 
-                selected_tags={_.isString(selectedAnnotationGroupTag) ? [selectedAnnotationGroupTag] : []} 
-                onSelection={handleAnnotationGroupSelection}
-                showTags={true}
-                placeholder="Select annotation group..."
-            />
+        <div className="padding--medium" style={{ width: annotationGroupPanelOpen || pairwiseOpen ? "400px" : "230px", flexShrink: 0, height: "90vh", overflowY: "auto", transition: "width 0.3s" }}>
+            <button className="basic-button div--expand margin--little" style={annotationGroupPanelOpen ? { backgroundColor: HIGHLIGHT_COLOR, color: "white" } : {}}
+                onClick={() => setAnnotationGroupPanelOpen(prev => !prev)}>
+                <span>Annotation Group</span>
+            </button>
+            <PersistentCollapse isOpen={annotationGroupPanelOpen} direction="vertical" duration={0.65}>
+                <div className="padding--medium">
+                    <AnnotationGroupSelectionMenu 
+                        selected_tags={_.isString(selectedAnnotationGroupTag) ? [selectedAnnotationGroupTag] : []} 
+                        onSelection={handleAnnotationGroupSelection}
+                        showTags={true}
+                        placeholder="Select annotation group..."
+                    />
+                </div>
+            </PersistentCollapse>
 
             {selectedAnnotationGroupTag ? (
                 <div className="margin-bottom--little margin-top--medium">
@@ -243,7 +252,7 @@ export function MitomapNetwork({ }) {
                             data={enrichedNodes}
                             extraLimitNames={extraLimitNames}
                             dataName={networkProps.type}
-                            externalLabelResult={externalLabelResult}
+                            externalHoverResult={externalHoverResult}
                             keyNames={[{ xaxisName: "x", yaxisName: "y" }]}
                             isPointChart={[true]}>
                             {
@@ -251,7 +260,7 @@ export function MitomapNetwork({ }) {
                                     data, chartIdx, xaxisName, yaxisName, valid, limits,
                                     findDataInRectangle, setHoverDataInRectangle, findClosestPoint,
                                     handleStringSearch, handleSearchByDataIndex, filterDataInKeyByValue,
-                                    hoverProps, filterProps, labelProps, externalLabelProps, rerenderAxis,
+                                    hoverProps, filterProps, labelProps, externalHoverProps, rerenderAxis,
                                     triggerResetAxis, setTriggerResetAxisZoom
                                 }, didx) => {
                                 return (
@@ -300,8 +309,8 @@ export function MitomapNetwork({ }) {
                                             onAnnotationNodeClick: handleAnnotationNodeClick,
                                             onProteinNodeClick: handleProteinNodeClick,
                                             proteinTagMap: proteinTagMap,
-                                            externalLabelIndices: externalLabelProps?.externalLabelIndices,
-                                            externalLabelRerender: externalLabelProps?.externalLabelRerender
+                                            externalHoverIndices: externalHoverProps?.externalHoverIndices,
+                                            externalHoverRerender: externalHoverProps?.externalHoverRerender
                                         }} />
                                     </div>)
                                 })}
@@ -315,9 +324,11 @@ export function MitomapNetwork({ }) {
                 pathwayTag={selectedPathway.tag}
                 pathwayText={selectedPathway.text}
                 proteinTags={pathwayProteinTags}
+                proteinTagMap={proteinTagMap}
                 log2FCByTag={log2FCByTag}
                 log2FCFieldName={log2FCFieldName}
                 onClose={() => setSelectedPathway(undefined)}
+                onProteinHover={setHoveredProteinTag}
             />
         ) : null}
     </div>)
