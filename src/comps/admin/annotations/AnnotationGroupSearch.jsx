@@ -1,14 +1,20 @@
 import { useEffect, useState } from "react";
 import { api } from "@/api";
+import _ from "lodash";
 import useDebounce from "../../../hooks/useDebounce";
 import { AnnotationGroupContainer } from "./AnnotationGroupContainer";
 import { AddAnnotationGroupDialog } from "./AddAnnotationGroupDialog";
+import { UpdateKeggPathwaysDialog } from "./UpdateKeggPathwaysDialog";
+
+const ADMIN_ROLE = 4 // must match UserRolesEnum.ADMIN in the backend; updating the KEGG pathway annotations requires admin rights
 
 export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole = 0 }) {
   const [search, setSearch] = useState("");
   const debounced = useDebounce(search, 300);
   const [groups, setGroups] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [isKeggOpen, setIsKeggOpen] = useState(false);
+  const canManage = _.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= ADMIN_ROLE
 
   const { data, isSuccess, refetch } =
     api.annotations.queryAnnotations.useGetAnnotationGroupByQuery(
@@ -43,7 +49,12 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole =
         <div>
           <h3 className="margin--none-reset">Annotation Groups</h3>
         </div>
-        <div>
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          {canManage && (
+            <button className="basic-button" onClick={() => setIsKeggOpen(true)}>
+              ⟳ KEGG Pathways
+            </button>
+          )}
           <button className="basic-button" onClick={() => setIsOpen(true)}>
             + Add Group
           </button>
@@ -78,6 +89,12 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole =
       <AddAnnotationGroupDialog
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
+        onSuccess={refetch}
+      />
+
+      <UpdateKeggPathwaysDialog
+        isOpen={isKeggOpen}
+        onClose={() => setIsKeggOpen(false)}
         onSuccess={refetch}
       />
     </div>
