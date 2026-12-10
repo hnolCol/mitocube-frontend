@@ -133,6 +133,7 @@ export function Network({
     setTriggerResetAxisZoom,
     submission_tag,
     onAnnotationNodeClick,
+    onProteinNodeClick,
     proteinTagMap,
     externalLabelIndices = new Set(),
     externalLabelRerender = [],
@@ -343,8 +344,15 @@ export function Network({
                 y - rectDist[yaxisName],
                 x + rectDist[xaxisName],
                 y + rectDist[yaxisName])
-            const annotationIdx = _.find(clickedIdcs, idx => data[idx]?.type === "annotation")
-            if (_.isNumber(annotationIdx)) onAnnotationNodeClick(data[annotationIdx])
+            //findDataInRectangle returns a Set - _.find would not iterate it
+            const clickedIdcsArray = Array.from(clickedIdcs)
+            const annotationIdx = clickedIdcsArray.find(idx => data[idx]?.type === "annotation")
+            if (_.isNumber(annotationIdx)) {
+                onAnnotationNodeClick(data[annotationIdx])
+            } else if (_.isFunction(onProteinNodeClick)) {
+                const proteinIdx = clickedIdcsArray.find(idx => data[idx]?.type === "protein")
+                if (_.isNumber(proteinIdx)) onProteinNodeClick(data[proteinIdx])
+            }
         }
     }    
 
@@ -529,6 +537,7 @@ export function Network({
                         const allLabelIndices = new Set([...Array.from(labelIndices), ...Array.from(externalLabelIndices)])
                         return allLabelIndices.size > 0 ? Array.from(allLabelIndices).map(labelIndex => <ScatterLabel {...{
                         key: `${labelIndex}-${chartIdx}`,data: data, xaxisName, yaxisName, xScale, yScale, labelNames, index: labelIndex, text: labelTextByIndex(labelIndex),
+                        fontSize: 11, fill: "#3d4148", halo: true,
                         opacity: searchIndices.size === 0 ? 1 : searchIndices.has(labelIndex) ? 1 : 0.5
                     }}
                     rerenderDependency={[zoomActive.currentXDomain, zoomActive.currentYDomain, externalLabelRerender]}/>) : null
