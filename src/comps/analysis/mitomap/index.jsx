@@ -9,6 +9,7 @@ import { api } from "@/api";
 import { AnnotationGroupSelectionMenu } from "./AnnotationGroupSelection"
 import { ConditionApplicationSelection } from "../../core/base/attribute_selection/Pairwise"
 import { PersistentCollapse } from "@/comps/core/base/collapse/Collapse"
+import { Icon } from "@blueprintjs/core"
 import { HIGHLIGHT_COLOR } from "@mitocube/viz/src/colors/palette"
 import { getItemFromLocalStorage, saveInLocalStorage } from "@/services/localstorage"
 import { AnnotationMapDistribution } from "./AnnotationMapDistribution"
@@ -174,8 +175,22 @@ export function MitomapNetwork({ }) {
     }
 
     return (<div className="div--expand flex" style={{ alignContent: "flex-start" }}>
-        <div className="padding--medium" style={{ width: annotationGroupPanelOpen || pairwiseOpen ? "400px" : "230px", flexShrink: 0, height: "90vh", overflowY: "auto", transition: "width 0.3s" }}>
-            <button className="basic-button div--expand margin--little" style={annotationGroupPanelOpen ? { backgroundColor: HIGHLIGHT_COLOR, color: "white" } : {}}
+        {!annotationGroupPanelOpen && !pairwiseOpen ? (
+            <div style={{ width: 56, flexShrink: 0, display: "flex", flexDirection: "column", gap: "0.5rem", padding: "0.5rem", borderRight: "1px solid #e5e7eb" }}>
+                <button title="Annotation Group" className="basic-button" style={{ padding: "0.5rem 0", width: "100%" }}
+                    onClick={() => setAnnotationGroupPanelOpen(true)}>
+                    <Icon icon="diagram-tree" />
+                </button>
+                {selectedAnnotationGroupTag ? (
+                    <button title="Pairwise Comparison" className="basic-button" style={{ padding: "0.5rem 0", width: "100%" }}
+                        onClick={() => setPairwiseOpen(true)}>
+                        <Icon icon="comparison" />
+                    </button>
+                ) : null}
+            </div>
+        ) : (
+        <div className="padding--medium" style={{ width: "400px", flexShrink: 0, height: "90vh", overflowY: "auto" }}>
+            <button className="basic-button--small div--expand margin--little" style={annotationGroupPanelOpen ? { backgroundColor: HIGHLIGHT_COLOR, color: "white" } : {}}
                 onClick={() => setAnnotationGroupPanelOpen(prev => !prev)}>
                 <span>Annotation Group</span>
             </button>
@@ -192,7 +207,7 @@ export function MitomapNetwork({ }) {
 
             {selectedAnnotationGroupTag ? (
                 <div className="margin-bottom--little margin-top--medium">
-                    <button className="basic-button div--expand margin--little" style={pairwiseOpen ? { backgroundColor: HIGHLIGHT_COLOR, color: "white" } : {}}
+                    <button className="basic-button--small div--expand margin--little" style={pairwiseOpen ? { backgroundColor: HIGHLIGHT_COLOR, color: "white" } : {}}
                         onClick={() => setPairwiseOpen(prev => !prev)}>
                         <span>Pairwise Comparison</span>
                     </button>
@@ -237,6 +252,7 @@ export function MitomapNetwork({ }) {
                 </div>
             ) : null}
         </div>
+        )}
 
         <div className="div--expand container--scroll-y-hide-x">
             {!selectedAnnotationGroupTag ? (
