@@ -30,6 +30,7 @@ import { AnnotationGroup } from "../../base/annotations/AnnotationGroup"
 import { Annotation } from "../../base/annotations/Annotation"
 
 import { AnnotationMapDistribution } from "@/comps/analysis/mitomap/AnnotationMapDistribution"
+import { NetworkBackgroundLabels } from "./NetworkBackgroundLabels"
 
 const initZoomState = {
     active: false,
@@ -131,6 +132,10 @@ export function Network({
     triggerResetAxis,
     setTriggerResetAxisZoom,
     submission_tag,
+    onAnnotationNodeClick,
+    proteinTagMap,
+    externalLabelIndices = new Set(),
+    externalLabelRerender = [],
     activeAnnotationTag,
     activeTestParam,
     onHoverDistributionChange
@@ -332,6 +337,15 @@ export function Network({
             y - rectDist[yaxisName],
             x + rectDist[xaxisName],
             y + rectDist[yaxisName])
+        if (_.isFunction(onAnnotationNodeClick)) {
+            const clickedIdcs = findDataInRectangle(chartIdx,
+                x - rectDist[xaxisName],
+                y - rectDist[yaxisName],
+                x + rectDist[xaxisName],
+                y + rectDist[yaxisName])
+            const annotationIdx = _.find(clickedIdcs, idx => data[idx]?.type === "annotation")
+            if (_.isNumber(annotationIdx)) onAnnotationNodeClick(data[annotationIdx])
+        }
     }    
 
 
@@ -437,6 +451,9 @@ export function Network({
                         yScale,
                         rerenderDependency: _.concat(rerenderBackground, [colorName, sizeName], xScale.domain(), yScale.domain()),
                         }} /> : null}
+                {validDataInput ? <NetworkBackgroundLabels {...{
+                        data, linkIdcs, xScale, yScale, xaxisName, yaxisName,
+                    }} /> : null}
                 <g>
                     {/* Render background data points to hide link lines */}
                 {validDataInput ? <ScatterPoints {...{
@@ -501,11 +518,21 @@ export function Network({
                 </g>
                 {indicateDataSize ? <ChartTopLeftLabel {...{ margins, labelTexts: [`n=${data.length}`,colorName], textOffset: 3 }} /> : null}
                 <g>
-                    {labelIndices.size > 0 ? Array.from(labelIndices).map(labelIndex => <ScatterLabel {...{
-                        key: `${labelIndex}-${chartIdx}`,data: data, xaxisName, yaxisName, xScale, yScale, labelNames, index: labelIndex, split : data[labelIndex]["node_type"] === "feature",
+                    {(() => {
+                        const labelTextByIndex = index => {
+                            const node = data[index]
+                            if (!_.isObject(node)) return node
+                            if (node.type === "annotation") return node.text ?? node.tag
+                            if (proteinTagMap instanceof Map && proteinTagMap.has(node.tag)) return proteinTagMap.get(node.tag).text
+                            return node.tag
+                        }
+                        const allLabelIndices = new Set([...Array.from(labelIndices), ...Array.from(externalLabelIndices)])
+                        return allLabelIndices.size > 0 ? Array.from(allLabelIndices).map(labelIndex => <ScatterLabel {...{
+                        key: `${labelIndex}-${chartIdx}`,data: data, xaxisName, yaxisName, xScale, yScale, labelNames, index: labelIndex, text: labelTextByIndex(labelIndex),
                         opacity: searchIndices.size === 0 ? 1 : searchIndices.has(labelIndex) ? 1 : 0.5
                     }}
-                    rerenderDependency={[zoomActive.currentXDomain, zoomActive.currentYDomain]}/>) : null}
+                    rerenderDependency={[zoomActive.currentXDomain, zoomActive.currentYDomain, externalLabelRerender]}/>) : null
+                    })()}
                 </g>
 
                 {searchIndices.size > 0 ? <SearchIndicator {...{margins,width,searchIndices,searchString}} /> : null}
@@ -551,6 +578,8 @@ export function Network({
                                         
                                 {tooltipNames.map(tooltipName =>
                                 {
+                                    //annotation nodes show their name via the Annotation component above - the raw (random) tag is not shown
+                                    if (hoverIndexData.type === "annotation") return null
                                     if (_.has(tooltipNameIsFeatures, tooltipName) && hoverIndexData.type !== "annotation") return <ProteinGroup tag={hoverIndexData[tooltipName]} minimal={true} showFavorite={true} />
                                     if (_.has(tooltipNameIsFeature, tooltipName) && hoverIndexData.type !== "annotation") return <Protein tag={hoverIndexData[tooltipName]} minimal={true} showFavorite={false} />
                                     else if (_.has(tooltipNameIsGenotype, tooltipName)) return <Genotype tag={hoverIndexData[tooltipName]} />
