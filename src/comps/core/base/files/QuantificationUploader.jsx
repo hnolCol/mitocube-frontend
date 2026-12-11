@@ -42,9 +42,9 @@ const QUANTIFICATION_TYPES = {
             { key: "tag", label: "Protein Group Tag" },
         ],
         columnKeywords: {
-            sample_tag: ["sample_tag", "sample", "tag"],
-            value: ["value", "intensity", "amount"],
-            tag: ["protein_id", "key", "protein.id", "proteingroup", "protein", "id"],
+            sample_tag: ["sample_tag", "sample", "tag","filename"],
+            value: ["value", "intensity", "amount","logquantity", "log2quantity", "log2quantity"],
+            tag: ["protein_id", "key", "protein.id", "proteingroup", "protein", "id", "pg.proteingroups"],
         },
         parseLine: (cols, columnIndex) => {
             const value = parseQuantificationValue(cols[columnIndex.value]);
@@ -72,9 +72,9 @@ const QUANTIFICATION_TYPES = {
             { key: "protein_group_tag", label: "Protein Group Tag" },
         ],
         columnKeywords: {
-            sample_tag: ["R.FileName","sample_tag", "sample", "sample id", "sample name", "sample_tag_id"],
+            sample_tag: ["filename","sample_tag", "sample", "sample id", "sample name", "sample_tag_id"],
             peptide_tag: ["peptide", "stripped sequence", "peptide_tag", "sequence", "strippedsequence", "stripped.sequence"],
-            value: ["value", "intensity", "amount", "abundance", "quant", "quantity", "PG.Log2Quantity"],
+            value: ["value", "intensity", "amount", "abundance", "quant", "quantity", "log2quant"],
             score: ["score", "cscore", "confidence", "probability", "pep score", "psm score"],
             rt: ["rt", "retention time", "retention_time", "retentiontime", "elution time", "elution_time", "elutiontime"],
             charge: ["charge", "z", "precursor charge", "precursor_charge"],
@@ -250,9 +250,11 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
             const updated = { ...prev };
             type.requiredColumns.forEach((col) => {
                 const keywords = type.columnKeywords[col.key] || [];
+                console.log(keywords)
                 const foundIdx = headers.findIndex((header) =>
                     keywords.some((kw) => header.toLowerCase().includes(kw.toLowerCase()))
                 );
+                console.log(foundIdx, prev )
                 if (foundIdx !== -1) {
                     updated[col.key] = foundIdx;
                 }
