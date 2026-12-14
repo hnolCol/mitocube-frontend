@@ -446,7 +446,7 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
                         <div style={{ maxWidth: "min(600px,70vw)", marginLeft: "2rem" }}>
                         <Callout>
                             <p>If your sample is fractionated either by offline methods (high-pH, gel-based) or online methods (CV-FAIMS, GPF)
-                            turn fractionation on and provide the number of fractions. The run name will be of format <Code>{`<date:YYYYMMDD>_${submission.label}_..._frac-00X_<run_label>`}</Code>.</p>
+                            turn fractionation on and provide the number of fractions. The run name will be of format <Code>{`<date:YYYYMMDD>_${submission.label}_<index>_<sample_tag>_<initials>_<run_tag>_FR`}</Code>.</p>
                         </Callout>
                         </div>
                     </div>

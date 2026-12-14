@@ -12,7 +12,7 @@ export function constructSampleNames({ submission_tag, sampleNumber, referenceID
         let sampleReferenceID = _.isArray(referenceIDs) && _.isString(referenceIDs[idx]) ? referenceIDs[idx] : ""
 
                 
-        let sampleName = `${date}_${submission_tag}_${sampleReferenceID}_${sampleNumber}`.replaceAll(" ", "").replaceAll("__", "_")
+        let sampleName = `${date}_${submission_tag}_${sampleNumber}_${sampleReferenceID}`.replaceAll(" ", "").replaceAll("__", "_")
   
         if (sampleName.endsWith("_"))
             sampleName = sampleName.slice(0,-1)
