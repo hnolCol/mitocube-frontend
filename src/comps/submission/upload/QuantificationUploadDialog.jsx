@@ -38,14 +38,16 @@ const plainButtonUploadStyle = {
  * Compact quick access bar buttons for curators and admins to upload quantification
  * data to a submission and to recalculate the submission statistics. The upload
  * button opens a dialog with protein/precursor type selection; the recalculate
- * button is only enabled while the statistics are outdated. Both render nothing
+ * button is enabled while the statistics are outdated and, for curators and
+ * admins, also when they are up to date. Both render nothing
  * if the user has no upload permission for the submission.
  *
  * @param {Object} props
  * @param {string} props.submission_tag - The submission tag.
+ * @param {Number|String} [props.userRole] - The role of the current user. Curators and admins can recalculate up-to-date statistics.
  * @returns {JSX.Element|null}
  */
-export function QuantificationActions({ submission_tag }) {
+export function QuantificationActions({ submission_tag, userRole }) {
     const { data: permissions, isSuccess } = api.submissions.permissions.useGetSubmissionPermissionsByTag(
         { tag: submission_tag },
         { staleTime: 60000 }
@@ -55,7 +57,7 @@ export function QuantificationActions({ submission_tag }) {
     return (
         <>
             <QuantificationUploadButton submission_tag={submission_tag} />
-            <RecalculateStatisticsButton submission_tag={submission_tag} />
+            <RecalculateStatisticsButton submission_tag={submission_tag} userRole={userRole} />
         </>
     );
 }
@@ -142,8 +144,11 @@ function QuantificationUploadButton({ submission_tag }) {
     );
 }
 
-function RecalculateStatisticsButton({ submission_tag }) {
+const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend
+
+function RecalculateStatisticsButton({ submission_tag, userRole }) {
     const queryClient = useQueryClient();
+    const isAtLeastCurator = _.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= CURATOR_ROLE;
     const { data: isOutdated, isLoading: isOutdatedLoading } = api.submissions.quantifications.useGetStatsOutdated(
         { tag: submission_tag },
         { enabled: _.isString(submission_tag) }
@@ -159,10 +164,11 @@ function RecalculateStatisticsButton({ submission_tag }) {
         <TooltipButton
             icon="refresh"
             loading={isPending}
-            disabled={isPending || isOutdatedLoading || !isOutdated}
+            disabled={isPending || isOutdatedLoading || (!isOutdated && !isAtLeastCurator)}
             content={isPending ? "Recalculating statistics ..."
                 : isOutdated ? "Statistics are outdated. Click to recalculate."
-                    : "Statistics are up to date"}
+                    : isAtLeastCurator ? "Statistics are up to date. Click to recalculate."
+                        : "Statistics are up to date"}
             onClick={() => recalculate({ tag: submission_tag })}
         />
     );

@@ -47,7 +47,7 @@ export function QuickAccessBar({ submission_tag, userRole, user_tag }) {
             
             <RequestConsortiumShareButton submission_tag={submission_tag} user_tag={user_tag} userRole={userRole} />
             <RequestDepositionButton submission_tag={submission_tag} />
-            <SubmissionUpload {...{ submission_tag }} /> 
+            <SubmissionUpload {...{ submission_tag, userRole }} /> 
             
         </div>
             <div className="font-size--smallest">{msg}</div>
