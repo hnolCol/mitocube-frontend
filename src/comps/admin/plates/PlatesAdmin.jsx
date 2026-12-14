@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import _ from "lodash"
 import { api } from "@/api"
-import { Alert, Callout, InputGroup, MenuItem } from "@blueprintjs/core"
+import { Alert, Callout, MenuItem } from "@blueprintjs/core"
 import { MultiSelect } from "@blueprintjs/select"
 import useDebounce from "../../../hooks/useDebounce"
 import { PlateColorDot, getPlateColor } from "@/comps/core/plates/PlateColorDot"
@@ -43,6 +43,7 @@ function PlateTraitFilter({ selectedTraitTags = [], onSelect }) {
     const filteredItems = query.length === 0 ? items : items.filter(item => item.label.toLowerCase().includes(query.toLowerCase()))
 
     return <MultiSelect
+        fill={true}
         items={filteredItems}
         itemsEqual="trait_tag"
         itemRenderer={(item, { handleClick, modifiers }) => (
@@ -200,37 +201,32 @@ export function PlatesAdmin({ userRole }) {
                 {isCurator ? (
                     <div className="flex flex-column gap--medium-small margin-bottom--medium">
                         <div className="flex center-items gap--medium" style={{ flexWrap: "wrap" }}>
-                            <InputGroup
-                                leftIcon="search"
+                            <input
+                                className="text-input"
+                                type="text"
                                 placeholder="Search plates: name, creator, submission, runlist ..."
                                 value={searchText}
                                 onChange={(e) => setSearchText(e.target.value)}
                                 style={{ minWidth: "min(420px, 90vw)" }}
-                                rightElement={hasActiveFilters
-                                    ? <button className="basic-button--small" onClick={() => {
-                                        setSearchText(""); setCreatorUserTags([]); setSelectedTraitTags([])
-                                        setQuickDate("all"); setStartDate(""); setEndDate(""); setSubmissionTag(null)
-                                    }}>Clear</button>
-                                    : undefined}
                             />
-                            <UserInput
-                                label="Creator"
-                                selected_users={creatorUserTags}
-                                onUserSelect={(callbackKey, user_tag) => setCreatorUserTags(prev =>
-                                    prev.includes(user_tag) ? prev.filter(tag => tag !== user_tag) : [user_tag])}
-                                showLabel={false}
-                                showIsRequired={false}
-                                matchTargetWidth={false}
-                            />
-                        </div>
-                        <div className="flex center-items gap--medium" style={{ flexWrap: "wrap" }}>
-                            <span className="font-size--small text--muted">Attributes:</span>
-                            <div style={{ minWidth: "min(360px, 90vw)" }}>
-                                <PlateTraitFilter
-                                    selectedTraitTags={selectedTraitTags}
-                                    onSelect={(trait_tags) => setSelectedTraitTags(trait_tags)}
+                            <div style={{ width: "min(420px, 90vw)" }}>
+                                <UserInput
+                                    label="Creator"
+                                    selected_users={creatorUserTags}
+                                    onUserSelect={(callbackKey, user_tag) => setCreatorUserTags(prev =>
+                                        prev.includes(user_tag) ? prev.filter(tag => tag !== user_tag) : [user_tag])}
+                                    showLabel={false}
+                                    showIsRequired={false}
+                                    matchTargetWidth={false}
+                                    placeholder="Find plates by users"
                                 />
                             </div>
+                        </div>
+                        <div className="flex center-items gap--medium" style={{ width: "100%" }}>
+                            <PlateTraitFilter
+                                selectedTraitTags={selectedTraitTags}
+                                onSelect={(trait_tags) => setSelectedTraitTags(trait_tags)}
+                            />
                         </div>
                         <div className="flex center-items gap--medium" style={{ flexWrap: "wrap" }}>
                             <span className="font-size--small text--muted">Created:</span>
@@ -252,6 +248,17 @@ export function PlatesAdmin({ userRole }) {
                                 </span>
                             ) : null}
                         </div>
+                        {hasActiveFilters ? (
+                            <button
+                                className="basic-button--small font-color--error"
+                                onClick={() => {
+                                    setSearchText(""); setCreatorUserTags([]); setSelectedTraitTags([])
+                                    setQuickDate("all"); setStartDate(""); setEndDate(""); setSubmissionTag(null)
+                                }}
+                            >
+                                Reset filters
+                            </button>
+                        ) : null}
                     </div>
                 ) : (
                     <div className="flex center-items gap--medium margin-bottom--medium" style={{ flexWrap: "wrap" }}>
