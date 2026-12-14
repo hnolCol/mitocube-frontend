@@ -1,9 +1,12 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import _ from "lodash"
 import { api } from "@/api"
-import { Alert, Callout } from "@blueprintjs/core"
+import { Alert, Callout, InputGroup, MenuItem } from "@blueprintjs/core"
+import { MultiSelect } from "@blueprintjs/select"
+import useDebounce from "../../../hooks/useDebounce"
 import { PlateColorDot, getPlateColor } from "@/comps/core/plates/PlateColorDot"
 import { SubmissionInput } from "@/comps/core/input/api/SubmissionInput"
+import { UserInput } from "@/comps/core/input/api/UserInput"
 import { SubmissionTitle } from "@/comps/submission/view/SubmissionTitle"
 import { CreatedAt } from "../../core/metrics/CreatedAt"
 import { AddButton } from "@/comps/core/base/buttons/AddButton"
@@ -11,6 +14,62 @@ import { PlateCreateDialog } from "./PlateCreateDialog"
 import { PlatePrintButton } from "./PlatePrintButton"
 
 const dash = <span className="text--muted">–</span>
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// quick date range presets for the plate search
+const QUICK_DATE_FILTERS = [
+    { key: "all", text: "All time" },
+    { key: "20d", text: "Last 20 days" },
+    { key: "1y", text: "Last year" },
+    { key: "custom", text: "Custom range" }
+]
+
+/**
+ * Searchable multi select over the storage attributes/traits that are used by at least one plate,
+ * ordered by attribute. Selecting a trait filters the plate search to plates having that trait.
+ */
+function PlateTraitFilter({ selectedTraitTags = [], onSelect }) {
+
+    const [query, setQuery] = useState("")
+    const { data: options } = api.plates.plates.useGetPlateSearchOptions()
+
+    const items = useMemo(() => (_.isArray(options) ? options : [])
+        .flatMap(attribute => (attribute.traits || []).map(trait => ({
+            trait_tag: trait.tag,
+            label: `${attribute.text}: ${trait.text}`
+        }))), [options])
+
+    const filteredItems = query.length === 0 ? items : items.filter(item => item.label.toLowerCase().includes(query.toLowerCase()))
+
+    return <MultiSelect
+        items={filteredItems}
+        itemsEqual="trait_tag"
+        itemRenderer={(item, { handleClick, modifiers }) => (
+            <MenuItem
+                key={item.trait_tag}
+                icon={selectedTraitTags.includes(item.trait_tag) ? "tick" : "blank"}
+                text={item.label}
+                onClick={handleClick}
+                active={modifiers.active}
+            />
+        )}
+        tagRenderer={(item) => item.label}
+        selectedItems={items.filter(item => selectedTraitTags.includes(item.trait_tag))}
+        onItemSelect={(item) => onSelect(selectedTraitTags.includes(item.trait_tag)
+            ? selectedTraitTags.filter(tag => tag !== item.trait_tag)
+            : [...selectedTraitTags, item.trait_tag])}
+        onRemove={(item) => onSelect(selectedTraitTags.filter(tag => tag !== (item.trait_tag ?? item)))}
+        query={query}
+        onQueryChange={setQuery}
+        resetOnSelect={true}
+        popoverProps={{ minimal: true, matchTargetWidth: false }}
+        tagInputProps={{
+            placeholder: "Filter by attribute ...",
+            tagProps: { minimal: true }
+        }}
+    />
+}
 
 // a runlist can be measured with multiple instruments (e.g. LC system + mass spectrometer)
 const instrumentsText = (rl) => (rl.instruments || []).map(i => i.text).filter(Boolean).join(" · ") || null
@@ -30,19 +89,59 @@ export function PlatesAdmin({ userRole }) {
     const [warning, setWarning] = useState(null)
     const [submissionTag, setSubmissionTag] = useState(null)
 
+    // plate search state (curators only, the search endpoint is restricted)
+    const [searchText, setSearchText] = useState("")
+    const [creatorUserTags, setCreatorUserTags] = useState([])
+    const [selectedTraitTags, setSelectedTraitTags] = useState([])
+    const [quickDate, setQuickDate] = useState("all")
+    const [startDate, setStartDate] = useState("")
+    const [endDate, setEndDate] = useState("")
+    const [limit, setLimit] = useState(50)
+    const debouncedSearchText = useDebounce(searchText, 300)
+
     const { data: plates, isLoading, isError, error, refetch } = api.plates.plates.useGetPlates()
 
-    const { data: platesBySubmission, isLoading: bySubmissionLoading, isError: bySubmissionIsError, error: bySubmissionError } =
-        api.plates.plates.useGetPlatesBySubmission({ tag: submissionTag }, { enabled: !!submissionTag })
+    // created_at range from the quick filters (recomputed only when the filter inputs change)
+    const [createdAfter, createdBefore] = useMemo(() => {
+        if (quickDate === "20d") return [Date.now() - 20 * DAY_MS, null]
+        if (quickDate === "1y") return [Date.now() - 365 * DAY_MS, null]
+        if (quickDate === "custom") {
+            const after = startDate ? new Date(startDate).getTime() : null
+            const before = endDate ? new Date(endDate).getTime() + DAY_MS - 1 : null   // inclusive end of day
+            return [after, before]
+        }
+        return [null, null]
+    }, [quickDate, startDate, endDate])
 
-    // while a submission is selected, only the plates that contain it are shown
-    const shownPlates = submissionTag ? platesBySubmission : plates
-    const shownPlatesLoading = submissionTag ? bySubmissionLoading : isLoading
-    const shownPlatesIsError = submissionTag ? bySubmissionIsError : isError
-    const shownPlatesError = submissionTag ? bySubmissionError : error
+    const searchParams = {
+        search: debouncedSearchText.trim() || undefined,
+        user_tag: creatorUserTags[0],
+        submission_tag: submissionTag || undefined,
+        trait_tags: selectedTraitTags.length > 0 ? selectedTraitTags : undefined,
+        created_after: createdAfter,
+        created_before: createdBefore,
+        limit,
+        offset: 0
+    }
+
+    const { data: searchedPlates, isLoading: searchLoading, isError: searchIsError, error: searchError, refetch: refetchSearch } =
+        api.plates.plates.useSearchPlates(searchParams, { enabled: isCurator })
+
+    const hasActiveFilters = !!(searchParams.search || searchParams.user_tag || searchParams.trait_tags
+        || createdAfter || createdBefore || submissionTag)
+
+    const { data: platesBySubmission, isLoading: bySubmissionLoading, isError: bySubmissionIsError, error: bySubmissionError } =
+        api.plates.plates.useGetPlatesBySubmission({ tag: submissionTag }, { enabled: !isCurator && !!submissionTag })
+
+    // curators search via the q endpoint (which also filters by submission), everyone else via the plain list
+    const shownPlates = isCurator ? searchedPlates : submissionTag ? platesBySubmission : plates
+    const shownPlatesLoading = isCurator ? searchLoading : submissionTag ? bySubmissionLoading : isLoading
+    const shownPlatesIsError = isCurator ? searchIsError : submissionTag ? bySubmissionIsError : isError
+    const shownPlatesError = isCurator ? searchError : submissionTag ? bySubmissionError : error
+    const refetchPlates = isCurator ? refetchSearch : refetch
 
     const { mutate: deletePlate, isError: deleteIsError, error: deleteError } =
-        api.plates.plates.useDeletePlate({ onSuccess: () => refetch() })
+        api.plates.plates.useDeletePlate({ onSuccess: () => refetchPlates() })
 
     const handleDelete = (plate) => {
         setDeleteTarget(null)
@@ -93,21 +192,79 @@ export function PlatesAdmin({ userRole }) {
                         onCreated={() => {
                             setDialogOpen(false)
                             setAlertProps({ isOpen: true })
-                            refetch()
+                            refetchPlates()
                         }}
                     />
                     <AddButton onSelect={() => setDialogOpen(true)} disabled={!isCurator} />
                 </div>
-                <div className="flex center-items gap--medium margin-bottom--medium" style={{ flexWrap: "wrap" }}>
-                    <SubmissionInput
-                        selected_submission_tags={submissionTag ? [submissionTag] : []}
-                        onSelect={(tag) => setSubmissionTag(tag || null)}
-                        minimal={true}
-                    />
-                    {submissionTag
-                        ? <button className="basic-button--small" onClick={() => setSubmissionTag(null)}>Show all plates</button>
-                        : null}
-                </div>
+                {isCurator ? (
+                    <div className="flex flex-column gap--medium-small margin-bottom--medium">
+                        <div className="flex center-items gap--medium" style={{ flexWrap: "wrap" }}>
+                            <InputGroup
+                                leftIcon="search"
+                                placeholder="Search plates: name, creator, submission, runlist ..."
+                                value={searchText}
+                                onChange={(e) => setSearchText(e.target.value)}
+                                style={{ minWidth: "min(420px, 90vw)" }}
+                                rightElement={hasActiveFilters
+                                    ? <button className="basic-button--small" onClick={() => {
+                                        setSearchText(""); setCreatorUserTags([]); setSelectedTraitTags([])
+                                        setQuickDate("all"); setStartDate(""); setEndDate(""); setSubmissionTag(null)
+                                    }}>Clear</button>
+                                    : undefined}
+                            />
+                            <UserInput
+                                label="Creator"
+                                selected_users={creatorUserTags}
+                                onUserSelect={(callbackKey, user_tag) => setCreatorUserTags(prev =>
+                                    prev.includes(user_tag) ? prev.filter(tag => tag !== user_tag) : [user_tag])}
+                                showLabel={false}
+                                showIsRequired={false}
+                                matchTargetWidth={false}
+                            />
+                        </div>
+                        <div className="flex center-items gap--medium" style={{ flexWrap: "wrap" }}>
+                            <span className="font-size--small text--muted">Attributes:</span>
+                            <div style={{ minWidth: "min(360px, 90vw)" }}>
+                                <PlateTraitFilter
+                                    selectedTraitTags={selectedTraitTags}
+                                    onSelect={(trait_tags) => setSelectedTraitTags(trait_tags)}
+                                />
+                            </div>
+                        </div>
+                        <div className="flex center-items gap--medium" style={{ flexWrap: "wrap" }}>
+                            <span className="font-size--small text--muted">Created:</span>
+                            {QUICK_DATE_FILTERS.map(filter => (
+                                <button
+                                    key={filter.key}
+                                    className="basic-button--small"
+                                    style={quickDate === filter.key ? { fontWeight: "bold" } : undefined}
+                                    onClick={() => setQuickDate(filter.key)}
+                                >
+                                    {filter.text}
+                                </button>
+                            ))}
+                            {quickDate === "custom" ? (
+                                <span className="flex center-items gap--small font-size--small">
+                                    <input type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)} />
+                                    <span>→</span>
+                                    <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} />
+                                </span>
+                            ) : null}
+                        </div>
+                    </div>
+                ) : (
+                    <div className="flex center-items gap--medium margin-bottom--medium" style={{ flexWrap: "wrap" }}>
+                        <SubmissionInput
+                            selected_submission_tags={submissionTag ? [submissionTag] : []}
+                            onSelect={(tag) => setSubmissionTag(tag || null)}
+                            minimal={true}
+                        />
+                        {submissionTag
+                            ? <button className="basic-button--small" onClick={() => setSubmissionTag(null)}>Show all plates</button>
+                            : null}
+                    </div>
+                )}
                 {submissionTag ? (
                     <Callout className="margin-bottom--medium" intent="primary" icon="locate">
                         <div className="flex center-items justify-space-between">
@@ -133,7 +290,7 @@ export function PlatesAdmin({ userRole }) {
                 {shownPlatesLoading ? <div>Loading...</div> : null}
                 <div className="div--expand padding--medium">
                     {!shownPlatesLoading && !shownPlatesIsError && (_.isArray(shownPlates) ? shownPlates.length : 0) === 0
-                        ? <p className="text--muted">{submissionTag ? "This submission was not measured on any plate yet." : "No plates yet. Create one to get started."}</p>
+                        ? <p className="text--muted">{hasActiveFilters ? "No plates match the current filters." : submissionTag ? "This submission was not measured on any plate yet." : "No plates yet. Create one to get started."}</p>
                         : null}
                     <div style={{ maxHeight: "70vh", overflowY: "scroll", paddingBottom: "3rem", paddingRight: "0.5rem" }} className="flex flex-column">
                         {_.isArray(shownPlates) ? shownPlates.map(plate => (
@@ -145,6 +302,11 @@ export function PlatesAdmin({ userRole }) {
                                 isCurator={isCurator}
                             />
                         )) : null}
+                        {isCurator && _.isArray(shownPlates) && shownPlates.length >= limit ? (
+                            <button className="basic-button--small margin-top--medium" onClick={() => setLimit(prev => prev + 50)}>
+                                Show more ({shownPlates.length} shown)
+                            </button>
+                        ) : null}
                     </div>
                 </div>
             </div>
