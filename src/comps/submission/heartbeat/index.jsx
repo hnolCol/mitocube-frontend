@@ -661,3 +661,4 @@ function SubmissionHeartbeat({ userRole = 0 }) {
         </div>
     );
 }
+export default SubmissionHeartbeat;
