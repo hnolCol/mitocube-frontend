@@ -1,5 +1,5 @@
-import { Button, Callout, Dialog, DialogBody, DialogFooter, FormGroup, InputGroup, TextArea } from "@blueprintjs/core"
-import { useEffect, useState } from "react"
+import { Button, Callout, Dialog, DialogBody, DialogFooter, FormGroup, Icon, InputGroup, Tag, TextArea } from "@blueprintjs/core"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { api } from "@/api"
 import APIError from "../../core/error/APIerror"
 import Loading from "../../core/base/loading"
@@ -56,6 +56,9 @@ export function PlateCreateDialog({ isOpen, onClose, onCreated }) {
 
     const { data: options, isLoading: optionsLoading, isError: optionsIsError, error: optionsError } =
         api.plates.plates.useGetPlateOptions({ enabled: isOpen })
+
+    const { data: existingPlates } = api.plates.plates.useGetPlates({ enabled: isOpen })
+    const existingPlateNames = useMemo(() => _.map(existingPlates, "name").filter(_.isString), [existingPlates])
 
     const attributes = options?.attributes || []
     const formatAttributes = attributes.filter(a => a.is_format)
@@ -134,29 +137,32 @@ export function PlateCreateDialog({ isOpen, onClose, onCreated }) {
         .flatMap(a => a.traits.map(t => ({ ...t, attribute_tag: a.tag })))
         .find(t => trait_tags[t.attribute_tag] === t.tag) || null
 
+    // no default preselection of a container format: the format attribute can be a child of the
+    // container type in the hierarchical attribute tree, so it must be selected explicitly there
 
-    // preselect 96 wells (or the first format) when the options are loaded
-    useEffect(() => {
-        if (isOpen && formatAttributes.length > 0) {
-            const formatAttribute = formatAttributes[0]
-            const preferred = formatAttribute.traits.find(t => t.rows * t.columns === 96) || formatAttribute.traits[0]
-            if (preferred && !trait_tags[formatAttribute.tag]) {
-                handleTraitSelectionHierarchy([
-                    { type: "attribute", tag: formatAttribute.tag },
-                    { type: "trait", tag: preferred.tag, id: PLATE_REFERENCE_ID }
-                ])
-            }
-        }
-    }, [isOpen, options])
+    // name uniqueness feedback against the existing plates
+    const trimmedName = plate.name.trim()
+    const nameQuery = trimmedName.toLowerCase()
+    const isNameTaken = trimmedName.length > 0 && existingPlateNames.some(n => n.toLowerCase() === nameQuery)
+    const namePrefixMatches = trimmedName.length > 0
+        ? existingPlateNames.filter(n => n.toLowerCase() !== nameQuery && n.toLowerCase().startsWith(nameQuery))
+        : []
+    const nameIntent = trimmedName.length === 0 ? "none" : isNameTaken ? "danger" : "success"
 
     const { data: suggestedName, refetch: refetchName } = api.plates.plates.useGetNextPlateName(
         { rows: selectedFormatTrait?.rows, columns: selectedFormatTrait?.columns },
         { enabled: isOpen && !!selectedFormatTrait?.rows && !!selectedFormatTrait?.columns }
     )
 
-    // fill in the suggested name when the format changes
+    // fill in the suggested name when the format changes, but never overwrite a user-typed name
+    const lastSuggestedName = useRef(undefined)
     useEffect(() => {
-        if (isOpen && suggestedName) setPlate(prevValues => ({ ...prevValues, name: suggestedName }))
+        if (isOpen && suggestedName) {
+            setPlate(prevValues => _.isString(lastSuggestedName.current) && prevValues.name !== lastSuggestedName.current
+                ? prevValues
+                : { ...prevValues, name: suggestedName })
+            lastSuggestedName.current = suggestedName
+        }
     }, [suggestedName, isOpen])
 
     const { mutate: postPlate, isLoading, isError, error, reset } = api.plates.plates.usePostPlate({
@@ -167,13 +173,14 @@ export function PlateCreateDialog({ isOpen, onClose, onCreated }) {
         }
     })
 
-    const isFormValid = plate.name.trim().length > 0 && !!selectedFormatTrait?.rows && !!selectedFormatTrait?.columns
+    const isFormValid = plate.name.trim().length > 0 && !isNameTaken && !!selectedFormatTrait?.rows && !!selectedFormatTrait?.columns
         && missingMandatoryAttributes.length === 0
 
     const handleChange = (key, value) => setPlate(prev => ({ ...prev, [key]: value }))
 
     const handleClose = () => {
         setPlate(initPlate)
+        lastSuggestedName.current = undefined
         reset()
         onClose()
     }
@@ -190,7 +197,7 @@ export function PlateCreateDialog({ isOpen, onClose, onCreated }) {
     }
 
     return (
-        <Dialog isOpen={isOpen} onClose={handleClose} title="Create Plate" style={{ minWidth: "min(650px,95vw)" }}>
+        <Dialog isOpen={isOpen} onClose={handleClose} title="Create Plate" style={{ minWidth: "min(650px,95vw)", width: "min(1000px, 95vw)" }}>
             <DialogBody>
                 {optionsLoading ? <Loading /> : optionsIsError ? <APIError error={optionsError} /> : (
                     <>
@@ -201,13 +208,44 @@ export function PlateCreateDialog({ isOpen, onClose, onCreated }) {
                             </Callout>
                         )}
 
+                        {isOpen && formatAttributes.length > 0 && !selectedFormatTrait && (
+                            <Callout className="margin-bottom--medium" intent="warning">
+                                Select a container format ({formatAttributes.map(a => a.text).join(", ")}) — it may be a child of the
+                                selected container type in the additional attributes below. A plate cannot be created without a container format.
+                            </Callout>
+                        )}
+
                         <FormGroup label="Name" labelFor="plate-name" labelInfo="(required)" helperText="Write this name on the plate label. Must be unique.">
                             <InputGroup
                                 id="plate-name"
                                 value={plate.name}
                                 maxLength={50}
+                                intent={nameIntent === "none" ? undefined : nameIntent}
                                 onChange={(e) => handleChange("name", e.target.value)}
                             />
+                            <div style={{ height: "5.5rem", overflowY: "auto", marginTop: "0.25rem", fontSize: "0.85rem" }}>
+                                {trimmedName.length > 0 && (
+                                    isNameTaken ? (
+                                        <div style={{ color: "#c23030" }}>
+                                            <Icon icon="cross" iconSize={12} /> <strong>{trimmedName}</strong> already exists. Choose a different name.
+                                        </div>
+                                    ) : (
+                                        <div style={{ color: "#1c6b3c" }}>
+                                            <Icon icon="tick" iconSize={12} /> <strong>{trimmedName}</strong> is unique.
+                                        </div>
+                                    )
+                                )}
+                                {namePrefixMatches.length > 0 && (
+                                    <div className="margin-top--little">
+                                        <span style={{ color: "#5f6b7c" }}>Similar existing plates:</span>{" "}
+                                        {namePrefixMatches.slice(0, 20).map(match => (
+                                            <Tag key={match} minimal={true} intent="warning" style={{ marginRight: "0.25rem" }}>
+                                                {match}
+                                            </Tag>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
                         </FormGroup>
 
                         <FormGroup label="Location" labelFor="plate-location" labelInfo="(optional)">
