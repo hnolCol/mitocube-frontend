@@ -1,5 +1,6 @@
 import { Button, Callout, Dialog, DialogBody, DialogFooter, FormGroup, Icon, InputGroup, Tag, TextArea } from "@blueprintjs/core"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import useDebounce from "../../../hooks/useDebounce"
 import { api } from "@/api"
 import APIError from "../../core/error/APIerror"
 import Loading from "../../core/base/loading"
@@ -56,9 +57,6 @@ export function PlateCreateDialog({ isOpen, onClose, onCreated }) {
 
     const { data: options, isLoading: optionsLoading, isError: optionsIsError, error: optionsError } =
         api.plates.plates.useGetPlateOptions({ enabled: isOpen })
-
-    const { data: existingPlates } = api.plates.plates.useGetPlates({ enabled: isOpen })
-    const existingPlateNames = useMemo(() => _.map(existingPlates, "name").filter(_.isString), [existingPlates])
 
     const attributes = options?.attributes || []
     const formatAttributes = attributes.filter(a => a.is_format)
@@ -140,12 +138,18 @@ export function PlateCreateDialog({ isOpen, onClose, onCreated }) {
     // no default preselection of a container format: the format attribute can be a child of the
     // container type in the hierarchical attribute tree, so it must be selected explicitly there
 
-    // name uniqueness feedback against the existing plates
+    // name uniqueness feedback against the existing plates (debounced, curator-only endpoints)
     const trimmedName = plate.name.trim()
-    const nameQuery = trimmedName.toLowerCase()
-    const isNameTaken = trimmedName.length > 0 && existingPlateNames.some(n => n.toLowerCase() === nameQuery)
-    const namePrefixMatches = trimmedName.length > 0
-        ? existingPlateNames.filter(n => n.toLowerCase() !== nameQuery && n.toLowerCase().startsWith(nameQuery))
+    const debouncedName = useDebounce(trimmedName, 300)
+    const { data: nameExists } = api.plates.plates.useGetPlateNameExists(
+        { name: debouncedName }, { enabled: isOpen && debouncedName.length > 0 })
+    const { data: similarPlates } = api.plates.plates.useSearchPlates(
+        { search: debouncedName, limit: 10 }, { enabled: isOpen && debouncedName.length > 0 })
+    const isNameTaken = trimmedName.length > 0 && debouncedName === trimmedName && !!nameExists?.exists
+    const namePrefixMatches = trimmedName.length > 0 && debouncedName === trimmedName
+        ? (similarPlates || [])
+            .map(p => p.name)
+            .filter(n => _.isString(n) && n.toLowerCase() !== trimmedName.toLowerCase())
         : []
     const nameIntent = trimmedName.length === 0 ? "none" : isNameTaken ? "danger" : "success"
 
