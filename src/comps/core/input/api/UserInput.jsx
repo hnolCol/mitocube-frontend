@@ -57,7 +57,7 @@ export function UserMenuItem({ tag, handleClick, handleFocus, modifiers, selecte
  * @param {String[]} props.selected_users
  * @returns 
  */
-export function UserInput({selected_users = [], onUserSelect, isRequired = true, helperText = "", inline = false, showLabel = true, callbackKey = "", disabled = false, label = "Collaborators", showIsRequired = false, matchTargetWidth = true, limit  = 20, current_user_tag = undefined}) {
+export function UserInput({selected_users = [], onUserSelect, isRequired = true, helperText = "", inline = false, showLabel = true, callbackKey = "", disabled = false, label = "Collaborators", showIsRequired = false, matchTargetWidth = true, limit  = 20, current_user_tag = undefined, placeholder = "Find a colleague ..."}) {
     const [queryString,setQueryString] = useState("")
     const debouncedString = useDebounce(queryString, 200)
     const [groupCuratorTags, setGroupCuratorTags] = useState([])
@@ -132,7 +132,7 @@ export function UserInput({selected_users = [], onUserSelect, isRequired = true,
                 rightElement : <Button icon="blank" minimal={true} loading={isLoading || isFetching} intent="primary" />,
                 inputProps : {intent : "primary"},
                 tagProps: { minimal: true },
-                placeholder : "Find a colleague ..."
+                placeholder : placeholder
             }}
             
             />
