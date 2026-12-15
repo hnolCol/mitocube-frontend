@@ -23,7 +23,6 @@ ScatterDataSelection.propTypes = {
     elementTypes: PropType.arrayOf(PropType.oneOf(["svg", "data"])),
     fileNames: PropType.arrayOf(PropType.string),
     onAnnotationSelect: PropType.func,
-    setSelection: PropType.func.isRequired,
     chartIdx: PropType.number,
     colorAndSizeKeyNames: PropType.arrayOf(PropType.string),
     setTriggerResetAxisZoom: PropType.func,
