@@ -1,6 +1,6 @@
 import { Tab, Tabs } from "@blueprintjs/core"
 import { useState, useMemo, useEffect } from "react"
-import { useOutletContext } from "react-router"
+import { useOutletContext, Link } from "react-router"
 import { api } from "@/api"
 import _ from "lodash"
 // the runlist can be measured with multiple instruments (e.g. LC system + mass spectrometer)
@@ -10,6 +10,7 @@ import APIError from "../../core/error/APIerror"
 import Loading from "../../core/base/loading"
 import { WellPosition } from "../../core/plate/wellplate"
 import { RunlistCreatorDialog } from "@/comps/submission/view/dialogs/RunlistDialog"
+import { PlatePrintButton } from "@/comps/admin/plates/PlatePrintButton"
 import { objectToKeyValueString, arrayObjectsToString, downloadTxtFile  } from "@/services/downloads/txt"
 import { CreatedAt } from "../../core/metrics/CreatedAt"
 
@@ -55,6 +56,9 @@ function Runlist() {
     const [selectedRlTag, setSelectedRlTag] = useState(null)
 
     const canCreateRunlist = _.isFinite(_.toNumber(authenticationStatus?.role)) && _.toNumber(authenticationStatus?.role) >= CURATOR_ROLE
+
+    const { data: plates } = api.plates.plates.useGetPlates()
+    const plateByTag = useMemo(() => _.keyBy(plates, "tag"), [plates])
 
     const { data: runlists, isLoading, isFetching, isSuccess, isError, error, refetch } =
         api.submissions.runlist.useGetRunlists({ tag: submission_tag })
@@ -262,16 +266,29 @@ function Runlist() {
                                     overflowY: 'auto',
                                     paddingRight: '0.5rem'
                                 }}>
-                                    {plateGroups.map(group => (
+                                    {plateGroups.map(group => {
+                                        const plate = group.plate_tag ? plateByTag?.[group.plate_tag] : null
+                                        return (
                                         <div key={`plate-${group.plate_index}`}>
-                                            <h4 className="margin-top--medium margin-bottom--little" style={{ fontSize: "0.9rem" }}>
+                                            <h4 className="margin-top--medium margin-bottom--little flex center-items" style={{ fontSize: "0.9rem", gap: "0.5rem" }}>
                                                 Plate {group.plate_index + 1}
                                                 {group.plate_name ? ` : ${group.plate_name}` : group.plate_tag ? ` : ${group.plate_tag}` : ""}
+                                                {group.plate_tag ? (
+                                                    <Link
+                                                        to={`/admin/plates?plate=${group.plate_tag}`}
+                                                        className="basic-button--small"
+                                                        title="View this plate in the plate admin"
+                                                    >
+                                                        View plate
+                                                    </Link>
+                                                ) : null}
+                                                {canCreateRunlist && plate ? <PlatePrintButton plate={plate} /> : null}
                                                 <span className="text--muted font-weight--normal font-size--small">{` (${group.runs.length} runs)`}</span>
                                             </h4>
                                             {group.runs.map(run => <Run key={run.name} run={run} />)}
                                         </div>
-                                    ))}
+                                        )
+                                    })}
                                 </div>
                             </div>
                         )}

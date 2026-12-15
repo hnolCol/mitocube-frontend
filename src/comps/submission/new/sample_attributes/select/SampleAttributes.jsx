@@ -3,6 +3,7 @@ import PropTypes from "prop-types"
 import { Column, Table2, ColumnHeaderCell, SelectionModes, Cell,} from "@blueprintjs/table"
 import { Menu, MenuItem, Tag, Button, MenuDivider, Popover } from "@blueprintjs/core"
 import { memo, useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query"
 import _ from "lodash"
 
 import { ReplicateMenu } from "./menu/ReplicateMenu"
@@ -87,6 +88,13 @@ const CELL_BASE_PX = 8
 const GENOTYPE_TAG_PX = 90
 const GENOTYPE_ROW_PX = 26
 
+// The rendered cells (TraitWithValueInput / TraitChildSelection) mount an item for EVERY
+// selectable child attribute of a selected trait - also for the ones not selected yet - so the
+// estimator must count them too. Their list and properties come from the same react-query
+// cache entries the cells fetch (stable keys, staleTime Infinity): the estimator reads them
+// via the queryClient and recomputes when the cache changes (see attributeMeta below).
+const ATTRIBUTE_META_QUERY_KEYS = new Set(["getAttribute", "getAttributeChildren", "traitCountByAttributeTag", "getRequiredTraits", "getRequiredTraitOwners"])
+
 // cache key ignoring the per-row reference id so bulk-pasted identical subtrees share one computation
 const getTraitBlockCacheKey = (traitNode) =>
     `${traitNode.tag}|${traitNode.value ?? ""}|${(_.isArray(traitNode.children) ? traitNode.children : [])
@@ -146,10 +154,123 @@ const getTraitBlockHeight = (traitNode, cache) => {
     return height
 }
 
-const getAttributeCellHeight = (attributeNode, cache) => {
+// --- attribute-metadata-aware estimation: also counts the selectable-but-unselected children ---
+
+// mirrors TraitChildSelection: an unselected child attribute is hidden while its required
+// traits are not satisfied along the path (only required traits owned by an attribute of
+// the current parent hierarchy apply)
+const isUnselectedChildVisible = (entry, path) => {
+    if (!_.isObject(entry) || !_.isArray(entry.requiredTraits) || entry.requiredTraits.length === 0) return true
+    const pathAttributeTags = path.filter(p => p.type === "attribute").map(p => p.tag)
+    const pathTags = path.map(p => p.tag)
+    const owners = entry.requiredTraitOwners
+    const applicable = entry.requiredTraits.filter(required_tag => {
+        const ownerTags = owners?.[required_tag]
+        if (!_.isArray(ownerTags)) return true
+        return ownerTags.some(ownerTag => (pathAttributeTags.length > 0 ? pathAttributeTags : pathTags).includes(ownerTag))
+    })
+    if (applicable.length === 0) return true
+    return _.intersection(applicable, pathTags).length === entry.requiredTraits.length
+}
+
+// an input child item renders the text input row plus, if the attribute carries traits
+// (e.g. units), the trait selection row; a trait-selection child renders its search row.
+// Deliberately the same for selected and unselected items so selecting cannot change the height.
+const getChildItemBaseHeight = (tag, entry) => {
+    if (tag === "att_protein") return 3 * ROW_PX // FeatureInput + proteome selection + status line
+    if (_.isObject(entry?.attribute) && entry.attribute.allow_input) {
+        return ROW_PX + (_.isNumber(entry.traitCount) && entry.traitCount > 0 ? ROW_PX : 0)
+    }
+    return TRAIT_SELECTION_EXTRA_PX
+}
+
+// mirrors TraitChildSelection's spanFullWidth: input items (except the protein feature
+// selection) share the two-column grid, trait-selection items span the full width
+const isCompactChildItemByMeta = (tag, entry) => {
+    if (!_.isObject(entry?.attribute)) return undefined // attribute not loaded yet
+    return entry.attribute.allow_input === true && tag !== "att_protein"
+}
+
+const getSelectedChildItemHeightMeta = (childNode, tag, path, cache, meta) => {
+    const entry = meta.get(tag)
+    const traits = _.isArray(childNode.children) ? childNode.children.filter(c => c.type === "trait") : []
+    const base = getChildItemBaseHeight(tag, entry)
+    if (tag === "att_protein") return base + ROW_PX // "Proteome: ..." summary line
+    if (_.isObject(entry?.attribute) && entry.attribute.allow_input) return base
+    // trait-selection child: one nested trait block per selected trait below the search row
+    return base + traits.reduce((sum, trait) =>
+        sum + getTraitBlockHeightMeta(trait, tag, [...path, { type: "attribute", tag }, { type: "trait", tag: trait.tag }], cache, meta), 0)
+}
+
+// the trait block rendered for a selected trait: the trait line plus one item for EVERY
+// selectable child attribute of its owning attribute (selected and unselected ones)
+const getTraitBlockHeightMeta = (traitNode, attributeTag, path, cache, meta) => {
+    const cacheKey = `${attributeTag}|${getTraitBlockCacheKey(traitNode)}`
+    const cached = cache.get(cacheKey)
+    if (cached !== undefined) return cached
+
+    const entry = meta.get(attributeTag)
+    const selectedByTag = {}
+    ;(_.isArray(traitNode.children) ? traitNode.children : []).forEach(c => {
+        if (c.type === "attribute") selectedByTag[c.tag] = c
+    })
+
+    let items
+    if (_.isArray(entry?.childTags)) {
+        items = entry.childTags.map(tag => {
+            const childEntry = meta.get(tag)
+            const selected = selectedByTag[tag]
+            if (selected) {
+                return {
+                    compact: isCompactChildItemByMeta(tag, childEntry) ?? isCompactChildItem(selected),
+                    height: getSelectedChildItemHeightMeta(selected, tag, path, cache, meta)
+                }
+            }
+            // the selectable-but-unselected children render their input/search row too
+            if (!isUnselectedChildVisible(childEntry, path)) return null
+            return {
+                compact: isCompactChildItemByMeta(tag, childEntry) ?? true,
+                height: getChildItemBaseHeight(tag, childEntry)
+            }
+        }).filter(Boolean)
+    } else {
+        // attribute metadata not fetched yet: fall back to the selected children only
+        items = Object.values(selectedByTag).map(node => ({
+            compact: isCompactChildItem(node),
+            height: getChildItemHeight(node, cache)
+        }))
+    }
+
+    let total = 0
+    let pendingCompact = 0
+    items.forEach(item => {
+        if (item.compact) {
+            if (pendingCompact > 0) {
+                total += Math.max(pendingCompact, item.height)
+                pendingCompact = 0
+            } else {
+                pendingCompact = item.height
+            }
+        } else {
+            total += pendingCompact + item.height
+            pendingCompact = 0
+        }
+    })
+    const childrenHeight = total + pendingCompact
+    const height = childrenHeight > 0
+        ? ROW_PX + childrenHeight + NESTED_BLOCK_PX
+        : ROW_PX
+
+    cache.set(cacheKey, height)
+    return height
+}
+
+const getAttributeCellHeight = (attributeNode, attributeTag, cache, meta) => {
     const traits = _.isArray(attributeNode?.children) ? attributeNode.children.filter(c => c.type === "trait") : []
     if (traits.length === 0) return 0
-    return traits.reduce((sum, trait) => sum + getTraitBlockHeight(trait, cache) + TRAIT_BLOCK_MARGIN_PX, 0) + CELL_BASE_PX
+    return traits.reduce((sum, trait) =>
+        sum + getTraitBlockHeightMeta(trait, attributeTag, [{ type: "attribute", tag: attributeTag }, { type: "trait", tag: trait.tag }], cache, meta)
+        + TRAIT_BLOCK_MARGIN_PX, 0) + CELL_BASE_PX
 }
 const getGroupingInfoByColumnIndex = (columnIndex, groupings) => groupings[getSampleAttrIndex(columnIndex)];
 const getGroupingAttributeByColumnIndex = (columnIndex, groupings) => getGroupingInfoByColumnIndex(columnIndex, groupings);
@@ -398,6 +519,42 @@ function SamplesAttributes({
 
     const [containerRef, containerWidth] = useContainerWidth()
 
+    // attribute metadata (selectable children, input/trait-selection type, trait count, required
+    // traits) is read from the react-query cache - the same entries the rendered cells fetch -
+    // so the row-height estimator can also count the selectable-but-unselected child attributes.
+    // The cache subscription recomputes the heights when the cells have fetched the metadata.
+    const queryClient = useQueryClient()
+    const [attributeMetaVersion, setAttributeMetaVersion] = useState(0)
+    useEffect(() => {
+        const unsubscribe = queryClient.getQueryCache().subscribe(event => {
+            if (ATTRIBUTE_META_QUERY_KEYS.has(_.first(event.query.queryKey))) setAttributeMetaVersion(prev => prev + 1)
+        })
+        return unsubscribe
+    }, [queryClient])
+    const attributeMeta = useMemo(() => {
+        const meta = new Map()
+        const visit = tag => {
+            if (!_.isString(tag) || tag.length === 0 || meta.has(tag)) return
+            const childTags = queryClient.getQueryData(["getAttributeChildren", tag])
+            meta.set(tag, {
+                attribute: queryClient.getQueryData(["getAttribute", tag]),
+                childTags,
+                traitCount: queryClient.getQueryData(["traitCountByAttributeTag", tag]),
+                requiredTraits: queryClient.getQueryData(["getRequiredTraits", tag]),
+                requiredTraitOwners: queryClient.getQueryData(["getRequiredTraitOwners", tag]),
+            })
+            if (_.isArray(childTags)) childTags.forEach(visit)
+        }
+        const visitNode = node => {
+            if (!_.isObject(node)) return
+            if (node.type === "attribute" && _.isString(node.tag)) visit(node.tag)
+            if (_.isArray(node.children)) node.children.forEach(visitNode)
+        }
+        groupings.forEach(visit)
+        attributeTable.forEach(row => (_.isArray(row) ? row : []).forEach(visitNode))
+        return meta
+    }, [attributeTable, groupings, queryClient, attributeMetaVersion])
+
     // user-resized column widths persist and override the automatic calculation
     const [userColumnWidths, setUserColumnWidths] = useState({})
 
@@ -455,13 +612,13 @@ function SamplesAttributes({
                         if (isAttributeColumnHidden(attrIdx, groupings, hiddenColumns)) return 0
                         const row = attributeTable[rowIndex]
                         const attributeNode = _.isArray(row) ? row.find(p => p.type === "attribute" && p.tag === attribute_tag) : undefined
-                        return getAttributeCellHeight(attributeNode, traitBlockCache)
+                        return getAttributeCellHeight(attributeNode, attribute_tag, traitBlockCache, attributeMeta)
                     })
                     return Math.max(DEFAULT_ROW_HEIGHT, genotypeHeight, ...attributeHeights)
                 }
             )
         },
-        [attributeTable, columnWidths, genotypes, groupings, hiddenColumns, sampleNames.length]
+        [attributeMeta, attributeTable, columnWidths, genotypes, groupings, hiddenColumns, sampleNames.length]
     )
 
 
