@@ -471,9 +471,10 @@ function PlateItem({ plate, onDelete, disabled, isCurator, defaultExpanded = fal
                     border: "none",
                     width: "100%",
                     cursor: "pointer",
-                    textAlign: "left"
+                    textAlign: "left",
+                    transition: "background-color 0.15s ease"
                 }}
-                onMouseEnter={e => e.currentTarget.style.backgroundColor = "#efefef"}
+                onMouseEnter={e => e.currentTarget.style.backgroundColor = "#eaf1f8"}
                 onMouseLeave={e => e.currentTarget.style.backgroundColor = "#fff"}
             >
                 <div className="flex flex-column padding--medium width--full">
