@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { useSearchParams } from "react-router"
 import _ from "lodash"
 import { api } from "@/api"
 import { Alert, Callout, MenuItem } from "@blueprintjs/core"
@@ -89,6 +90,8 @@ export function PlatesAdmin({ userRole }) {
     const [deleteTarget, setDeleteTarget] = useState(null)
     const [warning, setWarning] = useState(null)
     const [submissionTag, setSubmissionTag] = useState(null)
+    const [urlSearchParams, setUrlSearchParams] = useSearchParams()
+    const focusPlateTag = urlSearchParams.get("plate")
 
     // plate search state (curators only, the search endpoint is restricted)
     const [searchText, setSearchText] = useState("")
@@ -134,11 +137,17 @@ export function PlatesAdmin({ userRole }) {
     const { data: platesBySubmission, isLoading: bySubmissionLoading, isError: bySubmissionIsError, error: bySubmissionError } =
         api.plates.plates.useGetPlatesBySubmission({ tag: submissionTag }, { enabled: !isCurator && !!submissionTag })
 
-    // curators search via the q endpoint (which also filters by submission), everyone else via the plain list
-    const shownPlates = isCurator ? searchedPlates : submissionTag ? platesBySubmission : plates
-    const shownPlatesLoading = isCurator ? searchLoading : submissionTag ? bySubmissionLoading : isLoading
-    const shownPlatesIsError = isCurator ? searchIsError : submissionTag ? bySubmissionIsError : isError
-    const shownPlatesError = isCurator ? searchError : submissionTag ? bySubmissionError : error
+    // curators search via the q endpoint (which also filters by submission), everyone else via the plain list;
+    // a ?plate=<tag> link (e.g. from a runlist) focuses the plate list on that single plate
+    const shownPlates = focusPlateTag
+        ? (_.isArray(plates) ? plates.filter(p => p.tag === focusPlateTag) : [])
+        : isCurator ? searchedPlates : submissionTag ? platesBySubmission : plates
+    const shownPlatesLoading = focusPlateTag ? isLoading
+        : isCurator ? searchLoading : submissionTag ? bySubmissionLoading : isLoading
+    const shownPlatesIsError = focusPlateTag ? isError
+        : isCurator ? searchIsError : submissionTag ? bySubmissionIsError : isError
+    const shownPlatesError = focusPlateTag ? error
+        : isCurator ? searchError : submissionTag ? bySubmissionError : error
     const refetchPlates = isCurator ? refetchSearch : refetch
 
     const { mutate: deletePlate, isError: deleteIsError, error: deleteError } =
@@ -272,6 +281,22 @@ export function PlatesAdmin({ userRole }) {
                             : null}
                     </div>
                 )}
+                {focusPlateTag ? (
+                    <Callout className="margin-bottom--medium" intent="primary" icon="locate">
+                        <div className="flex center-items justify-space-between">
+                            <span>
+                                Showing plate <strong>{shownPlates?.[0]?.name ?? focusPlateTag}</strong>
+                                {shownPlates?.length === 0 && !shownPlatesLoading ? " (not found)" : ""}
+                            </span>
+                            <button
+                                className="basic-button--small"
+                                onClick={() => setUrlSearchParams({}, { replace: true })}
+                            >
+                                ✕
+                            </button>
+                        </div>
+                    </Callout>
+                ) : null}
                 {submissionTag ? (
                     <Callout className="margin-bottom--medium" intent="primary" icon="locate">
                         <div className="flex center-items justify-space-between">
@@ -307,6 +332,7 @@ export function PlatesAdmin({ userRole }) {
                                 onDelete={() => setDeleteTarget(plate)}
                                 disabled={plate.n_used_wells > 0 || !isCurator}
                                 isCurator={isCurator}
+                                defaultExpanded={!!focusPlateTag && plate.tag === focusPlateTag}
                             />
                         )) : null}
                         {isCurator && _.isArray(shownPlates) && shownPlates.length >= limit ? (
@@ -430,9 +456,9 @@ function PlateRunlists({ plate }) {
     )
 }
 
-function PlateItem({ plate, onDelete, disabled, isCurator }) {
+function PlateItem({ plate, onDelete, disabled, isCurator, defaultExpanded = false }) {
 
-    const [showDetails, setShowDetails] = useState(false)
+    const [showDetails, setShowDetails] = useState(defaultExpanded)
 
     return (
         <div className="flex margin-bottom--little">
