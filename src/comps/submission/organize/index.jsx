@@ -16,6 +16,10 @@ import { TinyXButton } from "@/comps/modularprocedures/Shared"
 
 const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend; below that (incl. group curators/PIs) only the restricted-area callout is shown
 const DEFAULT_VISIBLE_PER_STATE = 8
+const AWAITING_SAMPLES_STATE_TAG = -10 // must match SubmissionStatesEnums.AWAITING_SAMPLES in the backend
+const DONE_STATE_TAG = 40 // must match SubmissionStatesEnums.DONE in the backend
+const OPEN_STATE_TAGS = [AWAITING_SAMPLES_STATE_TAG, 0, 10, 20, 30] // submitted, processed, measuring, analysis
+const RECENT_DONE_DAYS = 14 // submissions moved to DONE within this many days count as "recently done"
 
 
 StateTimelineSegment.propTypes = {
@@ -373,19 +377,19 @@ export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator =
     const sampleCount = _.sumBy(sortedRows, "sample_count")
     const userCount = _.uniq(_.map(sortedRows, "user_tag")).length
     return (
-        <div className="submission__state_container" style={{ minWidth: "22rem", maxWidth: "26rem", maxHeight: "80vh", display: "flex", flexDirection: "column" }}>
+        <div className="submission__state_container" style={{ minWidth: "26rem", maxWidth: "30rem", height: "80vh", display: "flex", flexDirection: "column", flex: "0 0 auto" }}>
             <div className="submission__header__container" style={{ flexDirection: "column", alignItems: "stretch", gap: "0.25rem" }}>
                 <StateHeader tag={state_tag} fullWidth />
-                <div className="flex center-items gap--default">
-                    <div className="submission-metric-view">
+                <div className="flex center-items gap--default" style={{ flexWrap: "wrap" }}>
+                    <div className="submission-metric-view" style={{ flexShrink: 0 }}>
                         <h4>Submissions</h4>
                         <div>{visibleRows.length}/{sortedRows.length}</div>
                     </div>
-                    <div className="submission-metric-view">
+                    <div className="submission-metric-view" style={{ flexShrink: 0 }}>
                         <h4>Samples</h4>
                         <div>{sampleCount}</div>
                     </div>
-                    <div className="submission-metric-view">
+                    <div className="submission-metric-view" style={{ flexShrink: 0 }}>
                         <h4>Users</h4>
                         <div>{userCount}</div>
                     </div>
@@ -406,20 +410,27 @@ export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator =
 
 /**
  * @description The Organize Submission view. Shows the submissions the facility has to work on,
- * i.e. the submissions that are neither paused, canceled, done, active nor published.
- * The states are arranged as columns, each listing its submissions (top 8 by default,
+ * i.e. the submissions in the open work states (awaiting samples, submitted, processed, measuring,
+ * analysis). The states are arranged as columns, each listing its submissions (top 8 by default,
  * longest waiting first) with the assigned modular procedures, the user name, the number
  * of samples and a minimal bar plot of the duration in the current state.
- * Curators can assign and unlink modular procedures directly.
+ * A toggle additionally includes the submissions recently moved to DONE (within the last
+ * two weeks); a second toggle restricts the board to submissions without an assigned
+ * modular procedure. Curators can assign and unlink modular procedures directly.
  * @returns {JSX.Element}
  */
 export function OrganizeSubmissions({ userRole }) {
     const [unassignedOnly, setUnassignedOnly] = useState(false)
+    const [showRecentDone, setShowRecentDone] = useState(false)
     const isCurator = _.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= CURATOR_ROLE
-    const { data, isLoading, isFetching, isError, error } = api.stats.submissionDurations.useGetCurrentStateDurations({}, { staleTime: 0 })
+    const stateTagsParam = [...OPEN_STATE_TAGS, ...(showRecentDone ? [DONE_STATE_TAG] : [])].join(";")
+    const { data, isLoading, isFetching, isError, error } = api.stats.submissionDurations.useGetCurrentStateDurations({ states: stateTagsParam }, { staleTime: 0 })
     if (isError) return <APIError error={error} />
     if (isLoading || isFetching) return <div className="submission__items__container">Loading...</div>
-    const allRows = _.isArray(data) ? data : []
+    const fetchedRows = _.isArray(data) ? data : []
+    const allRows = showRecentDone
+        ? fetchedRows.filter(row => row.state_tag !== DONE_STATE_TAG || row.duration_days <= RECENT_DONE_DAYS)
+        : fetchedRows
     const rows = unassignedOnly ? allRows.filter(row => !_.isArray(row.procedures) || row.procedures.length === 0) : allRows
     const maxTotalDays = _.max(_.map(rows, row => getTotalDays(row.history))) || 0
     const rowsByState = _.groupBy(rows, "state_tag")
@@ -428,12 +439,17 @@ export function OrganizeSubmissions({ userRole }) {
         <div className="submission__items__container">
             <div className="submission__header__container">
                 <h3>Organize Submissions ({rows.length}{unassignedOnly && rows.length !== allRows.length ? `/${allRows.length}` : ""})</h3>
-                <OptionButton isSelected={unassignedOnly} onClick={() => setUnassignedOnly(prev => !prev)}>
-                    <span>Unassigned only</span>
-                </OptionButton>
+                <div className="flex center-items gap--default">
+                    <OptionButton isSelected={unassignedOnly} onClick={() => setUnassignedOnly(prev => !prev)}>
+                        <span>Unassigned only</span>
+                    </OptionButton>
+                    <OptionButton isSelected={showRecentDone} onClick={() => setShowRecentDone(prev => !prev)}>
+                        <span>Recently done</span>
+                    </OptionButton>
+                </div>
             </div>
             {rows.length === 0 ? <div>{unassignedOnly ? "No unassigned submissions. All planned!" : "No open submissions. All done!"}</div> : null}
-            <div className="flex gap--default" style={{ alignItems: "flex-start", overflowX: "auto" }}>
+            <div className="flex gap--default" style={{ alignItems: "flex-start", flexWrap: "wrap", overflowX: "auto" }}>
                 {stateTags.map((state_tag) => (
                     <OrganizeStateColumn key={state_tag} state_tag={state_tag} rows={rowsByState[state_tag]} maxTotalDays={maxTotalDays} isCurator={isCurator} />
                 ))}
