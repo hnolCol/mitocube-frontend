@@ -3,7 +3,7 @@ import _ from "lodash";
 import { SampleItem } from './SampleItem';
 
 
-export function SamplesContainer({ submission_tag, updateTrigger = undefined, replicateByTag, selectable = false, selectedSampleTags = [], onToggleSelectSample = undefined }) {
+export function SamplesContainer({ submission_tag, updateTrigger = undefined, replicateByTag, selectable = false, selectedSampleTags = [], onToggleSelectSample = undefined, allowStateChange = false }) {
     const { data: sample_tags, } = api.submissions.samples.useGetSubmissionSampleTags({ tag: submission_tag }, { enabled: _.isString(submission_tag), staleTime : 600000});
 
     return (
@@ -29,7 +29,8 @@ export function SamplesContainer({ submission_tag, updateTrigger = undefined, re
                 {_.isArray(sample_tags) ? sample_tags.map((sample_tag, idx) => (
                     <SampleItem key={`${sample_tag}_${idx}`} tag={sample_tag} submission_tag={submission_tag} updateTrigger={updateTrigger}
                             replicate={replicateByTag instanceof Map ? replicateByTag.get(sample_tag) : undefined}
-                            selectable={selectable} selected={selectedSampleTags.includes(sample_tag)} onToggleSelect={onToggleSelectSample} />
+                            selectable={selectable} selected={selectedSampleTags.includes(sample_tag)} onToggleSelect={onToggleSelectSample}
+                            allowStateChange={allowStateChange} />
                 )) : null}
             </div>
         </div>)

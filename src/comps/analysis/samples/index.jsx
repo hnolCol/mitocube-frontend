@@ -1,7 +1,8 @@
 import hooks from "@mitocube/api-hooks";
 import { useOutletContext } from "react-router";
 import { useMemo, useState } from "react";
-import { Callout, Button, SegmentedControl } from "@blueprintjs/core";
+import { Callout, Button } from "@blueprintjs/core";
+import { OptionButton } from "@/comps/core/base/buttons/OptionButton";
 import { useQueryClient } from "@tanstack/react-query";
 import { SamplesContainer } from "./SampleContainer";
 import { SamplesTable } from "./SamplesTable";
@@ -129,15 +130,14 @@ export function SubmissionSamples() {
             </Callout>
         ) : null}
         <div style={{ width: "80%", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-            <SegmentedControl
-                small
-                options={[
-                    { label: "Cards", value: "cards" },
-                    { label: "Compact table", value: "table" }
-                ]}
-                value={view}
-                onValueChange={setView}
-            />
+            <div className="flex center-items">
+                <OptionButton isSelected={view === "cards"} onClick={() => setView("cards")}>
+                    <span>Cards</span>
+                </OptionButton>
+                <OptionButton isSelected={view === "table"} onClick={() => setView("table")}>
+                    <span>Compact table</span>
+                </OptionButton>
+            </div>
             <div style={{ display: "flex", gap: "0.5rem" }}>
                 <button className="basic-button--small" onClick={handleDownload}>Download</button>
                 {canEdit && (
@@ -160,6 +160,7 @@ export function SubmissionSamples() {
                     key={updateTrigger}
                     submission_tag={submission_tag}
                     samplesFull={samplesFull}
+                    allowStateChange={isCurator}
                     selectable={isCurator}
                     selectedSampleTags={selectedSampleTags}
                     onToggleSelectSample={toggleSelectSample}
@@ -169,6 +170,7 @@ export function SubmissionSamples() {
                     updateTrigger={updateTrigger}
                     submission_tag={submission_tag}
                     replicateByTag={replicateByTag}
+                    allowStateChange={isCurator}
                     selectable={isCurator}
                     selectedSampleTags={selectedSampleTags}
                     onToggleSelectSample={toggleSelectSample}

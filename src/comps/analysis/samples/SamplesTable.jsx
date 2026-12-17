@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import _ from "lodash";
 import { api } from "@/api";
 import { Attribute } from "../../core/base/attributes/Attribute";
-import { SampleProcessingStateChip } from "./SampleProcessingState";
+import { SampleProcessingStateChip, SampleProcessingStateChipWithMenu } from "./SampleProcessingState";
 
 const FIXED_COLUMNS = ["sample_name", "sample_tag", "replicate", "genotype"]
 
@@ -20,7 +20,7 @@ const FIXED_COLUMNS = ["sample_name", "sample_tag", "replicate", "genotype"]
  * @param {Function} props.onToggleSelectSample - Called with a sample tag when its selection is toggled.
  * @returns {JSX.Element} The SamplesTable component.
  */
-export function SamplesTable({ submission_tag, samplesFull, selectable = false, selectedSampleTags = [], onToggleSelectSample = undefined }) {
+export function SamplesTable({ submission_tag, samplesFull, selectable = false, selectedSampleTags = [], onToggleSelectSample = undefined, allowStateChange = false }) {
     const queryClient = useQueryClient();
     const { data: exportData, isLoading } = api.samples.core.useGetSamplesExport({ tag: submission_tag }, { staleTime: 0 });
 
@@ -79,7 +79,7 @@ export function SamplesTable({ submission_tag, samplesFull, selectable = false, 
                             <td>{row.sample_name}</td>
                             <td>{row.sample_tag}</td>
                             <td>{_.isNumber(row.replicate) ? <Tag minimal intent="primary">Replicate {row.replicate}</Tag> : null}</td>
-                            <td><SampleProcessingStateChip tag={row.sample_tag} /></td>
+                            <td>{allowStateChange ? <SampleProcessingStateChipWithMenu tag={row.sample_tag} submission_tag={submission_tag} /> : <SampleProcessingStateChip tag={row.sample_tag} />}</td>
                             <td>{row.genotype}</td>
                             {attributeColumns.map((attribute_tag) => <td key={attribute_tag}>{row[attribute_tag]}</td>)}
                             <td><Checkbox checked={excluded} onChange={(e) => setSampleExcluded({ tag: row.sample_tag, excluded: e.target.checked })} /></td>
