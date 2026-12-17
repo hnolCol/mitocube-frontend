@@ -1,9 +1,10 @@
 import hooks from "@mitocube/api-hooks";
 import { useOutletContext } from "react-router";
-import { useState } from "react";
-import { Callout, Button } from "@blueprintjs/core";
+import { useMemo, useState } from "react";
+import { Callout, Button, SegmentedControl } from "@blueprintjs/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { SamplesContainer } from "./SampleContainer";
+import { SamplesTable } from "./SamplesTable";
 import { EditSubmissionSamplesDialog } from "./EditSampleDialog";
 import { SampleProcessingStateSelect } from "./SampleProcessingState";
 import { SubmissionProcessingStateStats } from "./ProcessingStateStats";
@@ -16,6 +17,7 @@ export function SubmissionSamples() {
     const { submission_tag, authenticationStatus } = useOutletContext();
     const queryClient = useQueryClient();
     const [isEditOpen, setIsEditOpen] = useState(false);
+    const [view, setView] = useState("cards");
     const [updateTrigger, setUpdateTrigger] = useState(undefined);
     const [selectedSampleTags, setSelectedSampleTags] = useState([]);
     const [selectedStateTag, setSelectedStateTag] = useState(undefined);
@@ -66,6 +68,10 @@ export function SubmissionSamples() {
         { tag: submission_tag },
         { enabled: _.isString(submission_tag), staleTime: 60000 }
     );
+
+    const replicateByTag = useMemo(() => new Map(
+        (_.isArray(samplesFull) ? samplesFull : []).map((s) => [s.tag, s.replicate])
+    ), [samplesFull]);
 
     const lostSamples = _.isArray(samplesFull)
         ? samplesFull.filter((s) => s?.lost === true)
@@ -122,13 +128,22 @@ export function SubmissionSamples() {
                 ignored in statistical analysis.
             </Callout>
         ) : null}
-        <div style={{ width: "80%", display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginBottom: "0.5rem" }}>
-            <button className="basic-button--small" onClick={handleDownload}>Download</button>
-            {canEdit && (
-                <div style={{ width: "90%", display: "flex", justifyContent: "flex-end", marginBottom: "0.5rem" }}>
+        <div style={{ width: "80%", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+            <SegmentedControl
+                small
+                options={[
+                    { label: "Cards", value: "cards" },
+                    { label: "Compact table", value: "table" }
+                ]}
+                value={view}
+                onChange={setView}
+            />
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+                <button className="basic-button--small" onClick={handleDownload}>Download</button>
+                {canEdit && (
                     <button className="basic-button--small" onClick={() => setIsEditOpen(true)}>Edit Samples</button>
-                </div>
-            )}
+                )}
+            </div>
         </div>
             {isCurator ? (
                 <div style={{ width: "80%", display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.5rem" }}>
@@ -140,13 +155,25 @@ export function SubmissionSamples() {
                 </div>
             ) : null}
             <SubmissionProcessingStateStats submission_tag={submission_tag} />
-            <SamplesContainer
-                updateTrigger={updateTrigger}
-                submission_tag={submission_tag}
-                selectable={isCurator}
-                selectedSampleTags={selectedSampleTags}
-                onToggleSelectSample={toggleSelectSample}
-            />
+            {view === "table" ? (
+                <SamplesTable
+                    key={updateTrigger}
+                    submission_tag={submission_tag}
+                    samplesFull={samplesFull}
+                    selectable={isCurator}
+                    selectedSampleTags={selectedSampleTags}
+                    onToggleSelectSample={toggleSelectSample}
+                />
+            ) : (
+                <SamplesContainer
+                    updateTrigger={updateTrigger}
+                    submission_tag={submission_tag}
+                    replicateByTag={replicateByTag}
+                    selectable={isCurator}
+                    selectedSampleTags={selectedSampleTags}
+                    onToggleSelectSample={toggleSelectSample}
+                />
+            )}
             <EditSubmissionSamplesDialog
                 submission_tag={submission_tag}
                 isOpen={isEditOpen}

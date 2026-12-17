@@ -19,7 +19,7 @@ import { SampleProcessingStateChip } from "./SampleProcessingState";
  * @returns {JSX.Element} The SampleItem component.
  */
 
-export function SampleItem({ tag, submission_tag, display_condition_applications = true, updateTrigger = undefined, selectable = false, selected = false, onToggleSelect = undefined }) {
+export function SampleItem({ tag, submission_tag, display_condition_applications = true, updateTrigger = undefined, replicate = undefined, selectable = false, selected = false, onToggleSelect = undefined }) {
     const queryClient = useQueryClient();
     const [showComments, setShowComments] = useState(false);
     const [commentContent, setCommentContent] = useState("");
@@ -105,7 +105,11 @@ export function SampleItem({ tag, submission_tag, display_condition_applications
                     onChange={(e) => setSampleLost({ tag, lost: e.target.checked })}
                 />
             </div>
-            {tag}
+            <div className="flex" style={{ justifyContent: "center", gap: "0.4rem", flexWrap: "wrap" }}>
+                {tag}
+                {_.isNumber(replicate) ? <Tag minimal intent="primary">Replicate {replicate}</Tag> : null}
+                {excluded ? <Tag minimal intent="warning">Excluded</Tag> : null}
+            </div>
             {_.isObject(sample) && sample.text ? <div>{sample.text}</div> : null}
 
             <div style={{ marginTop: "8px" }}>
