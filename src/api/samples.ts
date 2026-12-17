@@ -5,6 +5,8 @@ import { apiClient } from "./client";
 
 export const sampleCountAPI = hooks.samples.createSampleCountAPI(apiClient);
 
+export const sampleProcessingStatesAPI = hooks.samples.processingStates.createSampleProcessingStatesAPI(apiClient);
+
 const packageSampleCoreAPI = hooks.samples.createSampleCoreAPI(apiClient);
 
 /**

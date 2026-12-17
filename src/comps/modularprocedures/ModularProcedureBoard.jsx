@@ -8,7 +8,7 @@ import { TinyXButton } from "@/comps/modularprocedures/Shared"
 import { APIAxiosError } from "@/comps/core/base/states/APIError";
 import {
     CURATOR_ROLE, STATE_CHANGE_ROLE, ExecutionStateChip, ExecutionStateControls, ExecutionDraftControls,
-    ProtocolChip, isUserAtLeast,
+    isUserAtLeast,
 } from "./Shared";
 
 const MAX_SHOWN_EXECUTIONS = 20;
@@ -85,9 +85,6 @@ function ProcedureColumn({ procedure_tag, isCurator, canChangeState, onMarkDone,
             {procedure?.description ? <p className="font-size--small" style={{ color: "#666", margin: 0 }}>
                 {procedure.description.substring(0, 120)}{procedure.description.length > 120 ? "..." : ""}
             </p> : null}
-            {procedure?.protocol_tags?.length > 0 ? <div className="flex gap--tiny flex--wrap margin-top--little">
-                {procedure.protocol_tags.map((protocol_tag) => <ProtocolChip key={protocol_tag} protocol_tag={protocol_tag} />)}
-            </div> : null}
             <ExecutionsPanel procedure_tag={procedure_tag} canChangeState={canChangeState} />
         </div>
         {isLoading ? <div className="padding--little">Loading ...</div> :
