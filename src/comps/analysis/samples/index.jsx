@@ -9,6 +9,7 @@ import { SamplesTable } from "./SamplesTable";
 import { EditSubmissionSamplesDialog } from "./EditSampleDialog";
 import { SampleProcessingStateSelect } from "./SampleProcessingState";
 import { SubmissionProcessingStateStats } from "./ProcessingStateStats";
+import { SubmissionProcessingStateSummary } from "./ProcessingStateSummary";
 import { isUserAtLeast, CURATOR_ROLE } from "@/comps/modularprocedures/Shared";
 import _ from "lodash";
 import { api } from "@/api";
@@ -118,6 +119,7 @@ export function SubmissionSamples() {
         <div style={{ display: "flex", alignItems: "center", marginBottom: "0.5rem" }}>
             <div>Submission tag: <strong>{submission_tag}</strong></div>
         </div>
+        <SubmissionProcessingStateSummary submission_tag={submission_tag} />
         {lostSamples.length > 0 ? (
             <Callout
                 intent="warning"
