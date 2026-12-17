@@ -119,7 +119,6 @@ export function EditSample({ submission_tag, onClose}) {
 
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-            <div style={{ flex: 1, overflow: "auto" }}>
             <SampleAttributeTableWrapper
                 submission={submissionState}
                 updateSubmission={(updater) => {
@@ -138,7 +137,6 @@ export function EditSample({ submission_tag, onClose}) {
                 }}
                 numberReplicates={submissionState.n_replicates}
             />
-            </div>
             <div style={{ display: "flex", gap: "0.5rem", padding: "1rem", justifyContent: "flex-end", borderTop: "1px solid #e0e0e0" }}>
                 <Button text="Save" intent="primary" loading={isSaving} disabled={isSaving} onClick={handleSave} />
                 <Button text="Cancel" intent="danger" onClick={onClose} />
