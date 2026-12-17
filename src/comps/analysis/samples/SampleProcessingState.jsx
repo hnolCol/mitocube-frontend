@@ -1,5 +1,5 @@
 import _ from "lodash"
-import { HTMLSelect } from "@blueprintjs/core"
+import { OptionButton } from "@/comps/core/base/buttons/OptionButton"
 import { api } from "@/api"
 import { titleFormat } from "@/services/format/string"
 
@@ -46,22 +46,23 @@ export function SampleProcessingStateChip({ tag, state_tag = undefined }) {
 }
 
 /**
- * @description Dropdown to select a sample processing state, showing the state
- * names with their colors. Used for the bulk state update of selected samples.
+ * @description Option button row to select a sample processing state for the bulk
+ * update of selected samples, styled like the other app option buttons and showing
+ * the color of each state.
  * @param {Object} props
  * @param {Number} props.value - The currently selected state tag.
  * @param {Function} props.onChange - Called with the selected state tag.
- * @returns {JSX.Element} The state selection dropdown.
+ * @returns {JSX.Element} The processing state option button row.
  */
 export function SampleProcessingStateSelect({ value, onChange }) {
 
     const { data: states } = api.samples.processingStates.useGetSampleProcessingStates()
 
-    return <HTMLSelect
-        value={_.isNumber(value) ? value : ""}
-        onChange={(event) => onChange(_.toNumber(event.target.value))}>
-        <option value="" disabled>Select processing state...</option>
+    return <div className="flex center-items">
         {_.map(states, (state, stateName) =>
-            <option key={stateName} value={state.tag}>{titleFormat(stateName)}</option>)}
-    </HTMLSelect>
+            <OptionButton key={state.tag} isSelected={_.isNumber(value) && value === state.tag} onClick={() => onChange(state.tag)}>
+                <span style={{ display: "inline-block", width: "0.6rem", height: "0.6rem", borderRadius: "50%", backgroundColor: _.isString(state.color) ? state.color : "#9e9e9e", marginRight: "0.35rem" }} />
+                <span>{titleFormat(stateName)}</span>
+            </OptionButton>)}
+    </div>
 }
