@@ -1,0 +1,33 @@
+/* Print-only container for the organize print view: hidden on screen, and in the
+   print output everything else on the page is hidden while this area is shown. */
+.organize-print-area {
+    display: none;
+}
+
+@media print {
+    body * {
+        visibility: hidden !important;
+    }
+
+    .organize-print-area,
+    .organize-print-area * {
+        visibility: visible !important;
+    }
+
+    .organize-print-area {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 1rem;
+        background: #ffffff;
+    }
+
+    .organize-print-entry {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border-bottom: 1px solid #dddddd;
+        padding: 0.5rem 0;
+    }
+}
