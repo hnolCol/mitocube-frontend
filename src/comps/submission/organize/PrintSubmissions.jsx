@@ -50,13 +50,12 @@ function PrintSubmissionEntry({ row, onReady = () => {} }) {
 
     return (
         <div className="organize-print-entry">
-            <div className="flex center-items" style={{ gap: "0.4rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "6rem 12rem 1fr", gap: "0.5rem", alignItems: "baseline" }}>
                 <span style={{ fontWeight: "bold" }}>{row.submission_tag}</span>
+                <UserFullName tag={row.user_tag} />
                 <span>{_.isString(title) && title.trim().length > 0 ? title : ""}</span>
             </div>
             <div className="flex center-items" style={{ gap: "0.4rem", color: "#333", fontSize: "0.9rem" }}>
-                <UserFullName tag={row.user_tag} />
-                <span>·</span>
                 {_.isNumber(created_at) ? <CreatedAt createdat={created_at} addFromNow={false} /> : null}
                 <span>·</span>
                 <span>{row.sample_count} sample{row.sample_count === 1 ? "" : "s"}</span>
@@ -183,13 +182,24 @@ export function PrintSubmissionsDialog({ isOpen, onClose, onPrint }) {
                     </div>
                     {isLoading ? <div>Loading submissions...</div> : null}
                     {!isLoading && rows.length === 0 ? <div>No submissions in the selected states.</div> : null}
-                    {rows.map((row) => (
-                        <div key={row.submission_tag} className="flex center-items" style={{ gap: "0.4rem" }}>
-                            <Checkbox checked={selectedSet.has(row.submission_tag)} onChange={() => toggleTag(row.submission_tag)} />
-                            <span style={{ fontWeight: "bold" }}>{row.submission_tag}</span>
-                            <SubmissionTitle tag={row.submission_tag} />
+                    {!isLoading && rows.length > 0 ? (
+                        <div style={{ maxHeight: "45vh", overflowY: "auto", border: "1px solid #e5e5e5", borderRadius: "3px", padding: "0.25rem 0.5rem" }}>
+                            <div style={{ display: "grid", gridTemplateColumns: "1.75rem 6rem 11rem 1fr", gap: "0.5rem", alignItems: "center", fontWeight: "bold", fontSize: "0.75rem", color: "#555", position: "sticky", top: 0, backgroundColor: "#ffffff", borderBottom: "1px solid #e5e5e5", padding: "0.15rem 0" }}>
+                                <span></span>
+                                <span>Submission</span>
+                                <span>User</span>
+                                <span>Title</span>
+                            </div>
+                            {rows.map((row) => (
+                                <div key={row.submission_tag} style={{ display: "grid", gridTemplateColumns: "1.75rem 6rem 11rem 1fr", gap: "0.5rem", alignItems: "center", padding: "0.1rem 0" }}>
+                                    <Checkbox checked={selectedSet.has(row.submission_tag)} onChange={() => toggleTag(row.submission_tag)} />
+                                    <span style={{ fontWeight: "bold" }}>{row.submission_tag}</span>
+                                    <UserFullName tag={row.user_tag} />
+                                    <SubmissionTitle tag={row.submission_tag} />
+                                </div>
+                            ))}
                         </div>
-                    ))}
+                    ) : null}
                 </div>
             </DialogBody>
             <DialogFooter actions={
