@@ -82,7 +82,7 @@ export function SubmissionProcessingStateStats({ submission_tag }) {
     if (isError) return null
     if (transitionsList.length === 0) return null
 
-    return <div className="bg--lightgrey padding--medium div--round margin-top--little" style={{ width: "80%" }}>
+    return <div className="bg--lightgrey padding--medium div--round margin-top--little" style={{ width: "95%" }}>
         <h4>Sample processing statistics</h4>
         {!isReady ? null : <>
             <div className="flex flex--wrap" style={{ gap: "2rem" }}>

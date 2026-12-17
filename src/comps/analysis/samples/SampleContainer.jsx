@@ -14,6 +14,7 @@ export function SamplesContainer({ submission_tag, updateTrigger = undefined, re
                 height: '85vh',
                 width: '100%',
                 overflowY: 'scroll',
+                paddingTop: '2rem',
                 paddingBottom: '8rem',
             }}
         >
@@ -23,7 +24,7 @@ export function SamplesContainer({ submission_tag, updateTrigger = undefined, re
                     // display: 'flex',
                     gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
                     gap: '24px',
-                    width: '90%'
+                    width: '95%'
                 }}
             >
                 {_.isArray(sample_tags) ? sample_tags.map((sample_tag, idx) => (

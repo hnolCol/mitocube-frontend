@@ -51,7 +51,7 @@ export function SamplesTable({ submission_tag, samplesFull, selectable = false, 
     }, [rows])
 
     return (
-        <div style={{ width: "90%", overflowX: "auto", maxHeight: "85vh", overflowY: "scroll", paddingBottom: "8rem" }}>
+        <div style={{ width: "95%", overflowX: "auto", maxHeight: "85vh", overflowY: "scroll", paddingBottom: "8rem" }}>
             <HTMLTable compact striped interaction style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
                 <thead style={{ position: "sticky", top: 0, zIndex: 1 }}>
                     <tr style={{ backgroundColor: "#ffffff", boxShadow: "0 1px 0 #dddddd" }}>

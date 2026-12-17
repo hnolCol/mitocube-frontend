@@ -71,10 +71,6 @@ import { CompareVolcanoPlot } from "./comps/compare/volcano";
 
 /* Performance area */
 import PerformanceHeader from "./comps/performance";
-import CrossSubmissionAnalysisHeader from "./comps/analysis/cross";
-import { ConditionEffects } from "./comps/analysis/cross/ConditionEffects";
-import { AttributeEffects } from "./comps/analysis/cross/AttributeEffects";
-import { AttributeProteinEffects } from "./comps/analysis/cross/AttributeProteinEffects";
 import PerformanceOverview from "./comps/performance/overview";
 import PerformanceRuns from "./comps/performance/runs";
 import PerformanceInstruments from "./comps/performance/instruments";
@@ -113,14 +109,12 @@ import { ConsortiumSharingOverview } from "./comps/admin/sharing/SharingOverview
 /* Other pages / utilities */
 import PTM from "./comps/ptm";
 import Welcome from "./comps/welcome";
-import {AIPage} from "./comps/ai";
 import { AdminProcedure } from "./comps/admin/procedure/Procedure";
 
 import ContactTicketForm from "./comps/core/tickets/ContactTicketForm";
 import CompactApp from "./comps/compact";
 
 import { SubmissionExclusivelyQuantified } from "./comps/analysis/exclusively";
-import hooks from "@mitocube/api-hooks" 
 
 import { api } from "./api";
 import { SubmissionCompare } from "./comps/analysis/compare";

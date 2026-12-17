@@ -36,7 +36,6 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole =
     <div
       style={{
         display: "flex",
-        backgroundColor: "red",
         flexDirection: "column",
         height: "100%",
         minHeight: 0,
@@ -52,7 +51,7 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole =
         }}
       >
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", backgroundColor: "red" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem"}}>
           <h3 className="margin--none-reset">Annotation Groups</h3>
           {canManage && (
             <button className="basic-button" onClick={() => setIsKeggOpen(true)}>

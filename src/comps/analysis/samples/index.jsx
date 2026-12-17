@@ -146,7 +146,7 @@ export function SubmissionSamples() {
             </div>
         </div>
             {isCurator ? (
-                <div style={{ width: "80%", display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.5rem" }}>
+                <div style={{ width: "85%", display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.5rem" }}>
                     <Button small text={_.isEqual(selectedSampleTags, sample_tags) && _.isArray(sample_tags) && sample_tags.length > 0 ? "Deselect all" : "Select all"} onClick={selectAllSamples} />
                     <SampleProcessingStateSelect value={selectedStateTag} onChange={setSelectedStateTag} />
                     <Button small intent="primary" text={`Set state (${selectedSampleTags.length})`}
