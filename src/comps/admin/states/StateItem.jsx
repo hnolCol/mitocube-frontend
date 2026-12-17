@@ -82,7 +82,7 @@ export function StateItem({ kind, tag, name, color, inUse, isAdmin, onUpdated })
                         disabled={isPatching}
                         onChange={(e) => setStateName(e.target.value)}
                         onBlur={handleNameBlur}
-                        style={{ width: "auto", minWidth: "10rem", margin: "0" }}
+                        style={{ width: "100%", minWidth: "10rem", margin: "0" }}
                     />
                 ) : (
                     stateName
