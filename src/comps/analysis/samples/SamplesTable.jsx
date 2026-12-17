@@ -52,19 +52,19 @@ export function SamplesTable({ submission_tag, samplesFull, selectable = false, 
 
     return (
         <div style={{ width: "90%", overflowX: "auto", maxHeight: "85vh", overflowY: "scroll", paddingBottom: "8rem" }}>
-            <HTMLTable compact striped interaction style={{ width: "100%" }}>
-                <thead>
-                    <tr>
-                        {selectable ? <th>Select</th> : null}
-                        <th>#</th>
-                        <th>Name</th>
-                        <th>Tag</th>
-                        <th>Replicate</th>
-                        <th>Processing state</th>
-                        <th>Genotype</th>
-                        {attributeColumns.map((attribute_tag) => <th key={attribute_tag}><Attribute attribute_tag={attribute_tag} /></th>)}
-                        <th>Excluded</th>
-                        <th>Lost</th>
+            <HTMLTable compact striped interaction style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
+                <thead style={{ position: "sticky", top: 0, zIndex: 1 }}>
+                    <tr style={{ backgroundColor: "#ffffff", boxShadow: "0 1px 0 #dddddd" }}>
+                        {selectable ? <th style={{ backgroundColor: "#ffffff" }}>Select</th> : null}
+                        <th style={{ backgroundColor: "#ffffff" }}>#</th>
+                        <th style={{ backgroundColor: "#ffffff" }}>Name</th>
+                        <th style={{ backgroundColor: "#ffffff" }}>Tag</th>
+                        <th style={{ backgroundColor: "#ffffff" }}>Replicate</th>
+                        <th style={{ backgroundColor: "#ffffff" }}>Processing state</th>
+                        <th style={{ backgroundColor: "#ffffff" }}>Genotype</th>
+                        {attributeColumns.map((attribute_tag) => <th key={attribute_tag} style={{ backgroundColor: "#ffffff" }}><Attribute attribute_tag={attribute_tag} /></th>)}
+                        <th style={{ backgroundColor: "#ffffff" }}>Excluded</th>
+                        <th style={{ backgroundColor: "#ffffff" }}>Lost</th>
                     </tr>
                 </thead>
                 <tbody>
