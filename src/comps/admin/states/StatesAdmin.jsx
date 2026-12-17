@@ -11,6 +11,7 @@ const ADMIN_ROLE = 4 // must match UserRolesEnum.ADMIN in the backend; only admi
  * @description Admin overview of the submission states and the sample processing
  * states. Only admins can add states, change names and colors or delete unused
  * states; the state tag itself is immutable. Everyone else can view the states.
+ * The two stacked sections are rendered as tables inside a scrollable container.
  * @param {Object} props
  * @param {Number} props.userRole - The role of the signed in user.
  * @returns {JSX.Element} The stacked state management view.
@@ -21,9 +22,9 @@ export function StatesAdmin({ userRole }) {
 
     const [dialogProps, setDialogProps] = useState({ isOpen: false, kind: "submission" })
 
-    const { data: submissionStates, isLoading: isLoadingSubmissionStates, isSuccess: isSuccessSubmissionStates, refetch: refetchSubmissionStates } =
+    const { data: submissionStates, isLoading: isLoadingSubmissionStates, refetch: refetchSubmissionStates } =
         api.states.useGetSubmissionStates()
-    const { data: processingStates, isLoading: isLoadingProcessingStates, isSuccess: isSuccessProcessingStates, refetch: refetchProcessingStates } =
+    const { data: processingStates, isLoading: isLoadingProcessingStates, refetch: refetchProcessingStates } =
         api.states.useGetProcessingStates()
 
     const handleDialogClose = (kind, updated = false) => {
@@ -33,15 +34,15 @@ export function StatesAdmin({ userRole }) {
     }
 
     return (
-        <div className="flex flex-column margin--medium padding--medium gap--medium-small">
-            <h3>State</h3>
+        <div className="flex flex-column container--scroll-y-large padding--medium gap--medium-small">
+            <h3 className="margin--none">State</h3>
             {!isAdmin ? <RestrictedAreaCallout nounPlural="States" operations="adding, renaming, recoloring and deleting states" /> : null}
             <StateSection
                 header="Submission State"
                 description="States of the submissions. The tag is immutable; names and colors can be changed by admins. States that are connected to a submission can not be deleted."
                 kind="submission"
                 states={_.isArray(submissionStates) ? submissionStates : []}
-                isLoading={isLoadingSubmissionStates || !isSuccessSubmissionStates}
+                isLoading={isLoadingSubmissionStates}
                 isAdmin={isAdmin}
                 onAdd={() => setDialogProps({ isOpen: true, kind: "submission" })}
                 onUpdated={refetchSubmissionStates}
@@ -51,7 +52,7 @@ export function StatesAdmin({ userRole }) {
                 description="Processing states of the samples. The tag is immutable; names and colors can be changed by admins. States that are connected to a sample can not be deleted."
                 kind="processing"
                 states={_.isArray(processingStates) ? processingStates : []}
-                isLoading={isLoadingProcessingStates || !isSuccessProcessingStates}
+                isLoading={isLoadingProcessingStates}
                 isAdmin={isAdmin}
                 onAdd={() => setDialogProps({ isOpen: true, kind: "processing" })}
                 onUpdated={refetchProcessingStates}
