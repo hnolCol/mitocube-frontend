@@ -58,7 +58,8 @@ export function QuantificationDistribution({ submission_tag, quantification_type
             background="#ffffff"
             highlightIndex={highlightIndex}
             onBoxMouseEnter={_.isFunction(setHoveredSample) ? (i) => setHoveredSample(data[i][0]) : undefined}
-            onBoxMouseLeave={_.isFunction(setHoveredSample) ? () => setHoveredSample(null) : undefined} />}
+                onBoxMouseLeave={_.isFunction(setHoveredSample) ? () => setHoveredSample(null) : undefined} />
+            
         </div>}
     </div>
 }

@@ -186,7 +186,8 @@ export function AnnotationsList({ tag }) {
           <div
               className="panel-header"
               style={{
-                  display: "flex",
+                display: "flex",
+                paddingTop : "7em",
                   justifyContent: "space-between",
                   alignItems: "center",
                   marginBottom: "1rem",
@@ -217,7 +218,8 @@ export function AnnotationsList({ tag }) {
           >
               {isLoading && <div>Loading annotations…</div>}
               {isError && <div style={{ color: "red" }}>{error?.message ?? "Failed to load annotations"}</div>}
-              {!isLoading && !annotationTags.length && <div className="muted">No annotations found.</div>}
+          {!isLoading && !annotationTags.length && <div className="muted">No annotations found.</div>}
+        
               {annotationTags.map(t => (
                   <AnnotationItem key={t} tag={t} updateAnnotationList={refetchAnnotations} />
               ))}

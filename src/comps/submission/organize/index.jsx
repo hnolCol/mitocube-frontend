@@ -377,7 +377,7 @@ export function OrganizeStateColumn({ state_tag, rows, maxTotalDays, isCurator =
     const sampleCount = _.sumBy(sortedRows, "sample_count")
     const userCount = _.uniq(_.map(sortedRows, "user_tag")).length
     return (
-        <div className="submission__state_container" style={{ minWidth: "26rem", maxWidth: "30rem", height: "80vh", display: "flex", flexDirection: "column", flex: "0 0 auto" }}>
+        <div className="submission__state_container" style={{ minWidth: "24rem", maxWidth: "26rem", height: "50vh", display: "flex", flexDirection: "column", flex: "0 0 auto" }}>
             <div className="submission__header__container" style={{ flexDirection: "column", alignItems: "stretch", gap: "0.25rem" }}>
                 <StateHeader tag={state_tag} fullWidth />
                 <div className="flex center-items gap--default" style={{ flexWrap: "wrap" }}>
