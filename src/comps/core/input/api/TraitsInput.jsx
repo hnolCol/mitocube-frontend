@@ -50,12 +50,14 @@ export function TraitsInput({ attribute_tag, selected_traits, onItemSelect, path
 
     const renderTraits = ({ activeItem, items, query, filteredItems, ...rest }) => {
 
-        return <AttributeWithTraitsMenuItem
-            tag={attribute_tag}
-            trait_tags={trait_tags}
-            handleTraitSelection={(p) => { onItemSelect(p); setPopoverOpen(false) }} // close the menu upon selection
-            selected_traits={selected_traits} />
-             
+        return <div style={{ maxHeight: "20rem", overflowY: "auto" }}>
+            <AttributeWithTraitsMenuItem
+                tag={attribute_tag}
+                trait_tags={trait_tags}
+                handleTraitSelection={(p) => { onItemSelect(p); setPopoverOpen(false) }} // close the menu upon selection
+                selected_traits={selected_traits} />
+        </div>
+
     }
 
     
