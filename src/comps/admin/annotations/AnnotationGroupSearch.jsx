@@ -5,6 +5,7 @@ import useDebounce from "../../../hooks/useDebounce";
 import { AnnotationGroupContainer } from "./AnnotationGroupContainer";
 import { AddAnnotationGroupDialog } from "./AddAnnotationGroupDialog";
 import { UpdateKeggPathwaysDialog } from "./UpdateKeggPathwaysDialog";
+import { UpdateReactomePathwaysDialog } from "./UpdateReactomePathwaysDialog";
 
 const ADMIN_ROLE = 4 // must match UserRolesEnum.ADMIN in the backend; updating the KEGG pathway annotations requires admin rights
 
@@ -14,6 +15,7 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole =
   const [groups, setGroups] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [isKeggOpen, setIsKeggOpen] = useState(false);
+  const [isReactomeOpen, setIsReactomeOpen] = useState(false);
   const canManage = _.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= ADMIN_ROLE
 
   const { data, isSuccess, refetch } =
@@ -53,6 +55,11 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole =
           {canManage && (
             <button className="basic-button" onClick={() => setIsKeggOpen(true)}>
               ⟳ KEGG Pathways
+            </button>
+          )}
+          {canManage && (
+            <button className="basic-button" onClick={() => setIsReactomeOpen(true)}>
+              ⟳ Reactome
             </button>
           )}
           <button className="basic-button" onClick={() => setIsOpen(true)}>
@@ -95,6 +102,12 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole =
       <UpdateKeggPathwaysDialog
         isOpen={isKeggOpen}
         onClose={() => setIsKeggOpen(false)}
+        onSuccess={refetch}
+      />
+
+      <UpdateReactomePathwaysDialog
+        isOpen={isReactomeOpen}
+        onClose={() => setIsReactomeOpen(false)}
         onSuccess={refetch}
       />
     </div>
