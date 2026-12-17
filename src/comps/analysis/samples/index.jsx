@@ -136,7 +136,7 @@ export function SubmissionSamples() {
                     { label: "Compact table", value: "table" }
                 ]}
                 value={view}
-                onChange={setView}
+                onValueChange={setView}
             />
             <div style={{ display: "flex", gap: "0.5rem" }}>
                 <button className="basic-button--small" onClick={handleDownload}>Download</button>
