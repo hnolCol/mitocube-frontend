@@ -34,7 +34,7 @@ export function StatesAdmin({ userRole }) {
     }
 
     return (
-        <div className="flex flex-column container--scroll-y-large padding--medium gap--medium-small">
+        <div className="flex flex-column container--scroll-y-hide-x padding--medium gap--medium-small" style={{ height: "100%" }}>
             <h3 className="margin--none">State</h3>
             {!isAdmin ? <RestrictedAreaCallout nounPlural="States" operations="adding, renaming, recoloring and deleting states" /> : null}
             <StateSection

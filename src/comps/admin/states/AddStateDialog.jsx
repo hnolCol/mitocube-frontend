@@ -14,12 +14,19 @@ import { api } from "@/api"
 export function AddStateDialog({ kind, onClose }) {
 
     const usePost = kind === "submission" ? api.states.usePostSubmissionState : api.states.usePostProcessingState
+    const useList = kind === "submission" ? api.states.useGetSubmissionStates : api.states.useGetProcessingStates
     const { mutate: postState, isLoading } = usePost()
+    const { data: existingStates } = useList()
 
     const [name, setName] = useState("")
     const [color, setColor] = useState("#cfcfcf")
     const [tag, setTag] = useState("")
     const [error, setError] = useState(null)
+
+    const trimmedTag = _.trim(tag)
+    const parsedTag = trimmedTag.length > 0 ? _.toInteger(trimmedTag) : null
+    const tagExists = _.isFinite(parsedTag) && _.isArray(existingStates)
+        && existingStates.some((state) => _.toNumber(state.tag) === parsedTag)
 
     const handleAdd = () => {
         setError(null)
@@ -27,8 +34,11 @@ export function AddStateDialog({ kind, onClose }) {
             setError("The state name must not be empty.")
             return
         }
-        const stateTag = _.trim(tag)
-        postState({ name: _.trim(name), color, ...(stateTag.length > 0 ? { tag: _.toInteger(stateTag) } : {}) }, {
+        if (tagExists) {
+            setError(`The tag ${parsedTag} is already in use by another state.`)
+            return
+        }
+        postState({ name: _.trim(name), color, ...(trimmedTag.length > 0 ? { tag: parsedTag } : {}) }, {
             onSuccess: () => onClose(true),
             onError: (err) => {
                 setError(_.get(err, "response.data.detail", "The state could not be added."))
@@ -63,10 +73,16 @@ export function AddStateDialog({ kind, onClose }) {
                         stepSize={10}
                         majorStepSize={50}
                     />
-                    <div className="font-size--small">
-                        The tag determines at which position the state is displayed (e.g. 25 sits between 20 and 30).
-                        It is allocated automatically if left empty and can never be changed afterwards.
-                    </div>
+                    {tagExists ? (
+                        <div className="font-size--small" style={{ color: "darkred" }}>
+                            The tag {parsedTag} is already in use by another state.
+                        </div>
+                    ) : (
+                        <div className="font-size--small">
+                            The tag determines at which position the state is displayed (e.g. 25 sits between 20 and 30).
+                            It is allocated automatically if left empty and can never be changed afterwards.
+                        </div>
+                    )}
                 </label>
                 <label className="flex flex-column gap--smallest">
                     <div>Color</div>
@@ -76,7 +92,7 @@ export function AddStateDialog({ kind, onClose }) {
                     </div>
                 </label>
                 <div className="flex gap--medium-small">
-                    <Button text="Add State" intent="primary" loading={isLoading} onClick={handleAdd} />
+                    <Button text="Add State" intent="primary" loading={isLoading} disabled={tagExists} onClick={handleAdd} />
                     <Button text="Cancel" onClick={() => onClose(false)} />
                 </div>
                 {error ? <div style={{ color: "darkred" }}>{error}</div> : null}
