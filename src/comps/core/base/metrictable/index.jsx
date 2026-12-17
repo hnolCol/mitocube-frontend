@@ -27,10 +27,11 @@ function MetricTable({
     showClipboard = false,
     round = true,
     roundPrecision = 2,
-    highlight = []}) {
+    highlight = [],
+    maxWidth = "15rem"}) {
     
     return (
-        <div className="table__container" style={{maxWidth: "15rem", fontSize : "0.75rem"}}>
+        <div className="table__container" style={{maxWidth: maxWidth, fontSize : "0.75rem"}}>
             {showClipboard ? <Button icon="clipboard" small="true" minimal="true" onClick={() => copyTextToClipboardFromArrayOfObjects({ data })} /> : null}
             <table>
                 <tbody>
