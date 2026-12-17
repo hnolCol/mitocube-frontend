@@ -1,16 +1,15 @@
 import _ from "lodash"
 import PropTypes from "prop-types"
 import { useState } from "react"
+import { Button } from "@blueprintjs/core"
 import { api } from "@/api"
-import { isHexColorLight } from "../../../services/checks/color"
-import { DeleteButton } from "../../core/base/buttons/DeleteButton"
 
 /**
- * @description A single row of the state overview: the immutable tag, the
- * editable name and color and whether the state is in use. Only admins can
- * edit; states that are connected to a submission or sample (in use) can
- * never be deleted. The tag is coerced to a number so that string tags from
- * the database work everywhere.
+ * @description One row of the state table: the immutable tag, the editable
+ * name and color and whether the state is in use. Only admins can edit;
+ * states that are connected to a submission or sample (in use) can never be
+ * deleted. The tag is coerced to a number so that string tags from the
+ * database work everywhere.
  */
 export function StateItem({ kind, tag, name, color, inUse, isAdmin, onUpdated }) {
 
@@ -71,50 +70,61 @@ export function StateItem({ kind, tag, name, color, inUse, isAdmin, onUpdated })
     }
 
     return (
-        <div className="flex gap--medium-small center-items">
-            <div className="fixed-box" style={{ minWidth: "4rem" }}>{stateTag}</div>
+        <tr>
+            <td>{stateTag}</td>
+            <td>
+                {isAdmin ? (
+                    <input
+                        className="search-input"
+                        type="text"
+                        aria-label="State name"
+                        value={stateName}
+                        disabled={isPatching}
+                        onChange={(e) => setStateName(e.target.value)}
+                        onBlur={handleNameBlur}
+                        style={{ width: "auto", minWidth: "10rem", margin: "0" }}
+                    />
+                ) : (
+                    stateName
+                )}
+            </td>
+            <td>
+                {isAdmin ? (
+                    <input
+                        type="color"
+                        aria-label="State color"
+                        value={_.isString(stateColor) && /^#[0-9a-fA-F]{6}$/.test(stateColor) ? stateColor : "#000000"}
+                        disabled={isPatching}
+                        onChange={handleColorChange}
+                        style={{ width: "1.5rem", height: "1.5rem", padding: "0", border: "none", background: "transparent" }}
+                    />
+                ) : (
+                    <div
+                        className="div--round"
+                        style={{ backgroundColor: stateColor, width: "1rem", height: "1rem" }}
+                    />
+                )}
+            </td>
+            <td className="font-size--small">
+                {inUse ? "In use (protected)" : "Unused"}
+            </td>
             {isAdmin ? (
-                <input
-                    className="search-input"
-                    type="text"
-                    aria-label="State name"
-                    value={stateName}
-                    disabled={isPatching}
-                    onChange={(e) => setStateName(e.target.value)}
-                    onBlur={handleNameBlur}
-                />
-            ) : (
-                <div>{stateName}</div>
-            )}
-            {isAdmin ? (
-                <input
-                    type="color"
-                    aria-label="State color"
-                    value={_.isString(stateColor) && /^#[0-9a-fA-F]{6}$/.test(stateColor) ? stateColor : "#000000"}
-                    disabled={isPatching}
-                    onChange={handleColorChange}
-                />
-            ) : (
-                <div
-                    className="div--round"
-                    style={{
-                        backgroundColor: stateColor,
-                        width: "1.5rem",
-                        height: "1.5rem",
-                        color: isHexColorLight(stateColor) ? "black" : "white",
-                    }}
-                />
-            )}
-            <div>{inUse ? "In use" : "Unused"}</div>
-            {isAdmin ? (
-                <div className="flex center-items">
-                    <DeleteButton callback={handleDelete} />
-                    {inUse ? <div className="text--small">States in use can not be deleted.</div> : null}
-                </div>
+                <td>
+                    <div className="flex gap--little center-items">
+                        <Button
+                            icon="cross"
+                            intent="danger"
+                            minimal
+                            small
+                            aria-label="Delete state"
+                            disabled={isDeleting || inUse || isPatching}
+                            onClick={handleDelete}
+                        />
+                        {error ? <span className="font-size--small" style={{ color: "darkred" }}>{error}</span> : null}
+                    </div>
+                </td>
             ) : null}
-            {isDeleting ? <div>Deleting...</div> : null}
-            {error ? <div className="text--small" style={{ color: "darkred" }}>{error}</div> : null}
-        </div>
+        </tr>
     )
 }
 
