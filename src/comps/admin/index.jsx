@@ -54,6 +54,12 @@ const ADMIN_TAB_GROUPS = [
         ]
     },
     {
+        text: "States",
+        tabs: [
+            { text: "State", to: "/admin/states" },
+        ]
+    },
+    {
         text: "Platform & Content",
         tabs: [
             { text: "News", to: "/admin/news" },
