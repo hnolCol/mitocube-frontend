@@ -15,14 +15,15 @@ export function StateIndicator({ submission_tag, allowUpdate = true, padding = "
 
     const { data: state, isSuccess, refetch: refetchState } = api.submissions.states.useGetSubmissionState({ tag: submission_tag })
     const { mutate: updateState } = api.submissions.states.usePatchSubmissionState()
-    const { data : stateName, isSuccess : isSuccessStateName} = api.states.useGetStateName({tag : state}, { enabled : _.isNumber(state) && isSuccess})
-    const { data : stateColor, isSuccess : isSuccessStateColor} = api.states.useGetStateColor({tag : state}, { enabled : _.isNumber(state) && isSuccess})
+    const { data : stateName, isSuccess : isSuccessStateName} = api.states.useGetStateName({tag : state}, { enabled : !_.isNil(state) && isSuccess})
+    const { data : stateColor, isSuccess : isSuccessStateColor} = api.states.useGetStateColor({tag : state}, { enabled : !_.isNil(state) && isSuccess})
 
     const { data: permissions, isSuccess: isSuccessPermissions } = api.submissions.permissions.useGetSubmissionPermissionsByTag({ tag: submission_tag }, { enabled: _.isString(submission_tag) && submission_tag.length > 0, staleTime: 60000 })
     
     const handleStateChange = (newState) => {
-        if (!_.isNumber(newState) || !_.isString(submission_tag)) return
-        updateState({ tag: submission_tag, state: newState }, {
+        // state tags may arrive as numbers or as numeric strings (e.g. from caches or the database)
+        if (!_.isFinite(_.toNumber(newState)) || !_.isString(submission_tag)) return
+        updateState({ tag: submission_tag, state: _.toNumber(newState) }, {
             onSuccess: () => {
                 refetchState()
             }
@@ -54,8 +55,8 @@ export function StateIndicator({ submission_tag, allowUpdate = true, padding = "
  */
 export function StaticStateIndicator({ state_tag, padding = "little" }) {
 
-    const { data : stateName, isSuccess : isSuccessStateName} = api.states.useGetStateName({tag : state_tag}, { enabled : _.isNumber(state_tag) })
-    const { data : stateColor, isSuccess : isSuccessStateColor} = api.states.useGetStateColor({tag : state_tag}, { enabled : _.isNumber(state_tag) })
+    const { data : stateName, isSuccess : isSuccessStateName} = api.states.useGetStateName({tag : state_tag}, { enabled : !_.isNil(state_tag) })
+    const { data : stateColor, isSuccess : isSuccessStateColor} = api.states.useGetStateColor({tag : state_tag}, { enabled : !_.isNil(state_tag) })
 
 
 
