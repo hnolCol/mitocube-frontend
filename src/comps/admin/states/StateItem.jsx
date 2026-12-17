@@ -3,7 +3,7 @@ import PropTypes from "prop-types"
 import { useState } from "react"
 import { api } from "@/api"
 import { isHexColorLight } from "../../../services/checks/color"
-import { DeleteButton } from "../../core/base/buttons/DeleteButton"
+import DeleteButton from "../../core/base/buttons/DeleteButton"
 
 /**
  * @description A single row of the state overview: the immutable tag, the
