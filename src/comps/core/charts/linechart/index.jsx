@@ -226,7 +226,7 @@ function LineChart({
                 left={tooltipLeft}
                 >
                    
-                    {_.isObject(tooltipData) ? <MetricTable data={tooltipData} showClipboard={false} />:null}
+                    {_.isObject(tooltipData) ? <MetricTable data={tooltipData} showClipboard={false} maxWidth="none" />:null}
                 </TooltipInPortal>
             )}
             </div>
