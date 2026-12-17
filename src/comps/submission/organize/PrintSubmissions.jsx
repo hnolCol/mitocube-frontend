@@ -158,6 +158,12 @@ export function PrintSubmissionsDialog({ isOpen, onClose, onPrint }) {
 
     const selectedRows = useMemo(() => rows.filter((row) => selectedSet.has(row.submission_tag)), [rows, selectedSet])
 
+    const allSelected = rows.length > 0 && rows.every((row) => selectedSet.has(row.submission_tag))
+    const someSelected = rows.length > 0 && rows.some((row) => selectedSet.has(row.submission_tag))
+    const toggleAll = () => {
+        setSelectedTags(allSelected ? [] : rows.map((row) => row.submission_tag))
+    }
+
     const handlePrint = () => {
         setIsPrinting(true)
         if (_.isFunction(onPrint)) onPrint(selectedRows)
@@ -183,9 +189,9 @@ export function PrintSubmissionsDialog({ isOpen, onClose, onPrint }) {
                     {isLoading ? <div>Loading submissions...</div> : null}
                     {!isLoading && rows.length === 0 ? <div>No submissions in the selected states.</div> : null}
                     {!isLoading && rows.length > 0 ? (
-                        <div style={{ maxHeight: "45vh", overflowY: "auto", border: "1px solid #e5e5e5", borderRadius: "3px", padding: "0.25rem 0.5rem" }}>
+                        <div style={{ height: "40vh", overflowY: "auto", border: "1px solid #e5e5e5", borderRadius: "3px", padding: "0.25rem 0.5rem" }}>
                             <div style={{ display: "grid", gridTemplateColumns: "1.75rem 6rem 11rem 1fr", gap: "0.5rem", alignItems: "center", fontWeight: "bold", fontSize: "0.75rem", color: "#555", position: "sticky", top: 0, backgroundColor: "#ffffff", borderBottom: "1px solid #e5e5e5", padding: "0.15rem 0" }}>
-                                <span></span>
+                                <Checkbox checked={allSelected} indeterminate={!allSelected && someSelected} onChange={toggleAll} title="Select all" />
                                 <span>Submission</span>
                                 <span>User</span>
                                 <span>Title</span>
