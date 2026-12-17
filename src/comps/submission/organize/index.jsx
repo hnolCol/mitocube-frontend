@@ -14,6 +14,7 @@ import { CreatedAt } from "@/comps/core/metrics/CreatedAt"
 import { StateHeader } from "../view/StateHeader"
 import { UserFullName } from "@/comps/core/input/api/UserInput"
 import { TinyXButton, SUBMISSION_STATES } from "@/comps/modularprocedures/Shared"
+import { OrganizePrintView, PrintSubmissionsDialog } from "./PrintSubmissions"
 
 const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend; below that (incl. group curators/PIs) only the restricted-area callout is shown
 const DEFAULT_VISIBLE_PER_STATE = 8
@@ -546,6 +547,8 @@ export function OrganizeSubmissions({ userRole }) {
     const [unassignedOnly, setUnassignedOnly] = useState(false)
     const [showRecentDone, setShowRecentDone] = useState(false)
     const [groupBySampleState, setGroupBySampleState] = useState(false)
+    const [isPrintDialogOpen, setPrintDialogOpen] = useState(false)
+    const [printRows, setPrintRows] = useState(undefined)
     const isCurator = _.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= CURATOR_ROLE
     const stateTagsParam = [...OPEN_STATE_TAGS, ...(showRecentDone ? [DONE_STATE_TAG] : [])].join(";")
     const { data, isLoading, isFetching, isError, error } = api.stats.submissionDurations.useGetCurrentStateDurations({ states: stateTagsParam }, { staleTime: 0 })
@@ -573,6 +576,11 @@ export function OrganizeSubmissions({ userRole }) {
                     <OptionButton isSelected={groupBySampleState} onClick={() => setGroupBySampleState(prev => !prev)}>
                         <span>Group submitted by sample state</span>
                     </OptionButton>
+                    {isCurator ? (
+                        <OptionButton isSelected={isPrintDialogOpen} onClick={() => setPrintDialogOpen(prev => !prev)}>
+                            <span>Print</span>
+                        </OptionButton>
+                    ) : null}
                 </div>
             </div>
             {rows.length === 0 ? <div>{unassignedOnly ? "No unassigned submissions. All planned!" : "No open submissions. All done!"}</div> : null}
@@ -587,6 +595,18 @@ export function OrganizeSubmissions({ userRole }) {
                         groupBySampleState={groupBySampleState && _.toNumber(state_tag) === SUBMISSION_STATES.SUBMITTED} />
                 ))}
             </div>
+            {printRows !== undefined && printRows.length > 0 ? (
+                <div className="organize-print-area">
+                    <OrganizePrintView rows={printRows} onDone={() => setPrintRows(undefined)} />
+                </div>
+            ) : null}
+            {isPrintDialogOpen ? (
+                <PrintSubmissionsDialog
+                    isOpen={isPrintDialogOpen}
+                    onClose={() => setPrintDialogOpen(false)}
+                    onPrint={(rows) => setPrintRows(rows)}
+                />
+            ) : null}
         </div>
     )
 }
