@@ -1,5 +1,5 @@
 import { MultiSelect } from "@blueprintjs/select";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@blueprintjs/core";
 import "./style.css"
 
@@ -34,6 +34,10 @@ export function TraitsInput({ attribute_tag, selected_traits, onItemSelect, path
         limit: 20
     })
 
+    const lastTraitTags = useRef([])
+    if (_.isArray(trait_tags)) lastTraitTags.current = trait_tags
+    const effectiveTraitTags = _.isArray(trait_tags) ? trait_tags : lastTraitTags.current
+
     /**
      * @description Handles the item selection 
      * @param {String} trait_tag The trait_tag 
@@ -53,7 +57,7 @@ export function TraitsInput({ attribute_tag, selected_traits, onItemSelect, path
         return <div style={{ maxHeight: "20rem", overflowY: "auto" }}>
             <AttributeWithTraitsMenuItem
                 tag={attribute_tag}
-                trait_tags={trait_tags}
+                trait_tags={effectiveTraitTags}
                 handleTraitSelection={(p) => { onItemSelect(p); setPopoverOpen(false) }} // close the menu upon selection
                 selected_traits={selected_traits} />
         </div>
@@ -71,7 +75,7 @@ export function TraitsInput({ attribute_tag, selected_traits, onItemSelect, path
 ) : null}
     
         <MultiSelect
-            items={_.isArray(trait_tags) ? trait_tags : []}
+            items={effectiveTraitTags}
             placeholder={isSuccess ? (isMandatory ? "Search..." : attribute.text) : null}
             tagRenderer={(tag) => <TraitTag tag={tag} />}
             onItemSelect={(tag, e) => handleItemSelection(tag, e, true)}
