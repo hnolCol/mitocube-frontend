@@ -29,6 +29,9 @@
     font-size: 0.75rem;
     opacity: 0.85;
     max-width: 60%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .menu_item_description__active{

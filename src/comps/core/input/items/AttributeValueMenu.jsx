@@ -35,7 +35,7 @@ export function TraitMenuItem({ tag, attribute_tag, onClick, active = false, sel
 
                         <div className={`flex justify-space-between " ${selected ? "" : ""}`}>
                             <div className="menu_item_text">{selected ? <span style={{ color: "#466688", fontWeight: "bold", marginRight: "0.35rem" }}>✓</span> : null}{trait.text}{textSuffix}</div>
-                                {showDescription && <div className="menu_item_description">{trait.description}</div>}
+                                {showDescription && <div className="menu_item_description" title={trait.description}>{trait.description}</div>}
                             </div>
                     </button>
 
