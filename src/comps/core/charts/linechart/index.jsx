@@ -57,6 +57,9 @@ function LineChart({
     strokeWidth = 2,
     circleStrokeWidth = 0.5,
     highlightedYAxisName = undefined,
+    isHighlighted = undefined,
+    onPointMouseEnter = undefined,
+    onPointMouseLeave = undefined,
     showGrid = false,
     showMean = true,
     tooltipCircleNames = ["x", "z","y"],
@@ -183,17 +186,18 @@ function LineChart({
                                     shapeRendering="geometricPrecision"
                                     {...{ strokeWidth }} /> : null}
                             
-                                {showPoints ? lineData.map((point,pointIdx) =>
-                                    <circle
+                                {showPoints ? lineData.map((point,pointIdx) => {
+                                    const isPointHighlighted = _.isFunction(isHighlighted) && isHighlighted(point)
+                                    return <circle
                                         key={`${yaxisName}-p-${pointIdx}`}
                                         cx={xScale(point[xaxisName])}
                                         cy={yScale(point[yaxisName])}
-                                        r={circleRadius}
+                                        r={isPointHighlighted ? circleRadius + 3 : circleRadius}
                                         fill={yaxisColor}
-                                        strokeWidth={circleStrokeWidth}
-                                        onMouseLeave={hideTooltip}
-                                        onMouseOver={(e) => handleMouseOver(e, _.map(tooltipCircleNames, keyName => { return { text : keyName, value : point[keyName]} }))}
-                                        stroke="black" />) : null}
+                                        strokeWidth={isPointHighlighted ? 2 : circleStrokeWidth}
+                                        onMouseLeave={() => { hideTooltip(); if (_.isFunction(onPointMouseLeave)) onPointMouseLeave(point) }}
+                                        onMouseOver={(e) => { handleMouseOver(e, _.map(tooltipCircleNames, keyName => { return { text : keyName, value : point[keyName]} })); if (_.isFunction(onPointMouseEnter)) onPointMouseEnter(point) }}
+                                        stroke="black" />}) : null}
                                 {showMean ? <g>
                                     <line
                                         x1={margins.left}
