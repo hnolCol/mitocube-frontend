@@ -5,6 +5,8 @@ import useDebounce from "../../../hooks/useDebounce";
 import { AnnotationGroupContainer } from "./AnnotationGroupContainer";
 import { AddAnnotationGroupDialog } from "./AddAnnotationGroupDialog";
 import { UpdateKeggPathwaysDialog } from "./UpdateKeggPathwaysDialog";
+import { UpdateReactomePathwaysDialog } from "./UpdateReactomePathwaysDialog";
+import { UpdateWikiPathwaysDialog } from "./UpdateWikiPathwaysDialog";
 
 const ADMIN_ROLE = 4 // must match UserRolesEnum.ADMIN in the backend; updating the KEGG pathway annotations requires admin rights
 
@@ -14,6 +16,8 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole =
   const [groups, setGroups] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [isKeggOpen, setIsKeggOpen] = useState(false);
+  const [isReactomeOpen, setIsReactomeOpen] = useState(false);
+  const [isWikiPathwaysOpen, setIsWikiPathwaysOpen] = useState(false);
   const canManage = _.isFinite(_.toNumber(userRole)) && _.toNumber(userRole) >= ADMIN_ROLE
 
   const { data, isSuccess, refetch } =
@@ -32,6 +36,7 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole =
     <div
       style={{
         display: "flex",
+        backgroundColor: "red",
         flexDirection: "column",
         height: "100%",
         minHeight: 0,
@@ -46,15 +51,24 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole =
           flexShrink: 0,
         }}
       >
-        <div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", backgroundColor: "red" }}>
           <h3 className="margin--none-reset">Annotation Groups</h3>
-        </div>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
           {canManage && (
             <button className="basic-button" onClick={() => setIsKeggOpen(true)}>
-              ⟳ KEGG Pathways
+              Update KEGG Pathways
             </button>
           )}
+          {canManage && (
+            <button className="basic-button" onClick={() => setIsWikiPathwaysOpen(true)}>
+              Update WikiPathways
+            </button>
+          )}
+          {canManage && (
+            <button className="basic-button" onClick={() => setIsReactomeOpen(true)}>
+              Update Reactome
+            </button>)}
+
           <button className="basic-button" onClick={() => setIsOpen(true)}>
             + Add Group
           </button>
@@ -95,6 +109,17 @@ export function AnnotationGroupSearch({ selectedGroup, onSelectGroup, userRole =
       <UpdateKeggPathwaysDialog
         isOpen={isKeggOpen}
         onClose={() => setIsKeggOpen(false)}
+        onSuccess={refetch}
+      />
+
+      <UpdateReactomePathwaysDialog
+        isOpen={isReactomeOpen}
+        onClose={() => setIsReactomeOpen(false)}
+        onSuccess={refetch}
+      />
+      <UpdateWikiPathwaysDialog
+        isOpen={isWikiPathwaysOpen}
+        onClose={() => setIsWikiPathwaysOpen(false)}
         onSuccess={refetch}
       />
     </div>

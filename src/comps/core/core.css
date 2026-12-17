@@ -554,6 +554,7 @@ h5 {
     margin-right: 8px;
     cursor: pointer;
     font-weight: 500;
+    font-size: 0.75rem;
     transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
 }
 
@@ -564,9 +565,6 @@ h5 {
 
 .basic-button--small:active:not(:disabled) {
     background-color: #dbe0e6;
-}
-
-    font-size: 0.75rem;
 }
 
 .basic-button--highlighted {

@@ -3,7 +3,7 @@ import LineChart from "../../core/charts/linechart"
 import _ from "lodash"
 import { Loading } from "../../core/base/states/Loading"
 import { useEffect, useState } from "react"
-export function SamplePGCounts({ tag }) { 
+export function SamplePGCounts({ tag, hoveredSample, setHoveredSample }) { 
     const [plotData, setPlotData] = useState([])
     const {data : pgCount} = api.submissions.counts.useGetSubmissionProteinGroupCount({ tag }, {staleTime : Infinity, enabled : _.isString(tag) && tag.length > 0})
     const { data : samplePGCounts, isSuccess, isLoading } = api.submissions.counts.useGetSubmissionSampleProteinGroupCount({ tag }, {staleTime : Infinity, enabled : _.isString(tag) && tag.length > 0})
@@ -34,7 +34,10 @@ export function SamplePGCounts({ tag }) {
                 xaxisName="idx"
                 yaxisNames={["count"]}
                 tooltipCircleNames={["count","Coverage (%)","tag","idx"]}
-                yaxisStartsAtZero={true} /> : null}
+                yaxisStartsAtZero={true}
+                isHighlighted={_.isString(hoveredSample) ? (point) => point.tag === hoveredSample : undefined}
+                onPointMouseEnter={_.isFunction(setHoveredSample) ? (point) => setHoveredSample(point.tag) : undefined}
+                onPointMouseLeave={_.isFunction(setHoveredSample) ? () => setHoveredSample(null) : undefined} /> : null}
         </div>
     )
 }
