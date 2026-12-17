@@ -7,7 +7,7 @@ import { Attribute } from "../../core/base/attributes/Attribute";
 import { SampleGenotype } from "./SampleGenotype";
 import { api } from "@/api";
 import { Comment } from "../../submission/comments/Comment";
-import { SampleProcessingStateChip } from "./SampleProcessingState";
+import { SampleProcessingStateChip, SampleProcessingStateChipWithMenu } from "./SampleProcessingState";
 
 /**
  * SampleItem component to display individual sample information. 
@@ -19,7 +19,7 @@ import { SampleProcessingStateChip } from "./SampleProcessingState";
  * @returns {JSX.Element} The SampleItem component.
  */
 
-export function SampleItem({ tag, submission_tag, display_condition_applications = true, updateTrigger = undefined, replicate = undefined, selectable = false, selected = false, onToggleSelect = undefined }) {
+export function SampleItem({ tag, submission_tag, display_condition_applications = true, updateTrigger = undefined, replicate = undefined, selectable = false, selected = false, onToggleSelect = undefined, allowStateChange = false }) {
     const queryClient = useQueryClient();
     const [showComments, setShowComments] = useState(false);
     const [commentContent, setCommentContent] = useState("");
@@ -113,7 +113,7 @@ export function SampleItem({ tag, submission_tag, display_condition_applications
             {_.isObject(sample) && sample.text ? <div>{sample.text}</div> : null}
 
             <div style={{ marginTop: "8px" }}>
-                <SampleProcessingStateChip tag={tag} />
+                {allowStateChange ? <SampleProcessingStateChipWithMenu tag={tag} submission_tag={submission_tag} /> : <SampleProcessingStateChip tag={tag} />}
             </div>
 
             {lost ? (
