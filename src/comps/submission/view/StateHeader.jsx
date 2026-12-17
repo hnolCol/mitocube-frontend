@@ -5,7 +5,7 @@ import { titleFormat } from "../../../services/format/string"
 
 import { api } from "@/api"
 StateHeader.propTypes = {
-    tag: PropTypes.number.isRequired,
+    tag: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
     fullWidth: PropTypes.bool
 }
 
