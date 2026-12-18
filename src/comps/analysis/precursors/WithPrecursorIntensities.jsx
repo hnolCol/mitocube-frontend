@@ -11,15 +11,8 @@ import { mapAbundanceRowsToIntensities } from "./precursorUtils";
  * via GET /features/precursors/{precursor_tag}/abundance and passes the
  * aggregated intensity data to the wrapped component.
  *
- * @param {Object} props
- * @param {React.Component} props.Component - The component to render with intensity data
- * @param {string} props.submission_tag - The submission tag to limit the abundance data to
- * @param {string[]} props.precursor_tags - Array of precursor tags to prefetch intensities for
- * @param {string[]} [props.sample_tags] - Array of sample tags (optional, extracted from data if not provided)
- * @param {Object} props - All other props are passed through to the Component
- * @returns {JSX.Element}
- *
  * The child component receives:
+ * - submission_tag: string (forwarded explicitly - it is NOT part of ...rest)
  * - intensityData: { precursor_tag: { tag, sequence, intensities: { sample_tag: value } } }
  * - sampleTags: string[]
  * - isIntensityReady: boolean
@@ -29,7 +22,7 @@ function WithPrecursorIntensities({ Component, submission_tag, precursor_tags = 
         queries: precursor_tags.map(tag => ({
             queryKey: ["getPrecursorAbundance", tag, submission_tag],
             queryFn: async () => {
-                const res = await apiClient.get(`/features/precursors/${tag}/abundance`, {
+                const res = await apiClient.get(`/features/precursors/${encodeURIComponent(tag)}/abundance`, {
                     params: { submission_tags: submission_tag }
                 });
                 return res.data;
@@ -54,6 +47,8 @@ function WithPrecursorIntensities({ Component, submission_tag, precursor_tags = 
     return (
         <Component
             {...rest}
+            submission_tag={submission_tag}
+            precursor_tags={precursor_tags}
             intensityData={intensityData}
             sampleTags={sampleTags}
             isIntensityReady={isReady}

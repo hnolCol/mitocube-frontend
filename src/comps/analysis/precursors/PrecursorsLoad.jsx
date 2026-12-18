@@ -1,33 +1,26 @@
 import { useMemo } from "react";
 import _ from "lodash";
+import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api";
+import { apiClient } from "@/api/client";
 import { Loading } from "@/comps/core/base/states/Loading";
 import { WithTagMaps } from "@/comps/core/prefetch/Prefetch";
 import PrecursorsViz from "./PrecursorsViz";
 
 /**
- * Loads precursor data for a single protein group and passes it to the PrecursorsViz component.
+ * Loads precursor data for a single protein group and passes it to PrecursorsViz.
  *
- * API calls for a specific protein group:
- * 1. GET /features/precursors/protein_groups/{protein_group_tag} - Gets the precursors of the
- *    protein group (filtered to the submission)
- * 2. GET /features/{tag}/sequence - Gets the protein group's sequence (via the first protein tag)
- *
- * The intensity data is fetched on-demand via the prefetch pattern (WithPrecursorIntensities).
- *
- * @param {Object} props
- * @param {string} props.submission_tag - The submission tag to load precursors for
- * @param {string} props.protein_tag - The protein group tag to analyze
- * @returns {JSX.Element}
+ * - GET /features/precursors/protein_groups/{protein_group_tag}?submission_tag=...
+ * - GET /features/{tag}/sequence for every protein of the group
+ * - condition applications via WithTagMaps (for human-readable group labels)
  */
 function PrecursorsLoad({ submission_tag, protein_tag }) {
-    // Fetch condition application data for ca_tags
-    const { data: attribute_ca_tags, isSuccess: caIsSuccess } = api.submissions.condition_applications.useGetSubmissionSampleConditionApplications(
-        { tag: submission_tag, return_unique: true },
-        { enabled: _.isString(submission_tag), staleTime: Infinity }
-    );
+    const { data: attribute_ca_tags, isSuccess: caIsSuccess } =
+        api.submissions.condition_applications.useGetSubmissionSampleConditionApplications(
+            { tag: submission_tag, return_unique: true },
+            { enabled: _.isString(submission_tag), staleTime: Infinity }
+        );
 
-    // Fetch the precursors of this protein group quantified in the submission
     const {
         data: precursorsData,
         isLoading: precursorsLoading,
@@ -38,48 +31,58 @@ function PrecursorsLoad({ submission_tag, protein_tag }) {
         { enabled: _.isString(submission_tag) && _.isString(protein_tag), staleTime: Infinity }
     );
 
-    // Fetch the sequence of the first protein of the protein group
-    const firstProteinTag = useMemo(() => {
-        const tags = _.isString(protein_tag) ? protein_tag.split(";") : [];
-        return tags.length > 0 ? tags[0] : undefined;
-    }, [protein_tag]);
-
-    const {
-        data: sequenceDataRaw,
-        isLoading: sequenceLoading,
-        isError: sequenceError,
-        error: sequenceErrorObj
-    } = api.features.sequence.useGetSequenceByFeatureKey(
-        { tag: firstProteinTag },
-        { enabled: _.isString(firstProteinTag), staleTime: Infinity }
+    // All protein tags of the protein group (a group tag can be "P1;P2")
+    const proteinTags = useMemo(
+        () => (_.isString(protein_tag) ? protein_tag.split(";").filter(Boolean) : []),
+        [protein_tag]
     );
 
-    // The sequence endpoint returns a list of {feature_tag, sequence}; take the first entry
-    const sequenceData = useMemo(() => {
-        if (_.isArray(sequenceDataRaw)) return sequenceDataRaw[0];
-        return sequenceDataRaw;
-    }, [sequenceDataRaw]);
+    const sequenceQueries = useQueries({
+        queries: proteinTags.map(tag => ({
+            queryKey: ["getFeatureSequence", tag],
+            queryFn: async () => {
+                const res = await apiClient.get(`/features/${encodeURIComponent(tag)}/sequence`);
+                return res.data;
+            },
+            enabled: _.isString(tag),
+            staleTime: Infinity
+        }))
+    });
+
+    const sequences = useMemo(() => {
+        const out = [];
+        sequenceQueries.forEach(q => {
+            const d = q.data;
+            const arr = _.isArray(d) ? d : (_.isObject(d) ? [d] : []);
+            arr.forEach(s => {
+                if (_.isObject(s) && _.isString(s.sequence)) out.push(s);
+            });
+        });
+        return out;
+    }, [sequenceQueries.map(q => q.data).join("|")]);
+
+    const sequencesLoading = sequenceQueries.some(q => q.isLoading);
+    const sequenceError = sequenceQueries.find(q => q.isError)?.error;
 
     const { ca_attribute_tags, ca_tags } = useMemo(() => {
         if (!caIsSuccess || !_.isObject(attribute_ca_tags)) return { ca_attribute_tags: [], ca_tags: [] };
-        const ca_attribute_tags = _.keys(attribute_ca_tags);
-        const ca_tags = _.values(attribute_ca_tags).flat();
-        return { ca_attribute_tags, ca_tags };
-    }, [submission_tag, caIsSuccess, attribute_ca_tags]);
+        // return_unique=true gives { attribute_tag: [[ca, ...], ...] } -> flat(2) yields plain strings
+        return { ca_attribute_tags: _.keys(attribute_ca_tags), ca_tags: _.values(attribute_ca_tags).flat(2).filter(_.isString) };
+    }, [caIsSuccess, attribute_ca_tags]);
 
-    if (precursorsLoading || sequenceLoading) return <Loading />;
+    if (precursorsLoading || sequencesLoading) return <Loading />;
     if (precursorsError) return <div>Error loading precursors: {precursorsErrorObj?.message}</div>;
-    if (sequenceError) return <div>Error loading sequence: {sequenceErrorObj?.message}</div>;
+    if (sequenceError) return <div>Error loading sequence: {sequenceError?.message}</div>;
 
     return (
         <WithTagMaps
             Component={PrecursorsViz}
             attribute_tags={ca_attribute_tags}
             ca_tags={ca_tags}
-            protein_tags={_.isString(protein_tag) ? protein_tag.split(";") : []}
+            protein_tags={proteinTags}
             submission_tag={submission_tag}
             precursors={_.isArray(precursorsData) ? precursorsData : []}
-            sequenceData={sequenceData}
+            sequences={sequences}
             selectedProteinTag={protein_tag}
         />
     );

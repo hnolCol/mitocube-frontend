@@ -1,5 +1,4 @@
-import { useMemo, useState } from "react";
-import _ from "lodash";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { scaleLinear, scaleOrdinal } from "@visx/scale";
 import { LinePath } from "@visx/shape";
 import { AxisBottom, AxisLeft } from "@visx/axis";
@@ -8,341 +7,326 @@ import { Group } from "@visx/group";
 import { localPoint } from "@visx/event";
 import { getColorPalette } from "@mitocube/viz/src/colors/palette";
 
+const MARGIN = { top: 16, right: 20, bottom: 52, left: 56 };
+
+/** Tracks the rendered width of an element so the plot fills its column. */
+function useElementWidth(initialWidth) {
+    const ref = useRef(null);
+    const [width, setWidth] = useState(initialWidth);
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const initial = Math.floor(el.getBoundingClientRect().width);
+        if (initial > 0) setWidth(initial);
+        if (typeof ResizeObserver === "undefined") return;
+        const ro = new ResizeObserver(entries => {
+            const w = Math.floor(entries[0].contentRect.width);
+            if (w > 0) setWidth(w);
+        });
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
+    return [ref, width];
+}
+
 /**
  * PrecursorIntensityPlot - Visualizes precursor intensities across samples using @visx.
- * 
- * Displays line charts for selected precursors showing their intensity values
- * across all samples. Supports hover interactions and highlighting.
- * 
- * This component receives intensity data via the WithPrecursorIntensities prefetch wrapper.
- * 
+ *
+ * Responsive: fills the width of its container (`width` is only the initial/fallback width).
+ * Receives intensity data via the WithPrecursorIntensities prefetch wrapper.
+ *
  * @param {Object} props
  * @param {string[]} props.selectedPrecursorTags - Array of precursor tags to display
  * @param {string} [props.hoverPrecursorTag] - Currently hovered precursor tag for highlighting
- * @param {Object} props.intensityData - Object mapping precursor tags to their data:
- *   { precursor_tag: { tag: string, sequence?: string, intensities: { sample_tag: number } } }
+ * @param {Object} props.intensityData - { precursor_tag: { tag, sequence?, intensities: { sample_tag: number } } }
  * @param {string[]} [props.sampleTags] - Array of sample tags in display order
- * @param {number} [props.width=600] - Component width in pixels
- * @param {number} [props.height=300] - Component height in pixels
- * @param {Function} [props.onPrecursorHover] - Callback when a precursor is hovered: (precursorTag) => void
- * @returns {JSX.Element}
- * 
- * @example
- * // Example intensityData from WithPrecursorIntensities:
- * const intensityData = {
- *   "PEP_001_001": {
- *     tag: "PEP_001_001",
- *     sequence: "MKTIIALSYI",
- *     intensities: {
- *       "SAMPLE_A": 12345.67,
- *       "SAMPLE_B": 9876.54,
- *       "SAMPLE_C": 11234.90
- *     }
- *   },
- *   "PEP_001_002": {
- *     tag: "PEP_001_002",
- *     sequence: "FCLVFAGEAMSLEQ",
- *     intensities: {
- *       "SAMPLE_A": 8765.43,
- *       "SAMPLE_B": 7654.32,
- *       "SAMPLE_C": 9876.54
- *     }
- *   }
- * };
- * 
- * // Usage (typically wrapped by WithPrecursorIntensities):
- * <PrecursorIntensityPlot
- *   selectedPrecursorTags={["PEP_001_001", "PEP_001_002"]}
- *   hoverPrecursorTag="PEP_001_001"
- *   intensityData={intensityData}
- *   sampleTags={["SAMPLE_A", "SAMPLE_B", "SAMPLE_C"]}
- *   onPrecursorHover={(tag) => console.log("Hovered:", tag)}
- * />
+ * @param {number} [props.width=400] - Initial width in pixels before measuring
+ * @param {number} [props.height=320] - Plot height in pixels (legend is rendered below)
+ * @param {Function} [props.onPrecursorHover] - (precursorTag | null) => void
  */
 function PrecursorIntensityPlot({
     selectedPrecursorTags = [],
     hoverPrecursorTag = null,
     intensityData = {},
     sampleTags = [],
-    width = 600,
-    height = 300,
+    width = 400,
+    height = 320,
     onPrecursorHover
 }) {
-    const [tooltipData, setTooltipData] = useState(null);
-    const [tooltipLeft, setTooltipLeft] = useState(0);
-    const [tooltipTop, setTooltipTop] = useState(0);
+    const [containerRef, measuredWidth] = useElementWidth(width);
+    const [tooltip, setTooltip] = useState(null);
 
-    // Margins
-    const margin = { top: 20, right: 30, bottom: 50, left: 60 };
-    const innerWidth = width - margin.left - margin.right;
-    const innerHeight = height - margin.top - margin.bottom;
+    const plotWidth = Math.max(measuredWidth, 240);
+    const innerWidth = plotWidth - MARGIN.left - MARGIN.right;
+    const innerHeight = height - MARGIN.top - MARGIN.bottom;
 
-    // Get sample tags from data if not provided
     const allSampleTags = useMemo(() => {
         if (sampleTags.length > 0) return sampleTags;
-        // Extract from intensity data
         const samples = new Set();
-        Object.values(intensityData).forEach(pepData => {
-            if (pepData?.intensities && typeof pepData.intensities === 'object') {
-                Object.keys(pepData.intensities).forEach(s => samples.add(s));
+        Object.values(intensityData).forEach(d => {
+            if (d?.intensities && typeof d.intensities === "object") {
+                Object.keys(d.intensities).forEach(s => samples.add(s));
             }
         });
         return Array.from(samples).sort();
     }, [intensityData, sampleTags]);
 
-    // Filter to selected precursors that have data
-    const validPrecursors = useMemo(() => {
-        return selectedPrecursorTags.filter(tag => intensityData[tag]?.intensities);
-    }, [selectedPrecursorTags, intensityData]);
+    const validPrecursors = useMemo(
+        () => selectedPrecursorTags.filter(tag => intensityData[tag]?.intensities),
+        [selectedPrecursorTags, intensityData]
+    );
 
-    // Get intensity arrays for each precursor
-    const getPrecursorIntensities = (precursorTag) => {
-        const pepData = intensityData[precursorTag];
-        if (!pepData?.intensities) return allSampleTags.map(() => null);
-        return allSampleTags.map(sample => pepData.intensities[sample] || null);
-    };
-
-    // Scales
-    const xScale = useMemo(() => {
-        return scaleLinear({
-            domain: [0, allSampleTags.length - 1],
-            range: [0, innerWidth],
-            nice: true
+    const seriesByTag = useMemo(() => {
+        const out = {};
+        validPrecursors.forEach(tag => {
+            const ints = intensityData[tag].intensities;
+            out[tag] = allSampleTags.map(s => (Number.isFinite(ints[s]) ? ints[s] : null));
         });
-    }, [allSampleTags.length, innerWidth]);
+        return out;
+    }, [validPrecursors, intensityData, allSampleTags]);
+
+    const xScale = useMemo(() => scaleLinear({
+        domain: [0, Math.max(allSampleTags.length - 1, 1)],
+        range: [12, innerWidth - 12]
+    }), [allSampleTags.length, innerWidth]);
+
+    const xTickValues = useMemo(() => {
+        const maxTicks = Math.max(2, Math.floor(innerWidth / 40));
+        const step = Math.max(1, Math.ceil(allSampleTags.length / maxTicks));
+        return allSampleTags.map((_, i) => i).filter(i => i % step === 0);
+    }, [allSampleTags, innerWidth]);
 
     const yScale = useMemo(() => {
-        // Get all intensities for scaling
-        const allIntensities = validPrecursors.flatMap(tag => {
-            return getPrecursorIntensities(tag).filter(v => v !== null);
-        });
-        
-        if (allIntensities.length === 0) return scaleLinear({ domain: [0, 1], range: [innerHeight, 0] });
-        
-        const min = Math.min(...allIntensities);
-        const max = Math.max(...allIntensities);
+        const values = Object.values(seriesByTag).flat().filter(v => v !== null);
+        if (values.length === 0) return scaleLinear({ domain: [0, 1], range: [innerHeight, 0] });
+        const min = Math.min(...values);
+        const max = Math.max(...values);
         const padding = (max - min) * 0.1 || 1;
-        
-        return scaleLinear({
-            domain: [min - padding, max + padding],
-            range: [innerHeight, 0],
-            nice: true
-        });
-    }, [validPrecursors, allSampleTags, innerHeight]);
+        return scaleLinear({ domain: [min - padding, max + padding], range: [innerHeight, 0], nice: true });
+    }, [seriesByTag, innerHeight]);
 
-    // Color scale for precursors
-    const colorScale = useMemo(() => {
-        const colorPalette = getColorPalette(validPrecursors.length || 1);
-        return scaleOrdinal({
-            domain: validPrecursors,
-            range: colorPalette
-        });
-    }, [validPrecursors]);
+    const colorScale = useMemo(() => scaleOrdinal({
+        domain: validPrecursors,
+        range: getColorPalette(validPrecursors.length || 1)
+    }), [validPrecursors]);
 
-    // Handle mouse events for tooltips
+    const hoverActive = hoverPrecursorTag !== null && validPrecursors.includes(hoverPrecursorTag);
+
+    // Draw the hovered series last so it sits on top
+    const drawOrder = useMemo(() => {
+        if (!hoverActive) return validPrecursors;
+        return [...validPrecursors.filter(t => t !== hoverPrecursorTag), hoverPrecursorTag];
+    }, [validPrecursors, hoverActive, hoverPrecursorTag]);
+
     const handleMouseMove = (event, precursorTag) => {
-        const point = localPoint(event);
+        const point = localPoint(event); // svg coordinates (includes margin)
         if (!point) return;
-        
-        const sampleIndex = Math.round(xScale.invert(point.x));
-        if (sampleIndex < 0 || sampleIndex >= allSampleTags.length) return;
-        
-        const pepData = intensityData[precursorTag];
-        if (!pepData?.intensities) return;
-        
-        const sampleTag = allSampleTags[sampleIndex];
-        const intensity = pepData.intensities[sampleTag];
-        
-        if (intensity !== undefined && intensity !== null) {
-            setTooltipData({
-                precursorTag,
-                sampleTag,
-                intensity,
-                precursorSequence: pepData.sequence || precursorTag
-            });
-            setTooltipLeft(point.x + margin.left);
-            setTooltipTop(point.y + margin.top);
-        }
+        const idx = Math.round(xScale.invert(point.x - MARGIN.left));
+        if (idx < 0 || idx >= allSampleTags.length) return;
+        const value = seriesByTag[precursorTag]?.[idx];
+        if (value === null || value === undefined) return;
+        setTooltip({
+            precursorTag,
+            sampleTag: allSampleTags[idx],
+            intensity: value,
+            sequence: intensityData[precursorTag]?.sequence || precursorTag,
+            left: MARGIN.left + xScale(idx),
+            top: MARGIN.top + yScale(value)
+        });
     };
 
-    const handleMouseLeave = () => {
-        setTooltipData(null);
-        if (onPrecursorHover) onPrecursorHover(null);
+    const handleEnter = (tag) => onPrecursorHover?.(tag);
+    const handleLeave = () => {
+        setTooltip(null);
+        onPrecursorHover?.(null);
     };
-
-    const handleMouseEnter = (precursorTag) => {
-        if (onPrecursorHover) onPrecursorHover(precursorTag);
-    };
-
-    if (validPrecursors.length === 0) {
-        return (
-            <div style={{ width, height, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid #e9ecef", borderRadius: "4px" }}>
-                <div style={{ color: "#6c757d" }}>Select precursors to view intensities</div>
-            </div>
-        );
-    }
 
     return (
-        <div className="position--relative">
-            <svg width={width} height={height}>
-                <defs>
-                    {/* Gradient for hover effect */}
-                    <linearGradient id="lineGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#ff6b6b" stopOpacity={0.8} />
-                        <stop offset="100%" stopColor="#ff6b6b" stopOpacity={0.2} />
-                    </linearGradient>
-                </defs>
-
-                {/* Grid */}
-                <GridRows
-                    scale={yScale}
-                    width={innerWidth}
-                    stroke="#e9ecef"
-                    strokeDasharray="2,2"
-                    left={margin.left}
-                />
-                <GridColumns
-                    scale={xScale}
-                    height={innerHeight}
-                    stroke="#e9ecef"
-                    strokeDasharray="2,2"
-                    top={margin.top}
-                />
-
-                {/* Axes */}
-                <AxisBottom
-                    scale={xScale}
-                    top={margin.top + innerHeight}
-                    left={margin.left}
-                    label="Samples"
-                    labelOffset={30}
-                    labelProps={{ fontSize: 12, fill: "#212529" }}
-                    tickLabelProps={{ fontSize: 10, fill: "#6c757d" }}
-                    tickFormat={(index) => allSampleTags[index] || String(index)}
-                />
-                <AxisLeft
-                    scale={yScale}
-                    left={margin.left}
-                    top={margin.top}
-                    label="Intensity"
-                    labelOffset={30}
-                    labelProps={{ fontSize: 12, fill: "#212529" }}
-                    tickLabelProps={{ fontSize: 10, fill: "#6c757d" }}
-                />
-
-                {/* Line paths for each precursor */}
-                <Group top={margin.top} left={margin.left}>
-                    {validPrecursors.map((precursorTag, pidx) => {
-                        const intensities = getPrecursorIntensities(precursorTag);
-                        const color = colorScale(precursorTag);
-                        const isHovered = hoverPrecursorTag === precursorTag;
-                        
-                        // Create points array
-                        const points = intensities.map((intensity, sidx) => ({
-                            x: xScale(sidx),
-                            y: intensity !== null ? yScale(intensity) : null,
-                            intensity,
-                            sampleTag: allSampleTags[sidx]
-                        })).filter(p => p.y !== null);
-
-                        // Draw line
-                        if (points.length > 1) {
-                            return (
-                                <Group key={`precursor-line-${precursorTag}`}>
-                                    <LinePath
-                                        data={points}
-                                        x={(d) => d.x}
-                                        y={(d) => d.y}
-                                        stroke={isHovered ? "#ff6b6b" : color}
-                                        strokeWidth={isHovered ? 3 : 2}
-                                        strokeOpacity={0.8}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        onMouseMove={(e) => handleMouseMove(e, precursorTag)}
-                                        onMouseEnter={() => handleMouseEnter(precursorTag)}
-                                        onMouseLeave={handleMouseLeave}
-                                    />
-                                    
-                                    {/* Circles at each data point */}
-                                    {points.map((point, idx) => (
-                                        <circle
-                                            key={`point-${precursorTag}-${idx}`}
-                                            cx={point.x}
-                                            cy={point.y}
-                                            r={isHovered ? 6 : 4}
-                                            fill={isHovered ? "#ff6b6b" : color}
-                                            fillOpacity={0.8}
-                                            stroke="white"
-                                            strokeWidth={isHovered ? 2 : 1}
-                                            onMouseMove={(e) => handleMouseMove(e, precursorTag)}
-                                            onMouseEnter={() => handleMouseEnter(precursorTag)}
-                                            onMouseLeave={handleMouseLeave}
-                                        />
-                                    ))}
-                                </Group>
-                            );
-                        }
-                        return null;
-                    })}
-                </Group>
-
-                {/* Legend */}
-                <Group top={margin.top} left={margin.left + innerWidth + 10}>
-                    {validPrecursors.slice(0, 10).map((precursorTag, idx) => {
-                        const color = colorScale(precursorTag);
-                        const isHovered = hoverPrecursorTag === precursorTag;
-                        return (
-                            <Group key={`legend-${precursorTag}`} top={idx * 20}>
-                                <line
-                                    x1={0}
-                                    y1={0}
-                                    x2={15}
-                                    y2={0}
-                                    stroke={isHovered ? "#ff6b6b" : color}
-                                    strokeWidth={2}
-                                />
-                                <text
-                                    x={20}
-                                    y={5}
-                                    fontSize={11}
-                                    fill={isHovered ? "#ff6b6b" : "#212529"}
-                                    fontWeight={isHovered ? "bold" : "normal"}
-                                >
-                                    {precursorTag}
-                                </text>
-                            </Group>
-                        );
-                    })}
-                    {validPrecursors.length > 10 && (
-                        <text x={0} y={210} fontSize={10} fill="#6c757d">
-                            +{validPrecursors.length - 10} more
-                        </text>
-                    )}
-                </Group>
-            </svg>
-
-            {/* Tooltip */}
-            {tooltipData && (
+        <div
+            ref={containerRef}
+            style={{ width: "100%", minWidth: 0, maxWidth: "100%", overflow: "hidden", position: "relative" }}
+        >
+            {validPrecursors.length === 0 ? (
                 <div
                     style={{
-                        position: "absolute",
-                        top: tooltipTop - 50,
-                        left: tooltipLeft + 10,
-                        backgroundColor: "white",
-                        border: "1px solid #dee2e6",
-                        borderRadius: "4px",
-                        padding: "8px 10px",
-                        boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
-                        fontSize: "12px",
-                        pointerEvents: "none",
-                        zIndex: 1000
+                        height,
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "4px",
+                        border: "1px dashed #ced4da",
+                        borderRadius: "6px",
+                        backgroundColor: "#fafbfc",
+                        color: "#868e96",
+                        fontSize: "13px",
+                        textAlign: "center",
+                        padding: "0 1rem",
+                        boxSizing: "border-box"
                     }}
                 >
-                    <div><strong>{tooltipData.precursorTag}</strong></div>
-                    <div>Sample: {tooltipData.sampleTag}</div>
-                    <div>Intensity: {tooltipData.intensity.toFixed(2)}</div>
-                    <div>Seq: {tooltipData.precursorSequence.slice(0, 20)}{tooltipData.precursorSequence.length > 20 ? "..." : ""}</div>
+                    <div style={{ fontWeight: 600, color: "#6c757d" }}>No precursors selected</div>
+                    <div>Click precursors in the sequence to compare their intensities</div>
                 </div>
+            ) : (
+                <>
+                    <svg width={plotWidth} height={height} style={{ display: "block", maxWidth: "100%" }}>
+                        <GridRows
+                            scale={yScale}
+                            width={innerWidth}
+                            left={MARGIN.left}
+                            top={MARGIN.top}
+                            stroke="#e9ecef"
+                            strokeDasharray="2,2"
+                        />
+                        <GridColumns
+                            scale={xScale}
+                            height={innerHeight}
+                            left={MARGIN.left}
+                            top={MARGIN.top}
+                            tickValues={xTickValues}
+                            stroke="#e9ecef"
+                            strokeDasharray="2,2"
+                        />
+
+                        <AxisBottom
+                            scale={xScale}
+                            top={MARGIN.top + innerHeight}
+                            left={MARGIN.left}
+                            tickValues={xTickValues}
+                            tickFormat={(i) => String(i + 1).padStart(2, "0")}
+                            label="Samples"
+                            labelOffset={14}
+                            stroke="#adb5bd"
+                            tickStroke="#adb5bd"
+                            labelProps={{ fontSize: 12, fill: "#495057", textAnchor: "middle" }}
+                            tickLabelProps={{ fontSize: 10, fill: "#6c757d", textAnchor: "middle" }}
+                        />
+                        <AxisLeft
+                            scale={yScale}
+                            left={MARGIN.left}
+                            top={MARGIN.top}
+                            numTicks={6}
+                            label="log2 intensity"
+                            labelOffset={34}
+                            stroke="#adb5bd"
+                            tickStroke="#adb5bd"
+                            labelProps={{ fontSize: 12, fill: "#495057", textAnchor: "middle" }}
+                            tickLabelProps={{ fontSize: 10, fill: "#6c757d", textAnchor: "end", dx: -4, dy: 3 }}
+                        />
+
+                        <Group top={MARGIN.top} left={MARGIN.left}>
+                            {drawOrder.map(tag => {
+                                const color = colorScale(tag);
+                                const isHovered = hoverPrecursorTag === tag;
+                                const opacity = isHovered ? 1 : hoverActive ? 0.2 : 0.85;
+                                const points = seriesByTag[tag]
+                                    .map((v, i) => (v === null ? null : { x: xScale(i), y: yScale(v) }))
+                                    .filter(Boolean);
+                                return (
+                                    <Group key={`precursor-line-${tag}`}>
+                                        {points.length > 1 && (
+                                            <LinePath
+                                                data={points}
+                                                x={d => d.x}
+                                                y={d => d.y}
+                                                stroke={color}
+                                                strokeWidth={isHovered ? 3 : 2}
+                                                strokeOpacity={opacity}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                style={{ cursor: "pointer" }}
+                                                onMouseMove={(e) => handleMouseMove(e, tag)}
+                                                onMouseEnter={() => handleEnter(tag)}
+                                                onMouseLeave={handleLeave}
+                                            />
+                                        )}
+                                        {points.map((p, i) => (
+                                            <circle
+                                                key={`point-${tag}-${i}`}
+                                                cx={p.x}
+                                                cy={p.y}
+                                                r={isHovered ? 5 : 3.5}
+                                                fill={color}
+                                                fillOpacity={opacity}
+                                                stroke="#fff"
+                                                strokeWidth={1.5}
+                                                style={{ cursor: "pointer" }}
+                                                onMouseMove={(e) => handleMouseMove(e, tag)}
+                                                onMouseEnter={() => handleEnter(tag)}
+                                                onMouseLeave={handleLeave}
+                                            />
+                                        ))}
+                                    </Group>
+                                );
+                            })}
+                        </Group>
+                    </svg>
+
+                    {/* Legend below the plot so long precursor tags are never clipped */}
+                    <div
+                        style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: "6px 14px",
+                            padding: `6px 8px 0 ${MARGIN.left}px`,
+                            fontSize: "12px"
+                        }}
+                    >
+                        {validPrecursors.map(tag => {
+                            const isHovered = hoverPrecursorTag === tag;
+                            return (
+                                <div
+                                    key={`legend-${tag}`}
+                                    onMouseEnter={() => handleEnter(tag)}
+                                    onMouseLeave={handleLeave}
+                                    style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: "6px",
+                                        cursor: "default",
+                                        fontFamily: "monospace",
+                                        fontWeight: isHovered ? 700 : 400,
+                                        opacity: hoverActive && !isHovered ? 0.45 : 1,
+                                        transition: "opacity 120ms"
+                                    }}
+                                >
+                                    <span style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: colorScale(tag), flexShrink: 0 }} />
+                                    {tag}
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {tooltip && (
+                        <div
+                            style={{
+                                position: "absolute",
+                                top: tooltip.top,
+                                left: tooltip.left,
+                                transform: tooltip.left > plotWidth - 200
+                                    ? "translate(calc(-100% - 12px), -50%)"
+                                    : "translate(12px, -50%)",
+                                backgroundColor: "white",
+                                border: "1px solid #dee2e6",
+                                borderRadius: "4px",
+                                padding: "6px 10px",
+                                boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
+                                fontSize: "12px",
+                                pointerEvents: "none",
+                                whiteSpace: "nowrap",
+                                zIndex: 1000
+                            }}
+                        >
+                            <div style={{ fontWeight: 700, fontFamily: "monospace" }}>{tooltip.precursorTag}</div>
+                            <div>Sample: {tooltip.sampleTag}</div>
+                            <div>log2 intensity: {tooltip.intensity.toFixed(2)}</div>
+                            <div>
+                                Seq: {tooltip.sequence.slice(0, 20)}{tooltip.sequence.length > 20 ? "…" : ""}
+                            </div>
+                        </div>
+                    )}
+                </>
             )}
         </div>
     );

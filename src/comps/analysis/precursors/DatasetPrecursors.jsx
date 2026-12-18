@@ -100,12 +100,14 @@ function DatasetPrecursors() {
     }
 
     return (
-        <div>
+        <div style={{ minWidth: 0 }}>
             <h2>Precursors</h2>
             <div
                 style={{
                     display: "grid",
-                    gridTemplateColumns: "450px 1fr",
+                    // minmax(0, 1fr) lets the right column shrink to the viewport
+                    // instead of growing to fit its widest child
+                    gridTemplateColumns: "450px minmax(0, 1fr)",
                     gridTemplateRows: "auto 1fr",
                     gap: "2rem",
                 }}
@@ -126,7 +128,7 @@ function DatasetPrecursors() {
                     />
                 </div>
                 {/* Column 2: Precursors Load for each selected protein group */}
-                <div className="margin-left--medium">
+                <div className="margin-left--medium" style={{ minWidth: 0 }}>
                     {selectedProteinTags.length === 0 ? (
                         <div style={{
                             padding: "2rem",
@@ -139,7 +141,7 @@ function DatasetPrecursors() {
                             <p>Select a protein group from the left panel to view precursor analysis.</p>
                         </div>
                     ) : (
-                        selectedProteinTags.map((protein_tag, index) => (
+                        selectedProteinTags.map((protein_tag) => (
                             <div
                                 key={protein_tag}
                                 style={{
@@ -147,7 +149,9 @@ function DatasetPrecursors() {
                                     border: "1px solid #e9ecef",
                                     borderRadius: "5px",
                                     padding: "10px",
-                                    backgroundColor: "#fff"
+                                    backgroundColor: "#fff",
+                                    minWidth: 0,
+                                    boxSizing: "border-box"
                                 }}
                             >
                                 <div
