@@ -23,6 +23,16 @@ function hashColor(tag) {
 }
 
 /**
+ * Parse a modification string 'residue+peptidePosition:unimodId', e.g. 'T4:21',
+ * as returned by the precursor API. Returns null for malformed strings.
+ */
+function parseModificationString(modificationString) {
+    const match = /^(\w)(\d+):(\d+)$/.exec(String(modificationString || "").trim());
+    if (!match) return null;
+    return { residue: match[1].toUpperCase(), position: parseInt(match[2], 10), unimodId: parseInt(match[3], 10) };
+}
+
+/**
  * SequenceViewer component for visualizing precursors mapped to a protein sequence.
  *
  * @param {Object} props
@@ -34,8 +44,12 @@ function hashColor(tag) {
  * @param {string} [props.searchTerm=""] - Search term to filter/highlight precursors
  * @param {string[]} [props.selectedPrecursorTags=[]] - Tags selected in the parent (outlined)
  * @param {string} [props.hoverPrecursorTag] - Tag hovered elsewhere (e.g. in the intensity plot)
+ * @param {Object} [props.modificationMeta={}] - Optional map unimodId -> { text, color } for the
+ *        modification markers (e.g. from /api/modifications). Falls back to a deterministic color
+ *        and 'UniMod <id>' labels.
  * @param {Function} [props.onPrecursorClick] - (precursor) => void
  * @param {Function} [props.onPrecursorHover] - (precursor | null) => void
+ * @param {Function} [props.onModClick] - (marker) => void, marker: { proteinPosition, residue, unimodId, count, precursorTags }
  */
 function SequenceViewer({
     sequence = "",
@@ -47,11 +61,17 @@ function SequenceViewer({
     searchTerm = "",
     selectedPrecursorTags = [],
     hoverPrecursorTag = null,
+    modificationMeta = {},
     onPrecursorClick,
-    onPrecursorHover
+    onPrecursorHover,
+    onModClick
 }) {
     const [hoveredPrecursor, setHoveredPrecursor] = useState(null);
     const [selectedPrecursor, setSelectedPrecursor] = useState(null);
+    const [hoveredMod, setHoveredMod] = useState(null);
+
+    const modColor = (unimodId) => (modificationMeta[unimodId] && modificationMeta[unimodId].color) || hashColor(`unimod_${unimodId}`);
+    const modText = (unimodId) => (modificationMeta[unimodId] && modificationMeta[unimodId].text) || `UniMod ${unimodId}`;
 
     const lowerSearch = searchTerm.trim().toLowerCase();
     const isSearching = lowerSearch.length > 0;
@@ -94,6 +114,54 @@ function SequenceViewer({
             coveragePct: sequence.length ? Math.round((100 * covered) / sequence.length) : 0
         };
     }, [precursors, filteredPrecursors, isSearching, sequence.length]);
+
+    // Modification markers aggregated per (line, column, modification) so that many
+    // precursors supporting the same site (e.g. 20 phospho peptides over S473) render as a
+    // single marker with a count instead of overlapping circles. Distinct modifications at
+    // the same position get stacked into vertical lanes (non-overlapping in dense regions).
+    const { modMarkers, modPositionColors, modLegend } = useMemo(() => {
+        const aggregated = {};
+        filteredPrecursors.forEach(p => {
+            if (!Array.isArray(p.modifications) || !p.start) return;
+            p.modifications.forEach(modificationString => {
+                const parsed = parseModificationString(modificationString);
+                if (!parsed) return;
+                const proteinPosition = p.start + parsed.position - 1;
+                if (proteinPosition < 1 || proteinPosition > sequence.length) return;
+                const key = `${proteinPosition}_${parsed.unimodId}`;
+                if (!aggregated[key]) {
+                    aggregated[key] = {
+                        proteinPosition,
+                        residue: parsed.residue,
+                        unimodId: parsed.unimodId,
+                        precursorTags: new Set()
+                    };
+                }
+                aggregated[key].precursorTags.add(p.tag);
+            });
+        });
+
+        // lane assignment: distinct modifications at the same protein position are stacked
+        const byPosition = {};
+        Object.values(aggregated).forEach(marker => {
+            (byPosition[marker.proteinPosition] = byPosition[marker.proteinPosition] || []).push(marker);
+        });
+        Object.values(byPosition).forEach(group => {
+            group.sort((a, b) => a.unimodId - b.unimodId).forEach((marker, index) => {
+                marker.lane = index % 3; // 0 = on the bar, 1 = above, 2 = below
+            });
+        });
+
+        const positionColors = {};
+        const legend = {};
+        Object.values(aggregated).forEach(marker => {
+            positionColors[marker.proteinPosition] = modColor(marker.unimodId);
+            if (!legend[marker.unimodId]) legend[marker.unimodId] = { text: modText(marker.unimodId), color: modColor(marker.unimodId), count: 0 };
+            legend[marker.unimodId].count += 1;
+        });
+
+        return { modMarkers: Object.values(aggregated), modPositionColors: positionColors, modLegend: legend };
+    }, [filteredPrecursors, sequence.length, modificationMeta]);
 
     const selectedSet = useMemo(() => new Set(selectedPrecursorTags), [selectedPrecursorTags]);
     const activeHoverTag = hoveredPrecursor?.tag ?? hoverPrecursorTag;
@@ -159,6 +227,26 @@ function SequenceViewer({
                         ? <span><strong>{filteredPrecursors.length}</strong> matching search</span>
                         : <span style={{ color: "#dc3545" }}>No matches</span>
                 )}
+                {modMarkers.length > 0 && (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                        <strong>{modMarkers.length}</strong> modified sites:
+                        {Object.entries(modLegend).map(([unimodId, entry]) => (
+                            <span key={unimodId} style={{ display: "inline-flex", alignItems: "center", gap: "3px" }} title={`${entry.text} (UniMod ${unimodId})`}>
+                                <span
+                                    style={{
+                                        display: "inline-block",
+                                        width: "9px",
+                                        height: "9px",
+                                        borderRadius: "50%",
+                                        backgroundColor: entry.color,
+                                        border: "1px solid rgba(0,0,0,0.35)"
+                                    }}
+                                />
+                                {entry.text} ({entry.count})
+                            </span>
+                        ))}
+                    </span>
+                )}
             </div>
 
             <div
@@ -209,6 +297,52 @@ function SequenceViewer({
                             })
                         );
                     })}
+
+                    {modMarkers.map(marker => {
+                        const lineIndex = Math.floor((marker.proteinPosition - 1) / charactersPerLine);
+                        const column = (marker.proteinPosition - 1) % charactersPerLine;
+                        const cx = LABEL_WIDTH + column * charWidth + charWidth / 2;
+                        const cy = TOP_PADDING + lineIndex * LINE_STRIDE + lineHeight / 2 + (marker.lane === 1 ? -10 : marker.lane === 2 ? 10 : 0);
+                        const count = marker.precursorTags.size;
+                        const isHoveredMod = hoveredMod && hoveredMod.proteinPosition === marker.proteinPosition && hoveredMod.unimodId === marker.unimodId;
+                        const color = modColor(marker.unimodId);
+                        const radius = count > 1 ? 7 : 5;
+                        return (
+                            <g
+                                key={`mod_${marker.proteinPosition}_${marker.unimodId}`}
+                                style={{ pointerEvents: "auto", cursor: "pointer" }}
+                                onMouseEnter={() => setHoveredMod({ ...marker, count, text: modText(marker.unimodId), color })}
+                                onMouseLeave={() => setHoveredMod(null)}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (onModClick) onModClick({ proteinPosition: marker.proteinPosition, residue: marker.residue, unimodId: marker.unimodId, count, precursorTags: Array.from(marker.precursorTags) });
+                                }}
+                            >
+                                <circle
+                                    cx={cx}
+                                    cy={cy}
+                                    r={isHoveredMod ? radius + 1.5 : radius}
+                                    fill={color}
+                                    fillOpacity={isHoveredMod ? 0.95 : 0.85}
+                                    stroke={isHoveredMod ? "#212529" : "#ffffff"}
+                                    strokeWidth={isHoveredMod ? 2 : 1}
+                                />
+                                {count > 1 ? (
+                                    <text
+                                        x={cx}
+                                        y={cy + 3}
+                                        textAnchor="middle"
+                                        fontSize={count > 9 ? 7 : 9}
+                                        fontWeight={700}
+                                        fill="#ffffff"
+                                        style={{ pointerEvents: "none", userSelect: "none" }}
+                                    >
+                                        {count > 9 ? "9+" : count}
+                                    </text>
+                                ) : null}
+                            </g>
+                        );
+                    })}
                 </svg>
 
                 <div style={{ padding: `${TOP_PADDING}px 0` }}>
@@ -235,20 +369,23 @@ function SequenceViewer({
                                     const position = lineIndex * charactersPerLine + charIndex + 1;
                                     const isMatch = matchCoverage[position] === 1;
                                     const isCovered = coverage[position] === 1;
+                                    const modColorHere = modPositionColors[position];
                                     return (
                                         <span
                                             key={position}
-                                            title={`Position ${position}`}
+                                            title={`Position ${position}${modColorHere ? " - modified" : ""}`}
                                             style={{
                                                 width: `${charWidth}px`,
                                                 height: `${lineHeight}px`,
                                                 display: "inline-flex",
                                                 alignItems: "center",
                                                 justifyContent: "center",
-                                                backgroundColor: isMatch ? colors.highlight : isCovered ? "#eef1f4" : "transparent",
+                                                backgroundColor: modColorHere
+                                                    ? `${modColorHere}40`
+                                                    : isMatch ? colors.highlight : isCovered ? "#eef1f4" : "transparent",
                                                 color: isCovered ? colors.text : "#adb5bd",
                                                 fontSize: "14px",
-                                                fontWeight: isMatch ? 700 : isCovered ? 600 : 400,
+                                                fontWeight: isMatch || modColorHere ? 700 : isCovered ? 600 : 400,
                                                 cursor: "default"
                                             }}
                                         >
@@ -273,7 +410,36 @@ function SequenceViewer({
                     boxSizing: "border-box"
                 }}
             >
-                {details ? (
+                {hoveredMod ? (
+                    <>
+                        <div style={{ fontWeight: 600, marginBottom: "4px", display: "flex", alignItems: "center", gap: "6px" }}>
+                            <span
+                                style={{
+                                    display: "inline-block",
+                                    width: "10px",
+                                    height: "10px",
+                                    borderRadius: "50%",
+                                    backgroundColor: hoveredMod.color,
+                                    border: "1px solid #212529"
+                                }}
+                            />
+                            Modification:{" "}
+                            <span style={{ fontFamily: "monospace" }}>
+                                {hoveredMod.residue}{hoveredMod.proteinPosition}
+                            </span>{" "}
+                            &middot; {hoveredMod.text} (UniMod {hoveredMod.unimodId})
+                        </div>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 16px", ...statStyle }}>
+                            <span>
+                                <strong>Supporting precursors:</strong> {hoveredMod.count}
+                            </span>
+                            <span style={{ fontFamily: "monospace", fontSize: "12px" }}>
+                                {Array.from(hoveredMod.precursorTags).slice(0, 4).join("  ")}
+                                {hoveredMod.count > 4 ? "  …" : ""}
+                            </span>
+                        </div>
+                    </>
+                ) : details ? (
                     <>
                         <div style={{ fontWeight: 600, marginBottom: "4px" }}>
                             {hoveredPrecursor ? "Hovered" : "Selected"}:{" "}
@@ -295,6 +461,7 @@ function SequenceViewer({
 
             <div style={{ marginTop: "6px", fontSize: "11px", color: "#868e96" }}>
                 Precursors at the same position (e.g. different charge states) are stacked slightly offset.
+                Modification markers aggregate all supporting precursors of a site; the number is the supporting precursor count.
             </div>
         </div>
     );
