@@ -25,6 +25,23 @@ const parseQuantificationValue = (raw) => {
 };
 
 /**
+ * Downloads the type's example file as a tab-separated file so users can start from a
+ * valid template (unmodified rows, modified rows with the modifications column).
+ */
+const downloadExampleFile = (type) => {
+    if (!type.example) return;
+    const blob = new Blob([type.example], { type: "text/tab-separated-values" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = type.exampleFileName || "quantification_example.tsv";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+};
+
+/**
  * Quantification type configurations.
  * Each type defines its required columns, column auto-mapping keywords,
  * line parser and the api hook used to upload a chunk.
@@ -79,16 +96,40 @@ const QUANTIFICATION_TYPES = {
             rt: ["rt", "retention time", "retention_time", "retentiontime", "elution time", "elution_time", "elutiontime"],
             charge: ["charge", "z", "precursor charge", "precursor_charge"],
             protein_group_tag: ["PG.ProteinGroups", "protein group", "protein_group", "protein group tag", "protein_group_tag", "protein group id", "protein_group_id"],
+            modifications: ["modifications", "modification", "unimod", "variable mod", "variablemod", "ptm"],
         },
-        parseLine: (cols, columnIndex) => ({
-            sample_tag: cols[columnIndex.sample_tag],
-            value: parseFloat(cols[columnIndex.value]) || 0,
-            score: parseFloat(cols[columnIndex.score]) || 0,
-            tag: cols[columnIndex.peptide_tag],
-            rt: parseFloat(cols[columnIndex.rt]) || null,
-            charge: parseInt(cols[columnIndex.charge]) || null,
-            protein_group_tag: cols[columnIndex.protein_group_tag],
-        }),
+        optionalColumns: [
+            { key: "modifications", label: "Modifications (optional)" },
+        ],
+        parseLine: (cols, columnIndex) => {
+            const sequence = cols[columnIndex.peptide_tag];
+            const modificationsColumn = columnIndex.modifications;
+            const modifications =
+                modificationsColumn !== undefined && modificationsColumn !== ""
+                    ? (cols[modificationsColumn] || "").split(";").map((modification) => modification.trim()).filter(Boolean)
+                    : [];
+            return {
+                sample_tag: cols[columnIndex.sample_tag],
+                value: parseFloat(cols[columnIndex.value]) || 0,
+                score: parseFloat(cols[columnIndex.score]) || 0,
+                tag: sequence,
+                sequence: sequence,
+                rt: parseFloat(cols[columnIndex.rt]) || null,
+                charge: parseInt(cols[columnIndex.charge]) || null,
+                protein_group_tag: cols[columnIndex.protein_group_tag],
+                modifications: modifications,
+            };
+        },
+        exampleFileName: "precursor_quantification_example.tsv",
+        example: [
+            "sample_tag\tpeptide\tvalue\tscore\trt\tcharge\tprotein_group_tag\tmodifications",
+            "sam1\tPEPTIDEK\t20.5\t11.2\t24.6\t2\tpg1\t",
+            "sam1\tPEPTMIDEK\t21.3\t10.8\t31.2\t2\tpg1\tM7:35",
+            "sam1\tPEPTIDEK\t19.8\t9.5\t40.1\t2\tpg1\tT4:21",
+            "sam1\tPEPTIDEK\t18.7\t8.9\t40.2\t2\tpg1\tT4:21;S8:21",
+        ].join("\n"),
+        exampleNote:
+            "Leave the modifications column empty for unmodified precursors. Modified rows list the variable modifications as 'residue+position:unimod id', separated by ';' (e.g. M7:35 for oxidized methionine, T4:21 for phosphorylated threonine, UniMod 21 = Phospho). Multiple sites of one modification (e.g. T4:21;S8:21) form their own multi-site feature in the site analytics. Fixed modifications such as carbamidomethylated cysteine do not need to be listed - the sequence is the stripped peptide. The precursor tag is derived from the sequence, charge and modifications on the server.",
     },
 };
 
@@ -191,7 +232,7 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
      */
     const resetColumnIndex = useCallback(() => {
         const initial = {};
-        type.requiredColumns.forEach((col) => {
+        [...type.requiredColumns, ...(type.optionalColumns || [])].forEach((col) => {
             initial[col.key] = undefined;
         });
         setColumnIndex(initial);
@@ -248,7 +289,7 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
 
         setColumnIndex((prev) => {
             const updated = { ...prev };
-            type.requiredColumns.forEach((col) => {
+            [...type.requiredColumns, ...(type.optionalColumns || [])].forEach((col) => {
                 const keywords = type.columnKeywords[col.key] || [];
                 console.log(keywords)
                 const foundIdx = headers.findIndex((header) =>
@@ -270,7 +311,7 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
     const handleHeaderSelect = useCallback((key, idx) => {
         setColumnIndex((prev) => ({
             ...prev,
-            [key]: idx,
+            [key]: idx === "" ? undefined : idx,
         }));
     }, []);
 
@@ -674,7 +715,51 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
                 <span>
                     Quantification files must be uploaded in a long format. The columns must be tab-separated. The
                     required columns are: {type.requiredColumns.map((col) => col.label).join(", ")}
+                    {_.isArray(type.optionalColumns) && type.optionalColumns.length > 0
+                        ? ` Optional columns: ${type.optionalColumns.map((col) => col.label).join(", ")}`
+                        : null}
                 </span>
+                {type.example ? (
+                    <details style={{ marginTop: 8 }}>
+                        <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+                            Example file
+                            <button
+                                type="button"
+                                onClick={(e) => { e.preventDefault(); downloadExampleFile(type); }}
+                                style={{
+                                    marginLeft: 8,
+                                    padding: "2px 10px",
+                                    background: HIGHLIGHT_COLOR,
+                                    color: "#fff",
+                                    border: "none",
+                                    borderRadius: 4,
+                                    fontSize: 12,
+                                    fontWeight: 500,
+                                    cursor: "pointer"
+                                }}
+                                title="Download the example as a tab-separated file"
+                            >
+                                Download example file
+                            </button>
+                        </summary>
+                        <pre
+                            style={{
+                                marginTop: 8,
+                                padding: 12,
+                                background: "#f9fafb",
+                                border: "1px solid #e5e7eb",
+                                borderRadius: 8,
+                                fontSize: 12,
+                                overflowX: "auto",
+                            }}
+                        >
+                            {type.example}
+                        </pre>
+                        {type.exampleNote ? (
+                            <span style={{ fontSize: 12, color: "#6b7280", display: "block", marginTop: 8 }}>{type.exampleNote}</span>
+                        ) : null}
+                    </details>
+                ) : null}
                 {type.showSampleTagCopy && (
                     <div style={{ float: "right" }}>
                         <CopySubmissionSampleTags submission_tag={submission_tag} />
@@ -777,7 +862,7 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
                     }}
                 >
                     <h4 style={{ margin: 0, marginBottom: 12, fontSize: 14, fontWeight: 600 }}>Map Required Columns:</h4>
-                    {type.requiredColumns.map((col) => {
+                    {[...type.requiredColumns, ...(type.optionalColumns || [])].map((col) => {
                         const isMapped = columnIndex[col.key] !== undefined;
                         return (
                             <div key={col.key} style={{ marginBottom: 8, display: "flex", alignItems: "center" }}>
@@ -793,7 +878,7 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
                                 </label>
                                 <select
                                     value={columnIndex[col.key] ?? ""}
-                                    onChange={(e) => handleHeaderSelect(col.key, Number(e.target.value))}
+                                    onChange={(e) => handleHeaderSelect(col.key, e.target.value === "" ? "" : Number(e.target.value))}
                                     disabled={uploadStatus === "uploading"}
                                     style={{
                                         padding: 6,
@@ -804,8 +889,8 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
                                         flex: 1,
                                     }}
                                 >
-                                    <option value="" disabled>
-                                        Select column
+                                    <option value="" disabled={type.requiredColumns.includes(col)}>
+                                        {type.requiredColumns.includes(col) ? "Select column" : "Not used"}
                                     </option>
                                     {headers.map((header, idx) => (
                                         <option key={idx} value={idx}>
