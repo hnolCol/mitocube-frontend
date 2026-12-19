@@ -49,6 +49,19 @@ export function EditAttribute({attribute_tag}) {
     const {data : min_state, isSuccess : isMinStateSuccess} = api.attributes.queryAttributes.useGetAttributeMinState({tag : attribute_tag}, {enabled : _.isString(attribute_tag) && attribute_tag.length > 0, staleTime : Infinity})
     const { data : ancestor_tags } = api.attributes.queryAttributes.useGetAttributeAncestors({tag : attribute_tag}, {enabled : _.isString(attribute_tag) && attribute_tag.length > 0, staleTime : Infinity})
     const {data : required_trait_tags, isSuccess : isRequiredTraitTagsSuccess } = api.traits.queryTraits.useGetRequiredTraits({tag : attribute_tag}, { enabled : _.isString(attribute_tag) && attribute_tag.length > 0, staleTime : Infinity})
+    const {data : required_trait_owners} = api.traits.queryTraits.useGetRequiredTraitOwners({tag : attribute_tag}, {enabled : _.isString(attribute_tag) && attribute_tag.length > 0, staleTime : Infinity})
+
+    const valid_required_trait_owner_tags = (parents) => new Set(_.union(parents, ancestor_tags))
+
+    const pruneRequiredTraitsForParents = (required_traits, parents) => {
+        if (!_.isArray(required_traits) || required_traits.length === 0) return []
+        const valid_owners = valid_required_trait_owner_tags(parents)
+        return required_traits.filter(trait_tag => {
+            const owners = required_trait_owners?.[trait_tag]
+            if (!_.isArray(owners)) return true
+            return parents.length > 0 && _.intersection(owners, [...valid_owners]).length > 0
+        })
+    }
 
     
     useEffect(() => {
@@ -70,6 +83,11 @@ export function EditAttribute({attribute_tag}) {
         patchAttribute({tag : attribute_tag, ...attribute}, {
             onSuccess: () => {
                 queryClient.invalidateQueries({ queryKey: ["getAttribute", attribute_tag] })
+                queryClient.invalidateQueries({ queryKey: ["getAttributeChildren"] })
+                queryClient.invalidateQueries({ queryKey: ["getAttributeParents"] })
+                queryClient.invalidateQueries({ queryKey: ["getAttributeAncestors"] })
+                queryClient.invalidateQueries({ queryKey: ["getRequiredTraits", attribute_tag] })
+                queryClient.invalidateQueries({ queryKey: ["getRequiredTraitOwners", attribute_tag] })
                 setIsErrorSuccessAlert(true)
             },
             onError: () => {
@@ -172,8 +190,12 @@ export function EditAttribute({attribute_tag}) {
                         Note that required traits must be of the same attribute as its parent.</span>
                 
                  <MultipleAttributeSelection selectedItems={attribute.parents}
-                    onAttributeSelect={(attribute_tag) => setAttribute(prevValues =>
-                    { return { ...prevValues, parents: addStringToArrayOrRemove({ array: prevValues.parents, string: attribute_tag }) } })} />
+                    onAttributeSelect={(selected_attribute_tag) => setAttribute(prevValues =>
+                    {
+                        const parents = addStringToArrayOrRemove({ array: prevValues.parents, string: selected_attribute_tag })
+                        return { ...prevValues, parents,
+                            required_trait_tags: prevValues.parents.includes(selected_attribute_tag) ? pruneRequiredTraitsForParents(prevValues.required_trait_tags, parents) : prevValues.required_trait_tags }
+                    })} />
                 </div>
                 <div>
                     <h4>Required traits</h4>
