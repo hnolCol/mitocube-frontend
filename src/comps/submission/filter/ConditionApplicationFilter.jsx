@@ -5,10 +5,10 @@ import { ConditionApplicationsView } from "@/comps/core/base/condition_applicati
 import _ from "lodash";
 import { Attribute } from "@/comps/core/base/attributes/Attribute";
 import { Trait } from "@/comps/core/base/traits/Trait";
-import { addStringToArrayOrRemove } from "@/services/arrays/transforms";
+import { addStringToArrayOrRemove, addItemToArrayOrRemoveIfPresentByTag } from "@/services/arrays/transforms";
 
 
-function CAHItem({ cahierarchy, onSelect, level = 0 }) {
+function CAHItem({ cahierarchy, onSelect, level = 0, allowNodeSelect = false }) {
 
     const is_ca = _.isString(cahierarchy)
     const type = cahierarchy?.type
@@ -41,19 +41,25 @@ function CAHItem({ cahierarchy, onSelect, level = 0 }) {
                 marginLeft: level * 10,
                 padding: "1px",
                 borderLeft: "1px solid #eee",
-                cursor: "pointer"
+                cursor: allowNodeSelect ? "pointer" : "default"
             }}
         >
             {
                 !is_ca && type === "attribute"
                     ? (
-                        <button className="dropdown-button dropdown-button--attribute">
+                        <button
+                            className="dropdown-button dropdown-button--attribute"
+                            onClick={allowNodeSelect ? () => onSelect({ type, tag }) : undefined}
+                        >
                             <Attribute attribute_tag={tag} />
                         </button>
                     )
                     : type === "trait" && children.length > 1
                         ? (
-                            <button className="dropdown-button dropdown-button--trait">
+                            <button
+                                className="dropdown-button dropdown-button--trait"
+                                onClick={allowNodeSelect ? () => onSelect({ type, tag }) : undefined}
+                            >
                                 <Trait trait_tag={tag} />
                             </button>
                         )
@@ -75,7 +81,7 @@ function CAHItem({ cahierarchy, onSelect, level = 0 }) {
         </div>
     )
 }
-export function ConditionApplicationFilter({ setSubmissionFilter, submissionFilter, return_tags_only = false, infoText = "Submissions with the selected condition applications will be displayed.", showIncludeSampleLevelOption = true }) {
+export function ConditionApplicationFilter({ setSubmissionFilter, submissionFilter, return_tags_only = false, infoText = "Submissions with the selected condition applications will be displayed. Selecting a trait or attribute matches all of its condition applications.", showIncludeSampleLevelOption = true }) {
     const [searchString, setSearchString] = useState("");
     const [showDropdown, setShowDropdown] = useState(false);
 
@@ -107,22 +113,41 @@ export function ConditionApplicationFilter({ setSubmissionFilter, submissionFilt
     }, [submissionFilter.include_sample_ca]);
 
     const selectedCATags = submissionFilter.ca_tags || [];
+    const selectedTraitTags = return_tags_only ? [] : (submissionFilter.trait_tags || []);
 
     const handleSearchChange = (e) => {
         setSearchString(e.target.value);
     };
 
-    const handleSelectCA = (ca_tag) => {
-        const updatedCATags = addStringToArrayOrRemove({ array: submissionFilter.ca_tags || [], string: ca_tag })
-        if (return_tags_only) {
-            setSubmissionFilter(updatedCATags)
+    const handleSelectCA = (selection) => {
+        if (_.isString(selection)) {
+            const updatedCATags = addStringToArrayOrRemove({ array: submissionFilter.ca_tags || [], string: selection })
+            if (return_tags_only) {
+                setSubmissionFilter(updatedCATags)
+                return;
+            }
+            setSubmissionFilter(prev => ({
+                ...prev,
+                ca_tags: updatedCATags
+            }));
+
+            setSearchString("");
             return;
         }
-        setSubmissionFilter(prev => ({
-            ...prev,
-            ca_tags: updatedCATags
-        }));
-        
+
+        if (return_tags_only) return;
+        const { type, tag } = selection;
+        if (type === "trait") {
+            setSubmissionFilter(prev => ({
+                ...prev,
+                trait_tags: addStringToArrayOrRemove({ array: prev.trait_tags || [], string: tag })
+            }));
+        } else if (type === "attribute") {
+            setSubmissionFilter(prev => ({
+                ...prev,
+                attribute_tag: addItemToArrayOrRemoveIfPresentByTag({ array: prev.attribute_tag || [], item: { tag } })
+            }));
+        }
         setSearchString("");
     };
 
@@ -149,7 +174,7 @@ export function ConditionApplicationFilter({ setSubmissionFilter, submissionFilt
                 content={
                     <div style={{ minWidth: "700px", maxHeight: "50vh", overflowY: "auto" }}>
 
-                        {_.isArray(allCAs) ? allCAs.map(cahierachy => <CAHItem key={cahierachy.tag} cahierarchy={cahierachy} onSelect={handleSelectCA} />) : null}
+                        {_.isArray(allCAs) ? allCAs.map(cahierachy => <CAHItem key={cahierachy.tag} cahierarchy={cahierachy} onSelect={handleSelectCA} allowNodeSelect={!return_tags_only} />) : null}
                     </div>
                 }
                 minimal
@@ -197,6 +222,48 @@ export function ConditionApplicationFilter({ setSubmissionFilter, submissionFilt
                     ))}
                 </div>
             )}
+
+            {/* Selected trait display */}
+            {selectedTraitTags.length > 0 && (
+                <div className="flex flex-column" style={{ marginTop: "0.5rem", gap: "0.1rem" }}>
+                    {selectedTraitTags.map(tag => (
+                        <TraitDisplay key={tag} tag={tag} onRemove={() => handleSelectCA({ type: "trait", tag })} />
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function TraitDisplay({ tag, onRemove }) {
+    return (
+        <div style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "0.5rem",
+            marginBottom: "0.5rem",
+            backgroundColor: "#f5f5f5",
+            borderRadius: "3px"
+        }}>
+            <div className="width--expand">
+                <Trait trait_tag={tag} />
+            </div>
+            <button
+                onClick={onRemove}
+                style={{
+                    top: "0.5rem",
+                    right: "0.5rem",
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    fontSize: "1.5rem",
+                    color: "#666",
+                    padding: "0 0.5rem"
+                }}
+            >
+                ×
+            </button>
         </div>
     );
 }
