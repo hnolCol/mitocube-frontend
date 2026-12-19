@@ -25,6 +25,23 @@ const parseQuantificationValue = (raw) => {
 };
 
 /**
+ * Downloads the type's example file as a tab-separated file so users can start from a
+ * valid template (unmodified rows, modified rows with the modifications column).
+ */
+const downloadExampleFile = (type) => {
+    if (!type.example) return;
+    const blob = new Blob([type.example], { type: "text/tab-separated-values" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = type.exampleFileName || "quantification_example.tsv";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+};
+
+/**
  * Quantification type configurations.
  * Each type defines its required columns, column auto-mapping keywords,
  * line parser and the api hook used to upload a chunk.
@@ -103,6 +120,7 @@ const QUANTIFICATION_TYPES = {
                 modifications: modifications,
             };
         },
+        exampleFileName: "precursor_quantification_example.tsv",
         example: [
             "sample_tag\tpeptide\tvalue\tscore\trt\tcharge\tprotein_group_tag\tmodifications",
             "sam1\tPEPTIDEK\t20.5\t11.2\t24.6\t2\tpg1\t",
@@ -703,7 +721,27 @@ export function QuantificationUploader({ submission_tag, quantification_type = "
                 </span>
                 {type.example ? (
                     <details style={{ marginTop: 8 }}>
-                        <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600 }}>Example file</summary>
+                        <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+                            Example file
+                            <button
+                                type="button"
+                                onClick={(e) => { e.preventDefault(); downloadExampleFile(type); }}
+                                style={{
+                                    marginLeft: 8,
+                                    padding: "2px 10px",
+                                    background: HIGHLIGHT_COLOR,
+                                    color: "#fff",
+                                    border: "none",
+                                    borderRadius: 4,
+                                    fontSize: 12,
+                                    fontWeight: 500,
+                                    cursor: "pointer"
+                                }}
+                                title="Download the example as a tab-separated file"
+                            >
+                                Download example file
+                            </button>
+                        </summary>
                         <pre
                             style={{
                                 marginTop: 8,
