@@ -218,7 +218,22 @@ export function TraitChildSelection({ attribute_tag, onSelection, path, selected
         if (applicableRequiredTraits.length === 0) {
             setRequiredTraitsValid(true) // no required trait applies to this parent branch
         } else {
-            setRequiredTraitsValid(_.intersection(applicableRequiredTraits, pathTags).length == required_traits.length)
+            // group the applicable required traits by their owning attribute within the
+            // hierarchy: a single selected trait satisfies its owning attribute (OR within
+            // one attribute), while every owning attribute in the hierarchy must be
+            // satisfied (AND across attributes). Traits without owner info fall back to the
+            // legacy behavior of requiring every such trait to be selected.
+            const hierarchyTags = pathAttributeTags.length > 0 ? pathAttributeTags : pathTags
+            const traitsByOwner = _.groupBy(applicableRequiredTraits, required_id => {
+                const ownerTags = ownersMap?.[required_id]
+                return _.isArray(ownerTags) ? ownerTags.find(ownerTag => hierarchyTags.includes(ownerTag)) : "unknown"
+            })
+            const unknownTraits = traitsByOwner["unknown"] ?? []
+            const unknownTraitsSatisfied = _.intersection(unknownTraits, pathTags).length === unknownTraits.length
+            const ownersSatisfied = _.keys(traitsByOwner)
+                .filter(owner => owner !== "unknown")
+                .every(owner => _.intersection(traitsByOwner[owner], pathTags).length > 0)
+            setRequiredTraitsValid(unknownTraitsSatisfied && ownersSatisfied)
         }
     }, [path.map(p => p.tag).join("-"), _.isArray(required_traits) ? required_traits.join("-") : "", requiredTraitsChecked, requiredTraitOwnersChecked, requiredTraitOwnersError, JSON.stringify(requiredTraitOwners ?? null)])
 
