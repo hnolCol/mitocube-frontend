@@ -89,6 +89,9 @@ export function ExecutionSetupPage() {
     const { data: execution, isLoading, isError, error } = api.modularProcedures.execute.useGetModularProcedureExecution(
         { tag: execution_tag }, { enabled: _.isString(execution_tag), staleTime: 0 })
     const procedure_tag = execution?.procedure_tag || procedureFromQuery
+    // started executions are immutable in the backend (only DRAFTs can be set up) - they are
+    // inspected in the same three column layout with every control disabled
+    const readOnly = _.isObject(execution) && execution.status !== "DRAFT"
     const { data: procedure } = api.modularProcedures.query.useGetModularProcedureByTag(
         { tag: procedure_tag }, { enabled: _.isString(procedure_tag), staleTime: 300000, retry: false })
     const { data: submissions, refetch: refetchSubmissions } = api.modularProcedures.query.useGetModularProcedureSubmissions(
@@ -133,6 +136,7 @@ export function ExecutionSetupPage() {
     // commits a typed output position of the transfer map table: re-maps the input well from its
     // old target to the typed one (validating the position, the plate bounds and the occupancy)
     const handleTableOutputCommit = (inputPosition, oldOutput, rawText) => {
+        if (readOnly) return
         const rowKey = `${inputPosition}->${oldOutput || "new"}`
         const normalize = (position) => ((position || "").trim().toUpperCase() || "")
         const newPosition = normalize(rawText)
@@ -295,6 +299,7 @@ export function ExecutionSetupPage() {
 
     // -------- handlers (same interaction semantics as the execution dialog) --------
     const handleInputWellClick = (position) => {
+        if (readOnly) return
         if (inputWellDisabled(position)) return
         if (pickedSample !== null) {
             setInputWells((prev) => {
@@ -308,6 +313,7 @@ export function ExecutionSetupPage() {
     }
 
     const handleInputWellDrop = (position, sample_tag) => {
+        if (readOnly) return
         if (!_.isString(sample_tag) || sample_tag.length === 0) return
         if (inputWellDisabled(position)) return
         setInputWells((prev) => {
@@ -318,11 +324,13 @@ export function ExecutionSetupPage() {
     }
 
     const handleClearInputWell = (position) => {
+        if (readOnly) return
         setInputWells((prev) => _.omit(prev, position))
         if (selectedInputWell === position) setSelectedInputWell(null)
     }
 
     const toggleOutputMapping = (position) => {
+        if (readOnly) return false
         if (outputWellDisabled(position)) return false
         if (selectedInputWell === null) return false
         const inputWell = inputWells[selectedInputWell]
@@ -347,13 +355,14 @@ export function ExecutionSetupPage() {
     }
 
     const handleOutputWellRightClick = (position) => {
+        if (readOnly) return
         if (selectedInputWell !== null) { toggleOutputMapping(position); return }
         setOutputWells((prev) => _.omit(prev, position))
         if (selectedOutputWell === position) setSelectedOutputWell(null)
     }
 
     const handleAddConditionApplication = (ca_tag) => {
-        if (selectedOutputWell === null) return
+        if (readOnly || selectedOutputWell === null) return
         setOutputWells((prev) => {
             const well = prev[selectedOutputWell] || { condition_application_tags: [] }
             if (well.condition_application_tags.includes(ca_tag)) return prev
@@ -364,13 +373,16 @@ export function ExecutionSetupPage() {
     const updateMetricState = (side, updater) =>
         setMetricStates((prev) => ({ ...prev, [side]: updater(prev[side]) }))
 
-    const handleRemoveMetric = (side) => (metric) =>
-        updateMetricState(side, (state) => ({ ...state, metrics: state.metrics.filter((m) => m !== metric) }))
+    const handleRemoveMetric = (side) => (metric) => {
+        if (readOnly) return
+        return updateMetricState(side, (state) => ({ ...state, metrics: state.metrics.filter((m) => m !== metric) }))
+    }
 
     const sideWellPositions = (side) => _.keys(side === "OUTPUT" ? outputWells : inputWells)
     const sideWellName = (side) => side === "OUTPUT" ? "output" : "input"
 
     const handleMetricsUpload = (side) => (event) => {
+        if (readOnly) return
         setMetricErrors((prev) => ({ ...prev, [side]: null }))
         const file = event.target.files?.[0]
         if (!file) return
@@ -400,6 +412,7 @@ export function ExecutionSetupPage() {
     // wells row by row or column by column - the placements stay editable afterwards (drag &
     // drop, click, right-click clear), e.g. to correct a sample that was mixed up
     const handleFillFreeWells = (separate) => {
+        if (readOnly) return
         if (!_.isObject(inputPlate)) return
         setFillMessage(null)
         const rows = inputPlate.rows || 0
@@ -483,12 +496,14 @@ export function ExecutionSetupPage() {
     }
 
     const handleClearPlacements = () => {
+        if (readOnly) return
         setInputWells({})
         setSelectedInputWell(null)
         setFillMessage(null)
     }
 
     const handleAutoMap = () => {
+        if (readOnly) return
         const outputRows = outputPlate?.rows || 0
         const outputColumns = outputPlate?.columns || 0
         // mirror the input wells onto the same positions of the output plate - unmapped wells
@@ -521,6 +536,7 @@ export function ExecutionSetupPage() {
     // in fill order (rows or columns first) — unlike the 1:1 mirror this respects already
     // occupied output wells, e.g. on a half-full plate the outputs land after the used wells
     const handleAutoFillMap = () => {
+        if (readOnly) return
         if (!_.isObject(outputPlate)) return
         const rows = outputPlate.rows || 0
         const columns = outputPlate.columns || 0
@@ -574,6 +590,7 @@ export function ExecutionSetupPage() {
     }
 
     const handleAddExtraSubmission = (tag) => {
+        if (readOnly) return
         if (!_.isString(tag) || tag.length === 0) return
         if (extraSubmissionTags.includes(tag) || (submissions || []).some((link) => link.submission_tag === tag)) return
         apiClient.get(`/submissions/${tag}/samples`)
@@ -586,6 +603,7 @@ export function ExecutionSetupPage() {
     // assigned (linked) submissions are unlinked from the procedure; extra pooled submissions are
     // only dropped from this execution setup - both right where they are listed
     const handleRemoveSubmission = (submission_tag) => {
+        if (readOnly) return
         if (extraSubmissionTags.includes(submission_tag)) {
             handleRemoveExtraSubmission(submission_tag)
             return
@@ -677,6 +695,7 @@ export function ExecutionSetupPage() {
     const outputConflictTags = draftConflictTags(outputDraftWells, outputDraftConflicts)
 
     const handleSave = () => {
+        if (readOnly) return
         setSavedMessage(null)
         saveDraft({ tag: execution_tag, ...buildExecutionPayload() }, {
             onSuccess: () => setSavedMessage("Setup saved — continue anytime from the executions overview.")
@@ -684,6 +703,7 @@ export function ExecutionSetupPage() {
     }
 
     const handleStart = () => {
+        if (readOnly) return
         setSavedMessage(null)
         saveDraft({ tag: execution_tag, ...buildExecutionPayload() }, {
             onSuccess: () => startDraft({ tag: execution_tag }, { onSuccess: () => setStarted(true) })
@@ -798,12 +818,13 @@ export function ExecutionSetupPage() {
                                 <td className="padding--little font-size--small">{samples.join(", ")}</td>
                                 <td className="padding--little font-size--small">{inputPosition}</td>
                                 <td className="padding--little">
-                                    <input className="text-input font-size--small" type="text" style={{ width: "5rem" }}
-                                        placeholder="well?"
-                                        value={draft}
-                                        onChange={(e) => setDraftOutputCells((prev) => ({ ...prev, [rowKey]: e.target.value }))}
-                                        onBlur={() => handleTableOutputCommit(inputPosition, outputPosition, draft)}
-                                        onKeyDown={(e) => { if (e.key === "Enter") e.target.blur() }} />
+                                    {readOnly ? <span className="font-size--small">{outputPosition || "–"}</span> :
+                                        <input className="text-input font-size--small" type="text" style={{ width: "5rem" }}
+                                            placeholder="well?"
+                                            value={draft}
+                                            onChange={(e) => setDraftOutputCells((prev) => ({ ...prev, [rowKey]: e.target.value }))}
+                                            onBlur={() => handleTableOutputCommit(inputPosition, outputPosition, draft)}
+                                            onKeyDown={(e) => { if (e.key === "Enter") e.target.blur() }} />}
                                 </td>
                             </tr>
                         })}
@@ -829,10 +850,10 @@ export function ExecutionSetupPage() {
         return <div style={{ borderTop: "1px dashed #ddd", marginTop: "0.5rem", paddingTop: "0.5rem" }}>
             <div className="font-size--small" style={{ fontWeight: 600 }}>{title}</div>
             <div className="font-size--smallest" style={{ color: "#888", margin: "0.25rem 0" }}>
-                Declared by the module definition — select the trait (unit) to record the values in,
-                {positions.length > 0 ? " download the template, fill in the value per line and upload it" : " and place the wells to enter values"}.
+                {readOnly ? "Declared by the module definition — the recorded per-well values are shown below." :
+                    `Declared by the module definition — select the trait (unit) to record the values in,${positions.length > 0 ? " download the template, fill in the value per line and upload it" : " and place the wells to enter values"}.`}
             </div>
-            {attributeTags.map((attribute_tag) =>
+            {readOnly ? null : attributeTags.map((attribute_tag) =>
                 <div key={attribute_tag} className="margin-top--little flex center-items" style={{ gap: "0.5rem", flexWrap: "wrap" }}>
                     <span className="font-size--smallest" style={{ fontWeight: 600 }}><AttributeTitle attribute_tag={attribute_tag} />:</span>
                     <select className="text-input font-size--smallest" style={{ width: "auto", padding: "0.15rem" }}
@@ -844,7 +865,7 @@ export function ExecutionSetupPage() {
                             <option key={trait_tag} value={trait_tag}>{trait_tag}</option>)}
                     </select>
                 </div>)}
-            {positions.length > 0 ? <div className="flex center-items flex--wrap" style={{ gap: "0.35rem", marginTop: "0.35rem" }}>
+            {!readOnly && positions.length > 0 ? <div className="flex center-items flex--wrap" style={{ gap: "0.35rem", marginTop: "0.35rem" }}>
                 <button className="basic-button basic-button--small" disabled={selectedTraits.length === 0}
                     title={selectedTraits.length === 0 ? "Select the trait (unit) for every declared attribute first" : "One template line per well and selected trait — fill in the value column"}
                     onClick={() => downloadMetricsTemplate(positions, selectedTraitPairs)}>
@@ -857,7 +878,7 @@ export function ExecutionSetupPage() {
                         style={{ display: "none" }} onChange={handleMetricsUpload(side)} />
                 </label>
             </div> : null}
-            {positions.length > 0 ? <div className="flex flex-column gap--tiny">
+            {!readOnly && positions.length > 0 ? <div className="flex flex-column gap--tiny">
                 <div className="font-size--smallest" style={{ color: "#888" }}>
                     ... or paste rows copied from Excel: well&nbsp;+&nbsp;value (select the trait first),
                     well&nbsp;+&nbsp;trait&nbsp;+&nbsp;value, or the template's four columns — a "well" header row is
@@ -898,8 +919,9 @@ export function ExecutionSetupPage() {
                     <div key={`${metric.position}-${metric.trait_tag}`}
                         className="flex center-items justify-between" style={{ gap: "0.5rem" }}>
                         <span className="font-size--smallest"><strong>{metric.position}</strong> {metric.trait_tag}: {metric.value}</span>
-                        <button className="basic-button basic-button--small"
-                            onClick={() => handleRemoveMetric(side)(metric)}>×</button>
+                        {readOnly ? null :
+                            <button className="basic-button basic-button--small"
+                                onClick={() => handleRemoveMetric(side)(metric)}>×</button>}
                     </div>)}
             </div> : null}
         </div>
@@ -928,7 +950,7 @@ export function ExecutionSetupPage() {
             <PlateCreateDialog isOpen={true}
                 onClose={() => setCreatePlateTarget(null)}
                 onCreated={handlePlateCreated} /> : null}
-        {_.isObject(execution) && execution.status !== "DRAFT" || started ? <div className="flex flex-column align-center padding--large gap--medium">
+        {started ? <div className="flex flex-column align-center padding--large gap--medium">
             <h3>Execution started</h3>
             <p className="font-size--small" style={{ color: "#888" }}>
                 The run {_.isObject(execution) ? execution.tag : execution_tag} is running — its outcome
@@ -940,24 +962,30 @@ export function ExecutionSetupPage() {
         <>
         <div className="flex justify-between center-items" style={{ padding: "1rem" }}>
             <div>
-                <h3 style={{ margin: 0 }}>Execution setup {_.isObject(execution) ?
+                <h3 style={{ margin: 0 }}>{readOnly ? "Execution inspection" : "Execution setup"} {_.isObject(execution) ?
                     <span className="font-size--small" style={{ color: "#888" }}>{execution.tag}</span> : null}</h3>
                 <div className="flex center-items" style={{ gap: "0.5rem" }}>
                     <ProcedureTitle procedure_tag={procedure_tag} />
                     {_.isObject(execution) ? <ExecutionStateChip status={execution.status} /> : null}
                     {_.isObject(execution) ? <span className="font-size--smallest" style={{ color: "#888" }}>
                         created {formatExecutionTime(execution.created_at)}</span> : null}
+                    {readOnly ? <span className="font-size--smallest" style={{ color: "#888" }}>
+                        — read-only: started executions are immutable, every control is disabled</span> : null}
                 </div>
             </div>
             <div className="flex center-items" style={{ gap: "0.5rem" }}>
-                <button disabled={saveIsPending || startIsPending}
-                    className="basic-button" onClick={handleSave}>{saveIsPending ? "Saving..." : "Save setup"}</button>
-                <button disabled={saveIsPending || startIsPending || !canExecute}
-                    className="basic-button basic-button--highlighted" title={startButtonTitle} onClick={handleStart}>
-                    {startIsPending ? "Starting..." : "Start execution"}</button>
+                <button className="basic-button basic-button--small"
+                    onClick={() => navigate("/modular-procedures/executions")}>Back to the executions overview</button>
+                {readOnly ? null : <>
+                    <button disabled={saveIsPending || startIsPending}
+                        className="basic-button" onClick={handleSave}>{saveIsPending ? "Saving..." : "Save setup"}</button>
+                    <button disabled={saveIsPending || startIsPending || !canExecute}
+                        className="basic-button basic-button--highlighted" title={startButtonTitle} onClick={handleStart}>
+                        {startIsPending ? "Starting..." : "Start execution"}</button>
+                </>}
             </div>
         </div>
-        {startBlockers.length > 0 ? <div className="font-size--smallest" style={{ color: "#c87619", margin: "0 1rem 0.25rem 1rem" }}>
+        {!readOnly && startBlockers.length > 0 ? <div className="font-size--smallest" style={{ color: "#c87619", margin: "0 1rem 0.25rem 1rem" }}>
             Cannot start yet — {startBlockers.join(" · ")}
         </div> : null}
         {savedMessage ? <Callout intent="success" style={{ margin: "0 1rem" }}>{savedMessage}</Callout> : null}
@@ -975,17 +1003,19 @@ export function ExecutionSetupPage() {
                 </h4>
                 <div className="flex center-items" style={{ gap: "0.5rem" }}>
                     <select className="text-input" style={{ flex: 1 }} value={inputPlateTag || ""}
+                        disabled={readOnly}
                         onChange={(e) => { setInputPlateTag(e.target.value || null); setSelectedInputWell(null) }}>
                         <option value="">Select an added plate ...</option>
                         {(inputPlateOptions || []).map((plate) =>
                             <option key={plate.tag} value={plate.tag}>{plate.name} ({plate.format})</option>)}
                     </select>
-                    <button className="basic-button basic-button--small" onClick={() => setCreatePlateTarget("input")}>New</button>
+                    {readOnly ? null :
+                        <button className="basic-button basic-button--small" onClick={() => setCreatePlateTarget("input")}>New</button>}
                 </div>
                 {inputPlate ? <div className="font-size--smallest flex center-items" style={{ color: "#888", gap: "0.35rem", margin: "0.25rem 0" }}>
                     <PlateColorDot color={getPlateColor(inputPlate)} /> {inputPlate.name} · {inputPlate.format}
                 </div> : null}
-                {inputDraftConflicts.length > 0 ?
+                {!readOnly && inputDraftConflicts.length > 0 ?
                     <Callout intent="warning" icon="warning-sign" style={{ margin: "0.25rem 0" }}>
                         Wells {inputDraftConflicts.join(", ")} on this plate are also set up in another
                         draft execution{inputConflictTags.length > 0 ? ` (${inputConflictTags.join(", ")})` : ""} —
@@ -1007,14 +1037,16 @@ export function ExecutionSetupPage() {
                         <span className="font-size--smallest" style={{ color: "#888", flexShrink: 0 }}>
                             {`${unplaced.length} of ${(samplesOfSubmission[submission_tag] || []).length} unplaced`}
                         </span>
-                        <TinyXButton
-                            title={extraSubmissionTags.includes(submission_tag) ?
-                                `Drop ${submission_tag} from this execution` :
-                                `Unlink ${submission_tag} from ${procedure?.title || procedure_tag}`}
-                            onClick={() => handleRemoveSubmission(submission_tag)} />
+                        {readOnly ? null :
+                            <TinyXButton
+                                title={extraSubmissionTags.includes(submission_tag) ?
+                                    `Drop ${submission_tag} from this execution` :
+                                    `Unlink ${submission_tag} from ${procedure?.title || procedure_tag}`}
+                                onClick={() => handleRemoveSubmission(submission_tag)} />}
                     </div>
                 })}
                 <div style={{ margin: "0.5rem 0" }}>
+                {readOnly ? null : <>
                     <SubmissionInput
                         selected_submission_tags={extraSubmissionTags}
                         onSelect={(tag) => handleAddExtraSubmission(tag)}
@@ -1030,6 +1062,7 @@ export function ExecutionSetupPage() {
                             This module only accepts samples in the processing state {procedure.required_sample_state} —
                             pooled submissions that do not match are highlighted and their samples must not be placed into this run.
                         </div> : null}
+                </>}
                 </div>
 
                 {inputPlate ? <>
@@ -1037,6 +1070,7 @@ export function ExecutionSetupPage() {
                         <div className="font-size--small" style={{ fontWeight: 600, color: placedSampleTagSet.size > 0 ? "#238551" : "#c87619" }}>
                             ② Place the samples on the input plate
                         </div>
+                        {readOnly ? null : <>
                         <div className="flex center-items flex--wrap" style={{ gap: "0.35rem", margin: "0.3rem 0" }}>
                             <div className="flex center-items" style={{ gap: "0.2rem" }}>
                                 <button className={`basic-button basic-button--small ${fillRowsFirst ? "basic-button--selected" : ""}`}
@@ -1085,6 +1119,7 @@ export function ExecutionSetupPage() {
                                         {sample.tag}
                                     </button>))}
                         </div>
+                        </>}
                     </div>
                     <PlateGrid plate={inputPlate} wells={inputWells} selectedWell={selectedInputWell}
                         onWellClick={handleInputWellClick} onWellAltClick={handleClearInputWell}
@@ -1103,12 +1138,14 @@ export function ExecutionSetupPage() {
                                     <span className="font-size--smallest" style={{ opacity: 0.8 }}>→{(well.output_positions || []).length}</span> : null}
                             </span> : ""} />
                     <div className="flex center-items flex--wrap" style={{ gap: "0.5rem", marginTop: "0.5rem" }}>
+                        {readOnly ? null : <>
                         <button className="basic-button basic-button--small"
                             title="Mirror every unmapped input well onto its output position (skipping occupied wells)"
                             onClick={handleAutoMap}>Auto-map 1:1</button>
                         <button className="basic-button basic-button--small"
                             title="Fill the unmapped input wells into the free output wells (rows/columns first) — e.g. on a half-full plate the outputs land after the used wells"
                             onClick={handleAutoFillMap}>Auto-map free wells</button>
+                        </>}
                         <button className="basic-button basic-button--small"
                             title="Download the sample -> well table of the input plate like the runlist export"
                             onClick={() => setExportDialogProps({ isOpen: true, side: "input" })}>Export input plate</button>
@@ -1121,14 +1158,15 @@ export function ExecutionSetupPage() {
                                     onClick={() => setSelectedInputWell(null)}>done</button>
                             </span> :
                             <span className="font-size--smallest" style={{ color: "#888" }}>
-                                Click an input well, then click / drag over output wells to map it — or unmap with right-click
+                                {readOnly ? "Read-only inspection — hover the wells and the transfer map to see the design." :
+                                    "Click an input well, then click / drag over output wells to map it — or unmap with right-click"}
                             </span>}
                     </div>
                 </> : <div className="font-size--small" style={{ color: "#888", marginTop: "0.5rem" }}>Select an input plate first.</div>}
 
                 <h4 style={{ margin: "0.75rem 0 0.25rem 0" }}>Responsible user</h4>
                 <UserInput selected_users={responsibleUserTags} showLabel={false}
-                    onUserSelect={(callbackKey, user_tag) => setResponsibleUserTags(user_tag ? [user_tag] : [])} />
+                    onUserSelect={readOnly ? () => {} : (callbackKey, user_tag) => setResponsibleUserTags(user_tag ? [user_tag] : [])} />
             </div>
 
         {/* ---------------- MIDDLE: the module console ---------------- */}
@@ -1160,14 +1198,15 @@ export function ExecutionSetupPage() {
                 <div style={{ borderTop: "1px dashed #ddd", marginTop: "0.5rem", paddingTop: "0.5rem" }}>
                     <div className="font-size--small" style={{ fontWeight: 600 }}>Optional parameters per output well</div>
                     <div className="font-size--smallest" style={{ color: "#888", margin: "0.25rem 0" }}>
-                        Select an output well on the right, then add the condition applications of this module
-                        (e.g. heat treatment) that were applied to it.
+                        {readOnly ? "Select an output well on the right to see the condition applications of this module that were applied to it." :
+                            "Select an output well on the right, then add the condition applications of this module (e.g. heat treatment) that were applied to it."}
                     </div>
-                    <ConditionApplicationInput
-                        selected_ca_tags={selectedOutputWell !== null ? outputWells[selectedOutputWell]?.condition_application_tags || [] : []}
-                        onSelect={handleAddConditionApplication}
-                        samples_only={false}
-                        placeholder={selectedOutputWell !== null ? `Add parameter to ${selectedOutputWell}` : "Select an output well"} />
+                    {readOnly ? null :
+                        <ConditionApplicationInput
+                            selected_ca_tags={selectedOutputWell !== null ? outputWells[selectedOutputWell]?.condition_application_tags || [] : []}
+                            onSelect={handleAddConditionApplication}
+                            samples_only={false}
+                            placeholder={selectedOutputWell !== null ? `Add parameter to ${selectedOutputWell}` : "Select an output well"} />}
                     {selectedOutputWell !== null && (outputWells[selectedOutputWell]?.condition_application_tags || []).map((ca_tag) =>
                         <Tag key={ca_tag} minimal style={{ margin: "0.15rem 0.15rem 0 0" }}>{ca_tag}</Tag>)}
                 </div>
@@ -1185,12 +1224,14 @@ export function ExecutionSetupPage() {
                 </h4>
                 <div className="flex center-items" style={{ gap: "0.5rem" }}>
                     <select className="text-input" style={{ flex: 1 }} value={outputPlateTag || ""}
+                        disabled={readOnly}
                         onChange={(e) => { setOutputPlateTag(e.target.value || null); setSelectedOutputWell(null) }}>
                         <option value="">Select an added plate ...</option>
                         {(outputPlateOptions || []).map((plate) =>
                             <option key={plate.tag} value={plate.tag}>{plate.name} ({plate.format})</option>)}
                     </select>
-                    <button className="basic-button basic-button--small" onClick={() => setCreatePlateTarget("output")}>New</button>
+                    {readOnly ? null :
+                        <button className="basic-button basic-button--small" onClick={() => setCreatePlateTarget("output")}>New</button>}
                 </div>
                 {_.isString(inputPlateTag) && inputPlateTag === outputPlateTag ?
                     <Callout intent="warning" icon="warning-sign" style={{ margin: "0.5rem 0" }}>
@@ -1198,7 +1239,7 @@ export function ExecutionSetupPage() {
                         different plate. This is only correct if the module re-arranges or pools samples into
                         (free) wells of the very same plate; double-check the transfer map before starting.
                     </Callout> : null}
-                {outputDraftConflicts.length > 0 ?
+                {!readOnly && outputDraftConflicts.length > 0 ?
                     <Callout intent="warning" icon="warning-sign" style={{ margin: "0.5rem 0" }}>
                         The output wells {outputDraftConflicts.join(", ")} are also set up in another
                         draft execution{outputConflictTags.length > 0 ? ` (${outputConflictTags.join(", ")})` : ""} —
@@ -1229,8 +1270,9 @@ export function ExecutionSetupPage() {
                                 <span className="font-size--smallest" style={{ opacity: 0.75 }}>CA{well.condition_application_tags.length}</span>
                             </span> : ""} />
                     <div className="font-size--smallest" style={{ color: "#888", marginTop: "0.25rem" }}>
-                        Select an input well (left) and click/drag over output wells to map it — mapping
-                        several input wells onto the same output well pools them; right-click removes a well.
+                        {readOnly ? "Read-only inspection — click an output well to see its samples and parameters in the tooltips." :
+                            "Select an input well (left) and click/drag over output wells to map it — mapping" +
+                            " several input wells onto the same output well pools them; right-click removes a well."}
                     </div>
                     <button className="basic-button basic-button--small" style={{ marginTop: "0.25rem" }}
                         title="Download the sample -> well table of the output plate like the runlist export"
