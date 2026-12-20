@@ -142,7 +142,7 @@ export function ProcedureChip({ link, canEdit = false, onUnlink }) {
         { tag: link.procedure_tag }, { enabled: _.isString(link.procedure_tag), staleTime: 300000 })
     return (
         <span className="submission-metric-view" style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem",
-            minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
+            minWidth: 0, maxWidth: "100%", overflow: "hidden", minHeight: 0, margin: "0.1rem 0.25rem" }}>
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {link.done ? "✔" : "▸"} {procedure?.title || link.procedure_tag}
             </span>
