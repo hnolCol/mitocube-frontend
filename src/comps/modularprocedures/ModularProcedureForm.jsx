@@ -211,8 +211,10 @@ export function ModularProcedureForm({ procedure_tag, isPending, isError, error,
                             </> : null}
 
                             {tabKey.current === "condition_applications" ? <>
-                                {/* <Callout intent="primary" title="Condition Applications">
-                                    Assign the attributes/traits (e.g. instrument, protocol) that describe when this modular procedure applies.
+                                <Callout intent="primary" title="Condition Applications">
+                                    The condition applications (reused by tag) this modular procedure applies with —
+                                    they are transferred to the submissions when an execution succeeds.
+                                    Tags already linked to this procedure are shown as removable chips.
                                 </Callout>
                                 <ConditionApplicationInput
                                     selected_ca_tags={procedure.condition_application_tags}
@@ -220,13 +222,14 @@ export function ModularProcedureForm({ procedure_tag, isPending, isError, error,
                                     samples_only={false}
                                     placeholder="Select condition applications" />
                                 {procedure.condition_application_tags.length > 0 ?
-                                    <div className="flex" style={{ gap: "0.5rem", flexWrap: "wrap" }}>
+                                    <div className="flex" style={{ gap: "0.5rem", flexWrap: "wrap", margin: "0.25rem 0" }}>
                                         {procedure.condition_application_tags.map((ca_tag) =>
                                             <span key={ca_tag} className="basic-button basic-button--small"
+                                                title="Unlink this condition application from the procedure"
                                                 onClick={() => handleSelectConditionApplication(ca_tag)}>
                                                 {ca_tag} ✕
                                             </span>)}
-                                    </div> : null} */}
+                                    </div> : null}
                                 <Callout intent="primary" title="Define new condition applications">
                                     Alternatively define condition applications newly as hierarchical attribute/trait trees (like when
                                     inserting a submission) — e.g. attribute <em>Liquid Handler</em> → trait <em>Hamilton</em>, even if
