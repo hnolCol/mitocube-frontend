@@ -152,6 +152,9 @@ export function SubmissionBy({ submissionBy = "state", submissionFilter, submiss
     const caTagsString = _.isArray(submissionFilter["ca_tags"]) && submissionFilter["ca_tags"].length > 0
     ? _.join(submissionFilter["ca_tags"], ";")
     : null
+    const traitTagsString = _.isArray(submissionFilter["trait_tags"]) && submissionFilter["trait_tags"].length > 0
+    ? _.join(submissionFilter["trait_tags"], ";")
+    : null
 
     const { data: submission_by, isLoading, isFetching, isSuccess, isError, error } = api.submissions.query.useGetSubmissionByQuery({
             search_string: submissionsQuery.plain.length === 0 ? null : submissionsQuery.plain,
@@ -169,7 +172,7 @@ export function SubmissionBy({ submissionBy = "state", submissionFilter, submiss
             user_role: submissionFilter.user_role || null,
             attribute_tag: getValueByKeyAndMergeToString({ array: submissionFilter["attribute_tag"], keyName: "tag" }),
             ca_tags: caTagsString,
-            attribute_value_tag: getValueByKeyAndMergeToString({ array: submissionFilter["trait_tag"], keyName: "tag" }),
+            trait_tags: traitTagsString,
             ca_search_string: submissionFilter.ca_search_string || null,
             include_sample_ca: submissionFilter.include_sample_ca || false,
             consortium_tags: submissionFilter.consortium_tags?.join(";"),
@@ -217,6 +220,9 @@ export function SubmissionContainer({ submissionFilter, setSubmissionFilter, sub
     const caTagsString = _.isArray(submissionFilter["ca_tags"]) && submissionFilter["ca_tags"].length > 0
     ? _.join(submissionFilter["ca_tags"], ";")
     : null
+    const traitTagsString = _.isArray(submissionFilter["trait_tags"]) && submissionFilter["trait_tags"].length > 0
+    ? _.join(submissionFilter["trait_tags"], ";")
+    : null
     const { data: counts, isSuccess } = api.submissions.query.useGetSubmissionQueryCount({
         search_string: submissionsQuery.plain.length === 0 ? null : submissionsQuery.plain,
         limit: submissionsQuery.limit,
@@ -225,9 +231,8 @@ export function SubmissionContainer({ submissionFilter, setSubmissionFilter, sub
         user_tags: getValueByKeyAndMergeToString({ array: submissionFilter["user"], keyName: "tag" }), 
         user_role: submissionFilter.user_role || null,
         attribute_tag: getValueByKeyAndMergeToString({ array: submissionFilter["attribute_tag"], keyName: "tag" }),
-        ca_tags: caTagsString, 
-        trait_tag: getValueByKeyAndMergeToString({ array: submissionFilter["trait_tag"], keyName: "tag" }),
-        attribute_value_tag: getValueByKeyAndMergeToString({ array: submissionFilter["attribute_value_tag"], keyName: "tag" }),
+        ca_tags: caTagsString,
+        trait_tags: traitTagsString,
         include_sample_ca: submissionFilter.include_sample_ca || false,
         ca_search_string: submissionFilter.ca_search_string || null,
         consortium_tags: submissionFilter.consortium_tags?.join(";"),
