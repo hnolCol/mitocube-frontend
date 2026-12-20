@@ -249,7 +249,7 @@ function ProcedureOption({ procedure_tag, sample_states, states_enum, onBlockedC
     }, [procedure_tag, blocked, onBlockedChange])
     return <option value={procedure_tag} disabled={blocked}>
         {procedure?.title || procedure_tag}{_.isFinite(_.toNumber(procedure?.version)) ? ` (v${procedure.version})` : ""}
-        {blocked && _.isString(requiredState) ? ` — requires samples in state ${requiredState}` : ""}
+        {blocked && _.isString(requiredState) ? ` — sample processing state ${requiredState} required` : ""}
     </option>
 }
 

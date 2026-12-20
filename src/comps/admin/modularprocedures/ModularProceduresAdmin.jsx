@@ -1,11 +1,14 @@
 import { Alert, Callout, Dialog, DialogBody } from "@blueprintjs/core";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import _ from "lodash";
 import { api } from "@/api";
 import { queryClient } from "@/api/queryClient";
 import { APIAxiosError } from "@/comps/core/base/states/APIError";
 import { AddButton } from "@/comps/core/base/buttons/AddButton";
 import { ModularProcedureForm } from "@/comps/modularprocedures/ModularProcedureForm";
+import { ExecutionStateChip, formatExecutionTime } from "@/comps/modularprocedures/Shared";
+import { ExecutionReportButtons } from "@/comps/modularprocedures/ExecutionReport";
 
 const CURATOR_ROLE = 3 // must match UserRolesEnum.CURATOR in the backend; below that (incl. group curators/PIs) only the restricted-area callout is shown
 
@@ -19,6 +22,7 @@ export function ModularProceduresAdmin({ userRole }) {
 
     const [dialogProps, setDialogProps] = useState({ isOpen: false, editMode: false, procedure_tag: null })
     const [linkDialogProps, setLinkDialogProps] = useState({ isOpen: false, procedure_tag: null })
+    const [executionsDialogProps, setExecutionsDialogProps] = useState({ isOpen: false, procedure_tag: null })
     const [linkSubmissionTag, setLinkSubmissionTag] = useState("")
     const [alertProps, setAlertProps] = useState({ isOpen: false })
     const [refetchTrigger, setRefetchTrigger] = useState(undefined)
@@ -172,6 +176,7 @@ export function ModularProceduresAdmin({ userRole }) {
                         onEdit={() => setDialogProps({ isOpen: true, editMode: true, procedure_tag })}
                         onPublish={() => handlePublish(procedure_tag)}
                         onLink={() => setLinkDialogProps({ isOpen: true, procedure_tag })}
+                        onExecutions={() => setExecutionsDialogProps({ isOpen: true, procedure_tag })}
                         onNewVersion={() => handleCreateVersion(procedure_tag)}
                         onRetire={() => handleRetire(procedure_tag)} />)}
                 {procedure_tags?.length === 0 ?
@@ -180,10 +185,13 @@ export function ModularProceduresAdmin({ userRole }) {
 
         {publishIsError ? <div className="padding--medium"><APIAxiosError error={publishError} /></div> : null}
         {retireIsError ? <div className="padding--medium"><APIAxiosError error={retireError} /></div> : null}
+        {executionsDialogProps.isOpen ?
+            <ProcedureExecutionsDialog procedure_tag={executionsDialogProps.procedure_tag}
+                onClose={() => setExecutionsDialogProps({ isOpen: false, procedure_tag: null })} /> : null}
     </div>
 }
 
-function AdminProcedureItem({ procedure_tag, isCurator, onEdit, onPublish, onLink, onNewVersion, onRetire }) {
+function AdminProcedureItem({ procedure_tag, isCurator, onEdit, onPublish, onLink, onExecutions, onNewVersion, onRetire }) {
 
     const { data: procedure } = api.modularProcedures.query.useGetModularProcedureByTag({ tag: procedure_tag })
     const isDraft = procedure?.status === "DRAFT"
@@ -224,12 +232,68 @@ function AdminProcedureItem({ procedure_tag, isCurator, onEdit, onPublish, onLin
                 {procedure?.content_hash ? `, hash ${procedure.content_hash.substring(0, 12)}...` : ""}
             </div>
         </div>
-        {isCurator ? <div className="flex" style={{ gap: "0.5rem", flexShrink: 0 }}>
-            {isDraft ? <button className="basic-button basic-button--small" onClick={onEdit}>Edit</button> : null}
-            {isDraft ? <button className="basic-button basic-button--small basic-button--highlighted" onClick={onPublish}>Publish</button> : null}
-            {procedure?.status === "PUBLISHED" ? <button className="basic-button basic-button--small" onClick={onNewVersion}>New version</button> : null}
-            {procedure?.status === "PUBLISHED" ? <button className="basic-button basic-button--small" onClick={onRetire}>Retire</button> : null}
-            {!isRetired ? <button className="basic-button basic-button--small" onClick={onLink}>Assign submission</button> : null}
-        </div> : null}
+        <div className="flex" style={{ gap: "0.5rem", flexShrink: 0 }}>
+            {isCurator ? <>
+                {isDraft ? <button className="basic-button basic-button--small" onClick={onEdit}>Edit</button> : null}
+                {isDraft ? <button className="basic-button basic-button--small basic-button--highlighted" onClick={onPublish}>Publish</button> : null}
+                {procedure?.status === "PUBLISHED" ? <button className="basic-button basic-button--small" onClick={onNewVersion}>New version</button> : null}
+                {procedure?.status === "PUBLISHED" ? <button className="basic-button basic-button--small" onClick={onRetire}>Retire</button> : null}
+                {!isRetired ? <button className="basic-button basic-button--small" onClick={onLink}>Assign submission</button> : null}
+            </> : null}
+            {procedure?.status !== "DRAFT" ?
+                <button className="basic-button basic-button--small"
+                    title="List the executions of this module and open their designs in the read-only inspection view"
+                    onClick={onExecutions}>Executions</button> : null}
+        </div>
     </div>
+}
+
+/**
+ * @description Dialog listing the executions of one modular procedure with their states —
+ * each execution opens in the read-only inspection view (also downloadable as a report).
+ * @returns {JSX.Element}
+ */
+function ProcedureExecutionsDialog({ procedure_tag, onClose }) {
+    const navigate = useNavigate()
+    const { data: executions, isLoading, isError, error } =
+        api.modularProcedures.execute.useQueryModularProcedureExecutions({ search_procedure_tag: procedure_tag })
+    return <Dialog style={{ width: "min(850px,70vw)" }} isOpen={_.isString(procedure_tag)}
+        onClose={onClose} title="Modular Procedure Executions">
+        <DialogBody>
+            <p className="font-size--small" style={{ color: "#888" }}>
+                Every execution of this module with its state — <strong>Inspect</strong> opens the plate design
+                (samples, transfer map, per-well values) in the read-only inspection view.
+            </p>
+            {isLoading ? <div className="padding--medium">Loading executions ...</div> :
+                isError ? <APIAxiosError error={error} /> :
+                (_.isArray(executions) ? executions : []).length === 0 ?
+                    <div className="padding--medium" style={{ color: "#888" }}>No executions of this module yet.</div> :
+                    <div style={{ maxHeight: "50vh", overflowY: "auto" }}>
+                        {(_.isArray(executions) ? executions : []).map((execution) =>
+                            <div key={execution.tag} className="flex center-items justify-between"
+                                style={{ gap: "0.5rem", padding: "0.3rem 0", borderBottom: "1px solid #eee" }}>
+                                <div className="flex center-items" style={{ gap: "0.5rem", minWidth: 0 }}>
+                                    <span className="font-size--small" style={{ fontWeight: 600 }}>{execution.tag}</span>
+                                    <ExecutionStateChip status={execution.status} />
+                                    <span className="font-size--smallest" style={{ color: "#888" }}>
+                                        {formatExecutionTime(execution.created_at)}
+                                        {_.isNumber(execution.finished_at) ? ` → ${formatExecutionTime(execution.finished_at)}` : ""}
+                                        {` · ${execution.n_input_wells || 0} → ${execution.n_output_wells || 0} wells`}
+                                    </span>
+                                </div>
+                                <div className="flex center-items" style={{ gap: "0.5rem", flexShrink: 0 }}>
+                                    {execution.status !== "DRAFT" ?
+                                        <ExecutionReportButtons execution={execution} /> : null}
+                                    <button className="basic-button basic-button--small"
+                                        title={execution.status === "DRAFT" ?
+                                            "Open the saved draft setup" :
+                                            "Open the plate design of this execution in the read-only inspection view"}
+                                        onClick={() => navigate(`/modular-procedures/setup/${execution.tag}`)}>
+                                        Inspect
+                                    </button>
+                                </div>
+                            </div>)}
+                    </div>}
+        </DialogBody>
+    </Dialog>
 }
