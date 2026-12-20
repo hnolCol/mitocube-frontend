@@ -489,9 +489,9 @@ export function ExecutionSetupPage() {
             procedure_tag, tag: (execution && execution.tag) || execution_tag,
             input_plate_tag: inputPlateTag, output_plate_tag: outputPlateTag,
             input_wells: _.map(inputWells, (well, position) => ({
-                position, plate_tag: inputPlate.tag, sample_tags: well.sample_tags || [] })),
+                position, plate_tag: inputPlateTag, sample_tags: well.sample_tags || [] })),
             output_wells: _.map(outputWells, (well, position) => ({
-                position, plate_tag: outputPlate ? outputPlate.tag : undefined,
+                position, plate_tag: outputPlateTag,
                 sample_tags: [...(outputSamples[position] || [])] })),
         }
     }
