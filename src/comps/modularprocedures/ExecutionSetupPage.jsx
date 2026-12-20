@@ -14,6 +14,7 @@ import { PlateColorDot, getPlateColor } from "@/comps/core/plates/PlateColorDot"
 import { PlateCreateDialog } from "@/comps/admin/plates/PlateCreateDialog"
 import { ProcedureTitle, formatExecutionTime, ExecutionStateChip, TinyXButton, isUserAtLeast, STATE_CHANGE_ROLE, submissionStateTag }
     from "@/comps/modularprocedures/Shared"
+import { ExecutionReportButtons } from "@/comps/modularprocedures/ExecutionReport"
 import {
     PlateGrid, downloadMetricsTemplate, parseMetricsFile, parseMetricsClipboard, ExecutionPlateExportDialog,
 } from "@/comps/modularprocedures/ModularProcedureExecutionDialog"
@@ -976,6 +977,7 @@ export function ExecutionSetupPage() {
             <div className="flex center-items" style={{ gap: "0.5rem" }}>
                 <button className="basic-button basic-button--small"
                     onClick={() => navigate("/modular-procedures/executions")}>Back to the executions overview</button>
+                {readOnly ? <ExecutionReportButtons execution={execution} procedure={procedure} /> : null}
                 {readOnly ? null : <>
                     <button disabled={saveIsPending || startIsPending}
                         className="basic-button" onClick={handleSave}>{saveIsPending ? "Saving..." : "Save setup"}</button>

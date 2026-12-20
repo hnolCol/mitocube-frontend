@@ -15,6 +15,7 @@ import {
     ExecutionStateChip, ExecutionStateControls, ProcedureTitle, ProcedureOptionTitle, formatExecutionTime,
     isUserAtLeast, STATE_CHANGE_ROLE, EXECUTION_STATE_TAGS, StateHistory, WellTable, ExecutionDraftControls,
 } from "./Shared";
+import { ExecutionReportButtons } from "@/comps/modularprocedures/ExecutionReport";
 
 function ExecutionDetails({ execution, canChangeState, onStateChanged, onDeleted, onInspect }) {
     const [exportSide, setExportSide] = useState(null)
@@ -34,6 +35,7 @@ function ExecutionDetails({ execution, canChangeState, onStateChanged, onDeleted
                 <button className="basic-button basic-button--small"
                     title="Open the plate design of this execution in a read-only inspection view"
                     onClick={onInspect}>Inspect</button> : null}
+            {execution.status !== "DRAFT" ? <ExecutionReportButtons execution={execution} /> : null}
             {canChangeState && execution.status === "DRAFT" ?
                 <ExecutionDraftControls execution_tag={execution.tag} onDeleted={onDeleted} /> : null}
         </div>
