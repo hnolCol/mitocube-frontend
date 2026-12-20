@@ -141,8 +141,11 @@ export function ProcedureChip({ link, canEdit = false, onUnlink }) {
     const { data: procedure } = api.modularProcedures.query.useGetModularProcedureByTag(
         { tag: link.procedure_tag }, { enabled: _.isString(link.procedure_tag), staleTime: 300000 })
     return (
-        <span className="submission-metric-view" style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", minWidth: 0 }}>
-            <span>{link.done ? "✔" : "▸"} {procedure?.title || link.procedure_tag}</span>
+        <span className="submission-metric-view" style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem",
+            minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {link.done ? "✔" : "▸"} {procedure?.title || link.procedure_tag}
+            </span>
             {canEdit && !link.done ? (
                 <TinyXButton title="Unassign this submission from the module" onClick={onUnlink} />
             ) : null}

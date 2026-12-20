@@ -59,7 +59,8 @@
     /* transition: 0.3s; */
     width : 100%;
     min-height: 2rem;
-    
+    overflow: hidden;
+
 }
 .submission__item__container:hover {
     background-color :#fff;
