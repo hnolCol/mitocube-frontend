@@ -389,7 +389,7 @@ export function OrganizeSubmissionCard({ row, maxTotalDays, isCurator = false, s
                     />
                 ))}
             </div>
-            <div className="flex center-items gap--little">
+            <div className="flex center-items gap--little" style={{ flexWrap: "wrap" }}>
                 <StateTimelineBar history={row.history} maxTotalDays={maxTotalDays} />
                 {_.isString(formatDurationPhrase(row.duration_days)) ? (
                     <span style={{ fontSize: "0.7rem", color: "#777", whiteSpace: "nowrap" }}>

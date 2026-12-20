@@ -241,9 +241,14 @@ function AdminProcedureItem({ procedure_tag, isCurator, onEdit, onPublish, onLin
                 {!isRetired ? <button className="basic-button basic-button--small" onClick={onLink}>Assign submission</button> : null}
             </> : null}
             {procedure?.status !== "DRAFT" ?
-                <button className="basic-button basic-button--small"
+                <button
                     title="List the executions of this module and open their designs in the read-only inspection view"
-                    onClick={onExecutions}>Executions</button> : null}
+                    onClick={onExecutions}
+                    style={{ border: "1px solid #ddd", background: "transparent", borderRadius: "4px",
+                        cursor: "pointer", padding: "0.1rem 0.35rem", fontSize: "0.7rem",
+                        color: "#666", whiteSpace: "nowrap", flexShrink: 0 }}>
+                    Executions
+                </button> : null}
         </div>
     </div>
 }
