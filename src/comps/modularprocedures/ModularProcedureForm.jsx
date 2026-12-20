@@ -5,6 +5,8 @@ import _ from "lodash";
 import { api } from "@/api";
 import { APIAxiosError } from "@/comps/core/base/states/APIError";
 import { ConditionApplicationInput } from "@/comps/core/input/api/ConditionApplicationInput";
+import { ConditionApplicationsView } from "@/comps/core/base/condition_applications/ConditionApplicationView";
+import { TinyXButton } from "@/comps/modularprocedures/Shared";
 import { AttributesInput } from "@/comps/core/input/api/DatasetAttributeInput";
 import { DatasetAttributeView } from "@/comps/core/base/attributes/DatasetAttributeView";
 import { findAndInsertTree, findChildrenByPath, findPath, deleteByPath, checkPathExists, addIDToPath, findNode } from "@/comps/submission/new/sample_attributes/select/SamplesAttributeWrapper";
@@ -213,8 +215,9 @@ export function ModularProcedureForm({ procedure_tag, isPending, isError, error,
                             {tabKey.current === "condition_applications" ? <>
                                 <Callout intent="primary" title="Condition Applications">
                                     The condition applications (reused by tag) this modular procedure applies with —
-                                    they are transferred to the submissions when an execution succeeds.
-                                    Tags already linked to this procedure are shown as removable chips.
+                                    they are transferred to the submissions when an execution succeeds. Tags already
+                                    linked to this procedure are shown resolved (attribute → trait → value) with a
+                                    remove button each.
                                 </Callout>
                                 <ConditionApplicationInput
                                     selected_ca_tags={procedure.condition_application_tags}
@@ -222,13 +225,15 @@ export function ModularProcedureForm({ procedure_tag, isPending, isError, error,
                                     samples_only={false}
                                     placeholder="Select condition applications" />
                                 {procedure.condition_application_tags.length > 0 ?
-                                    <div className="flex" style={{ gap: "0.5rem", flexWrap: "wrap", margin: "0.25rem 0" }}>
+                                    <div className="flex flex-column" style={{ gap: "0.15rem", margin: "0.25rem 0" }}>
                                         {procedure.condition_application_tags.map((ca_tag) =>
-                                            <span key={ca_tag} className="basic-button basic-button--small"
-                                                title="Unlink this condition application from the procedure"
-                                                onClick={() => handleSelectConditionApplication(ca_tag)}>
-                                                {ca_tag} ✕
-                                            </span>)}
+                                            <div key={ca_tag} className="flex center-items justify-between"
+                                                style={{ gap: "0.5rem", borderBottom: "1px solid #eee", padding: "0.15rem 0" }}>
+                                                <ConditionApplicationsView tag={ca_tag} show_attribute={true} />
+                                                <TinyXButton
+                                                    title="Unlink this condition application from the procedure"
+                                                    onClick={() => handleSelectConditionApplication(ca_tag)} />
+                                            </div>)}
                                     </div> : null}
                                 <Callout intent="primary" title="Define new condition applications">
                                     Alternatively define condition applications newly as hierarchical attribute/trait trees (like when
