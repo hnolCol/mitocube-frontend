@@ -123,10 +123,9 @@ export function SampleStateSelection({ setSubmissionFilter, submissionFilter }) 
                         style={{
                             backgroundColor: state.color,
                             opacity: activeTag !== null && activeTag !== state.tag ? 0.3 : 1.0,
-                            color: isHexColorLight(state.color) ? "#000" : "#fff",
-                            fontSize: "0.65rem", padding: "0.2rem 0.4rem"
+                            color: isHexColorLight(state.color) ? "#000" : "#fff"
                         }}>
-                        {name}
+                        {name[0].toUpperCase()}
                     </button>
                 </PopoverNext>)}
         </div>
