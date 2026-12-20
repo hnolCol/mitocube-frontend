@@ -43,6 +43,18 @@ export function ModularProceduresAdmin({ userRole }) {
         api.modularProcedures.modify.useCreateModularProcedureVersion()
     const { mutate: retireProcedure, isError: retireIsError, error: retireError } =
         api.modularProcedures.modify.useRetireModularProcedure()
+    const { mutate: deleteProcedure, isError: deleteIsError, error: deleteError } =
+        api.modularProcedures.modify.useDeleteModularProcedure()
+
+    const handleDelete = (procedure_tag) => {
+        deleteProcedure({ tag: procedure_tag }, {
+            onSuccess: () => {
+                queryClient.invalidateQueries({ queryKey: ["getModularProcedure"] })
+                setAlertProps({ isOpen: true, message: `Draft modular procedure ${procedure_tag} deleted.` })
+                refetch()
+            }
+        })
+    }
 
     const handleInsert = (procedure) => {
         postProcedure(procedure, {
@@ -180,13 +192,15 @@ export function ModularProceduresAdmin({ userRole }) {
                         onExecutions={() => setExecutionsDialogProps({ isOpen: true, procedure_tag })}
                         onInspect={() => setInspectDialogProps({ isOpen: true, procedure_tag })}
                         onNewVersion={() => handleCreateVersion(procedure_tag)}
-                        onRetire={() => handleRetire(procedure_tag)} />)}
+                        onRetire={() => handleRetire(procedure_tag)}
+                        onDelete={() => handleDelete(procedure_tag)} />)}
                 {procedure_tags?.length === 0 ?
                     <div className="padding--medium" style={{ color: "#888" }}>No modular procedures yet.</div> : null}
             </div>}
 
         {publishIsError ? <div className="padding--medium"><APIAxiosError error={publishError} /></div> : null}
         {retireIsError ? <div className="padding--medium"><APIAxiosError error={retireError} /></div> : null}
+        {deleteIsError ? <div className="padding--medium"><APIAxiosError error={deleteError} /></div> : null}
         {executionsDialogProps.isOpen ?
             <ProcedureExecutionsDialog procedure_tag={executionsDialogProps.procedure_tag}
                 onClose={() => setExecutionsDialogProps({ isOpen: false, procedure_tag: null })} /> : null}
@@ -196,7 +210,7 @@ export function ModularProceduresAdmin({ userRole }) {
     </div>
 }
 
-function AdminProcedureItem({ procedure_tag, isCurator, onEdit, onPublish, onLink, onExecutions, onInspect, onNewVersion, onRetire }) {
+function AdminProcedureItem({ procedure_tag, isCurator, onEdit, onPublish, onLink, onExecutions, onInspect, onNewVersion, onRetire, onDelete }) {
 
     const { data: procedure } = api.modularProcedures.query.useGetModularProcedureByTag({ tag: procedure_tag })
     const isDraft = procedure?.status === "DRAFT"
