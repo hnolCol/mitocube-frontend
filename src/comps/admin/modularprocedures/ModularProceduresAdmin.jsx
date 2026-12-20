@@ -23,6 +23,7 @@ export function ModularProceduresAdmin({ userRole }) {
     const [dialogProps, setDialogProps] = useState({ isOpen: false, editMode: false, procedure_tag: null })
     const [linkDialogProps, setLinkDialogProps] = useState({ isOpen: false, procedure_tag: null })
     const [executionsDialogProps, setExecutionsDialogProps] = useState({ isOpen: false, procedure_tag: null })
+    const [inspectDialogProps, setInspectDialogProps] = useState({ isOpen: false, procedure_tag: null })
     const [linkSubmissionTag, setLinkSubmissionTag] = useState("")
     const [alertProps, setAlertProps] = useState({ isOpen: false })
     const [refetchTrigger, setRefetchTrigger] = useState(undefined)
@@ -177,6 +178,7 @@ export function ModularProceduresAdmin({ userRole }) {
                         onPublish={() => handlePublish(procedure_tag)}
                         onLink={() => setLinkDialogProps({ isOpen: true, procedure_tag })}
                         onExecutions={() => setExecutionsDialogProps({ isOpen: true, procedure_tag })}
+                        onInspect={() => setInspectDialogProps({ isOpen: true, procedure_tag })}
                         onNewVersion={() => handleCreateVersion(procedure_tag)}
                         onRetire={() => handleRetire(procedure_tag)} />)}
                 {procedure_tags?.length === 0 ?
@@ -188,10 +190,13 @@ export function ModularProceduresAdmin({ userRole }) {
         {executionsDialogProps.isOpen ?
             <ProcedureExecutionsDialog procedure_tag={executionsDialogProps.procedure_tag}
                 onClose={() => setExecutionsDialogProps({ isOpen: false, procedure_tag: null })} /> : null}
+        {inspectDialogProps.isOpen ?
+            <ProcedureInspectDialog procedure_tag={inspectDialogProps.procedure_tag}
+                onClose={() => setInspectDialogProps({ isOpen: false, procedure_tag: null })} /> : null}
     </div>
 }
 
-function AdminProcedureItem({ procedure_tag, isCurator, onEdit, onPublish, onLink, onExecutions, onNewVersion, onRetire }) {
+function AdminProcedureItem({ procedure_tag, isCurator, onEdit, onPublish, onLink, onExecutions, onInspect, onNewVersion, onRetire }) {
 
     const { data: procedure } = api.modularProcedures.query.useGetModularProcedureByTag({ tag: procedure_tag })
     const isDraft = procedure?.status === "DRAFT"
@@ -240,6 +245,14 @@ function AdminProcedureItem({ procedure_tag, isCurator, onEdit, onPublish, onLin
                 {procedure?.status === "PUBLISHED" ? <button className="basic-button basic-button--small" onClick={onRetire}>Retire</button> : null}
                 {!isRetired ? <button className="basic-button basic-button--small" onClick={onLink}>Assign submission</button> : null}
             </> : null}
+            <button
+                title="Inspect the definition of this module: states, plate constraints, attributes and references"
+                onClick={onInspect}
+                style={{ border: "1px solid #ddd", background: "transparent", borderRadius: "4px",
+                    cursor: "pointer", padding: "0.1rem 0.35rem", fontSize: "0.7rem",
+                    color: "#666", whiteSpace: "nowrap", flexShrink: 0 }}>
+                Inspect
+            </button>
             {procedure?.status !== "DRAFT" ?
                 <button
                     title="List the executions of this module and open their designs in the read-only inspection view"
@@ -251,6 +264,87 @@ function AdminProcedureItem({ procedure_tag, isCurator, onEdit, onPublish, onLin
                 </button> : null}
         </div>
     </div>
+}
+
+/**
+ * @description Read-only inspection of the definition of one modular procedure: title,
+ * description, status and version, the required / success submission and sample processing
+ * states, plate constraints, declared per-well attributes, linked condition applications
+ * and protocols, the sample numbers and the publication references.
+ * @returns {JSX.Element}
+ */
+function ProcedureInspectDialog({ procedure_tag, onClose }) {
+    const { data: procedure, isLoading, isError, error } =
+        api.modularProcedures.query.useGetModularProcedureByTag(
+            { tag: procedure_tag }, { enabled: _.isString(procedure_tag) })
+    const { data: version_tags } = api.modularProcedures.query.useGetModularProcedureVersions(
+        { tag: procedure_tag }, { enabled: _.isString(procedure_tag) })
+
+    const fact = (label, value) => <div className="flex" style={{ gap: "0.35rem" }}>
+        <span className="font-size--small" style={{ color: "#888", flexShrink: 0, minWidth: "9rem" }}>{label}</span>
+        <span className="font-size--small">{value === null || value === undefined || value === "" ? "–" : value}</span>
+    </div>
+    const tagList = (tags) => (_.isArray(tags) && tags.length > 0) ?
+        tags.map((tag) => <span key={tag} className="font-size--smallest"
+            style={{ background: "#f5f5f7", borderRadius: "4px", padding: "0.05rem 0.35rem", margin: "0 0.2rem 0.2rem 0",
+                display: "inline-block" }}>{tag}</span>) : "–"
+
+    return <Dialog style={{ width: "min(750px,70vw)" }} isOpen={_.isString(procedure_tag)}
+        onClose={onClose} title="Modular Procedure">
+        <DialogBody>
+            {isLoading ? <div className="padding--medium">Loading the module ...</div> :
+                isError ? <APIAxiosError error={error} /> :
+                !_.isObject(procedure) ? null :
+                <div className="flex flex-column" style={{ gap: "0.75rem" }}>
+                    <div>
+                        <h4 style={{ margin: "0 0 0.25rem 0" }}>{procedure.title}</h4>
+                        <div className="font-size--small" style={{ color: "#555" }}>{procedure.description}</div>
+                    </div>
+                    <div className="flex flex-column" style={{ gap: "0.15rem" }}>
+                        {fact("Status", `${procedure.status}${_.isNumber(procedure.version) ? ` · v${procedure.version}` : ""}`)}
+                        {fact("Tag / lineage", `${procedure.tag}${_.isString(procedure.lineage_tag) ? ` · ${procedure.lineage_tag}` : ""}`)}
+                        {fact("Versions", (_.isArray(version_tags) && version_tags.length > 0) ? version_tags.join(", ") : "–")}
+                        {fact("Content hash", procedure.content_hash)}
+                    </div>
+                    <div>
+                        <div className="font-size--small" style={{ fontWeight: 600, marginBottom: "0.25rem" }}>States</div>
+                        <div className="flex flex-column" style={{ gap: "0.15rem" }}>
+                            {fact("Required submission state", procedure.required_submission_state)}
+                            {fact("Success submission state", procedure.success_submission_state)}
+                            {fact("Required sample state", procedure.required_sample_state)}
+                            {fact("Success sample state", procedure.success_sample_state)}
+                        </div>
+                    </div>
+                    <div>
+                        <div className="font-size--small" style={{ fontWeight: 600, marginBottom: "0.25rem" }}>Plate constraints</div>
+                        <div className="flex flex-column" style={{ gap: "0.15rem" }}>
+                            {fact("Input plate format", procedure.input_plate_format)}
+                            {fact("Input plate type", procedure.input_plate_type)}
+                            {fact("Output plate format", procedure.output_plate_format)}
+                            {fact("Output plate type", procedure.output_plate_type)}
+                            {fact("Output wells per sample", procedure.max_output_wells_per_sample ?
+                                `${procedure.min_output_wells_per_sample || 1} – ${procedure.max_output_wells_per_sample}` :
+                                (procedure.min_output_wells_per_sample || 1))}
+                        </div>
+                    </div>
+                    <div>
+                        <div className="font-size--small" style={{ fontWeight: 600, marginBottom: "0.25rem" }}>Declared per-well attributes</div>
+                        <div className="font-size--smallest" style={{ color: "#888", marginBottom: "0.25rem" }}>
+                            Input attributes may be filled in per input well before the run; output attributes are
+                            expected on the output wells of a successful run.
+                        </div>
+                        {fact("Input attributes", tagList(procedure.input_attribute_tags))}
+                        {fact("Output attributes", tagList(procedure.output_attribute_tags))}
+                    </div>
+                    <div>
+                        <div className="font-size--small" style={{ fontWeight: 600, marginBottom: "0.25rem" }}>Linked content</div>
+                        {fact("Condition applications", tagList(procedure.condition_application_tags))}
+                        {fact("Protocols", tagList(procedure.protocol_tags))}
+                        {fact("PubMed references", tagList(procedure.pubmed_ids))}
+                    </div>
+                </div>}
+        </DialogBody>
+    </Dialog>
 }
 
 /**
