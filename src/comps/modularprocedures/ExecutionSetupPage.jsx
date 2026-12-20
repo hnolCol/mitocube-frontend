@@ -1,5 +1,5 @@
 import _ from "lodash"
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useCallback } from "react"
 import { useQueries } from "@tanstack/react-query"
 import { useNavigate, useParams, useSearchParams } from "react-router"
 import { Callout, Tag } from "@blueprintjs/core"
@@ -31,21 +31,33 @@ const submissionColor = (index) => SUBMISSION_COLORS[index % SUBMISSION_COLORS.l
  * Returns null if the module has no required sample state or the submission matches it.
  * @returns {JSX.Element|null} The warning label.
  */
-function SampleStateWarningLabel({ submission_tag, required_sample_state }) {
-    const isEnabled = _.isString(required_sample_state) && _.isString(submission_tag)
+function SubmissionSampleStateLabel({ submission_tag, required_sample_state, onBlockedChange }) {
+    const isEnabled = _.isString(submission_tag)
     const { data: sampleStates } = api.samples.processingStates.useGetSubmissionSampleProcessingStates(
         { tag: submission_tag }, { enabled: isEnabled, staleTime: 60000 })
     const { data: stateEnum } = api.samples.processingStates.useGetSampleProcessingStates(
         {}, { enabled: isEnabled })
-    if (!isEnabled) return null
-    const requiredTag = _.get(stateEnum, [required_sample_state, "tag"])
-    if (!_.isNumber(requiredTag)) return null
     const entries = _.isArray(sampleStates) ? sampleStates : []
-    const nMatching = entries.filter((entry) => entry.state_tag === requiredTag).length
-    if (entries.length > 0 && nMatching === entries.length) return null
-    return <span className="font-size--smallest" style={{ color: "#c87619", flexShrink: 0 }}
+    const requiredTag = _.isString(required_sample_state) ? _.get(stateEnum, [required_sample_state, "tag"]) : undefined
+    const nMatching = _.isNumber(requiredTag) ? entries.filter((entry) => entry.state_tag === requiredTag).length : 0
+    // a required sample state only accepts submissions whose samples are ALL in that state
+    const blocked = _.isNumber(requiredTag) && (entries.length === 0 || nMatching < entries.length)
+    useEffect(() => {
+        if (_.isFunction(onBlockedChange)) onBlockedChange(submission_tag, blocked)
+    }, [submission_tag, blocked, onBlockedChange])
+    if (!isEnabled) return null
+    const stateNameOf = (state_tag) => _.findKey(stateEnum, (state) => state.tag === _.toInteger(state_tag)) || `state ${state_tag}`
+    // compact summary of the samples' current processing states, e.g. "10x DIGESTED"
+    const counts = _.toPairs(_.countBy(entries, "state_tag"))
+    const summary = entries.length === 0 ? "no sample state" :
+        counts.map(([state_tag, n]) => `${n}× ${stateNameOf(state_tag)}`).join(", ")
+    if (blocked) return <span className="font-size--smallest" style={{ color: "#c87619", flexShrink: 0 }}
         title={`This module only accepts samples in the processing state ${required_sample_state}: ${nMatching} of ${entries.length} samples of this submission match.`}>
-        ⚠ {nMatching}/{entries.length} samples in state {required_sample_state}
+        ⚠ {nMatching}/{entries.length} in state {required_sample_state}
+    </span>
+    return <span className="font-size--smallest" style={{ color: "#888", flexShrink: 0 }}
+        title={`Sample processing states of this submission: ${summary}`}>
+        {summary}
     </span>
 }
 
@@ -105,6 +117,15 @@ export function ExecutionSetupPage() {
     const [outputPlateTag, setOutputPlateTag] = useState(null)
     const [availableSamples, setAvailableSamples] = useState([])
     const [extraSubmissionTags, setExtraSubmissionTags] = useState([])
+    // submissions pooled in via the picker whose samples do not match the procedure's required
+    // sample processing state: reported by the per-item state label, disabled in the picker
+    const [pooledBlockedTags, setPooledBlockedTags] = useState([])
+    const handlePooledBlockedChange = useCallback((tag, blocked) => {
+        setPooledBlockedTags((prev) => {
+            const next = blocked ? (prev.includes(tag) ? prev : [...prev, tag]) : prev.filter((t) => t !== tag)
+            return next.length === prev.length && _.every(next, (t, index) => t === prev[index]) ? prev : next
+        })
+    }, [])
     const [pickedSample, setPickedSample] = useState(null)
     const [inputWells, setInputWells] = useState({})
     const [selectedInputWell, setSelectedInputWell] = useState(null)
@@ -593,6 +614,7 @@ export function ExecutionSetupPage() {
     const handleAddExtraSubmission = (tag) => {
         if (readOnly) return
         if (!_.isString(tag) || tag.length === 0) return
+        if (pooledBlockedTags.includes(tag)) return
         if (extraSubmissionTags.includes(tag) || (submissions || []).some((link) => link.submission_tag === tag)) return
         apiClient.get(`/submissions/${tag}/samples`)
             .then(() => setExtraSubmissionTags((prev) => prev.includes(tag) ? prev : [...prev, tag]))
@@ -1034,7 +1056,7 @@ export function ExecutionSetupPage() {
                                 background: submissionColor(index) }} />
                             {submission_tag}
                             {extraSubmissionTags.includes(submission_tag) ? <em className="font-size--smallest" style={{ color: "#888" }}>(added)</em> : null}
-                            <SampleStateWarningLabel submission_tag={submission_tag} required_sample_state={procedure?.required_sample_state} />
+                            <SubmissionSampleStateLabel submission_tag={submission_tag} required_sample_state={procedure?.required_sample_state} />
                         </span>
                         <span className="font-size--smallest" style={{ color: "#888", flexShrink: 0 }}>
                             {`${unplaced.length} of ${(samplesOfSubmission[submission_tag] || []).length} unplaced`}
@@ -1053,7 +1075,8 @@ export function ExecutionSetupPage() {
                         selected_submission_tags={extraSubmissionTags}
                         onSelect={(tag) => handleAddExtraSubmission(tag)}
                         state={submissionStateTag(procedure?.required_submission_state)}
-                        renderExtra={(tag) => <SampleStateWarningLabel submission_tag={tag} required_sample_state={procedure?.required_sample_state} />}
+                        renderExtra={(tag) => <SubmissionSampleStateLabel submission_tag={tag} required_sample_state={procedure?.required_sample_state} onBlockedChange={handlePooledBlockedChange} />}
+                        isOptionDisabled={(tag) => pooledBlockedTags.includes(tag)}
                         minimal={true} />
                     {_.isString(procedure?.required_submission_state) ?
                         <div className="font-size--smallest" style={{ color: "#888" }}>
@@ -1062,7 +1085,7 @@ export function ExecutionSetupPage() {
                     {_.isString(procedure?.required_sample_state) ?
                         <div className="font-size--smallest" style={{ color: "#888" }}>
                             This module only accepts samples in the processing state {procedure.required_sample_state} —
-                            pooled submissions that do not match are highlighted and their samples must not be placed into this run.
+                            pooled submissions that do not match are disabled in the picker and cannot be selected into this run.
                         </div> : null}
                 </>}
                 </div>

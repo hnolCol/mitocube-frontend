@@ -9,7 +9,8 @@ SubmissionInput.propTypes = {
     selected_submission_tags: PropTypes.arrayOf(PropTypes.string).isRequired,
     onSelect: PropTypes.func.isRequired,
     state: PropTypes.number,
-    renderExtra: PropTypes.func
+    renderExtra: PropTypes.func,
+    isOptionDisabled: PropTypes.func
 }
 
 /**
@@ -35,7 +36,7 @@ export function SubmissionItemTitle({ tag, hide, extra = null }) {
     </span>
 }
 
-export function SubmissionInput({ selected_submission_tags = [], onSelect, minimal = false, state = undefined, renderExtra = null }) {
+export function SubmissionInput({ selected_submission_tags = [], onSelect, minimal = false, state = undefined, renderExtra = null, isOptionDisabled = null }) {
 
 
     return <BaseInput
@@ -50,6 +51,7 @@ export function SubmissionInput({ selected_submission_tags = [], onSelect, minim
         api_hook={api.submissions.query.useGetSubmissionByQuery}
         onSelect={onSelect}
         minimal={minimal}
+        isOptionDisabled={isOptionDisabled}
         api_hook_params={{ group_by_state : false, state : state }}
         placeholder={selected_submission_tags.length > 0 ? `${selected_submission_tags.length} submission(s) selected` : "Select submission..."}
     />
