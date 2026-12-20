@@ -107,18 +107,28 @@ export function SampleStateSelection({ setSubmissionFilter, submissionFilter }) 
         </div>
         <div className="flex flex--wrap">
             {_.isObject(sampleStates) && _.map(sampleStates, (state, name) =>
-                <button key={state.tag}
-                    title={`${name} — show submissions with at least one sample in this processing state`}
-                    onClick={() => handleClick(state.tag)}
-                    className="state__filter__button margin--very-little flex center-items justify-center"
-                    style={{
-                        backgroundColor: state.color,
-                        opacity: activeTag !== null && activeTag !== state.tag ? 0.3 : 1.0,
-                        color: isHexColorLight(state.color) ? "#000" : "#fff",
-                        fontSize: "0.65rem", padding: "0.2rem 0.4rem"
-                    }}>
-                    {name}
-                </button>)}
+                <PopoverNext animation={PopoverAnimation.MINIMAL}
+                    interactionKind="hover" placement="top"
+                    key={state.tag}
+                    content={<div style={{ minWidth: "150px" }} className="padding--little flex center-items gap--little">
+                        <span style={{ width: "0.6rem", height: "0.6rem", borderRadius: "50%",
+                            display: "inline-block", flexShrink: 0, background: state.color }} />
+                        <span className="font-size--small">{name}</span>
+                        <span className="font-size--smallest" style={{ color: "#888" }}>at least one sample in this state</span>
+                    </div>}>
+                    <button
+                        title={name}
+                        onClick={() => handleClick(state.tag)}
+                        className="state__filter__button margin--very-little flex center-items justify-center"
+                        style={{
+                            backgroundColor: state.color,
+                            opacity: activeTag !== null && activeTag !== state.tag ? 0.3 : 1.0,
+                            color: isHexColorLight(state.color) ? "#000" : "#fff",
+                            fontSize: "0.65rem", padding: "0.2rem 0.4rem"
+                        }}>
+                        {name}
+                    </button>
+                </PopoverNext>)}
         </div>
 
         <Divider />
