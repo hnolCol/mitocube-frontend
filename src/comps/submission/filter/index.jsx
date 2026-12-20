@@ -1,6 +1,6 @@
 import _ from "lodash"
 import { UserFilter } from "../filter/UserSelection"
-import { StateSelection } from "../filter/StateSelection"
+import { StateSelection, SampleStateSelection } from "../filter/StateSelection"
 import TooltipButton from "../../core/base/buttons/TooltipButton"
 import { useEffect, useState } from "react"
 import useDebounce from "../../../hooks/useDebounce"
@@ -150,7 +150,8 @@ export function SubmissionFilterSelection({
     </div>
         
     </div>
-            {fixedState ? null : <StateSelection {...{ submissionFilter, setSubmissionFilter }} />} 
+            {fixedState ? null : <StateSelection {...{ submissionFilter, setSubmissionFilter }} />}
+            {fixedState ? null : <SampleStateSelection {...{ submissionFilter, setSubmissionFilter }} />}
     
             <div style={{ paddingRight: "1rem" }}>
             <GenotypeDatasetFilter {...{setSubmissionFilter, submissionFilter}} />

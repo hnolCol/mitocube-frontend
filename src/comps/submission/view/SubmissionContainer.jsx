@@ -160,6 +160,7 @@ export function SubmissionBy({ submissionBy = "state", submissionFilter, submiss
             group_by_user: submissionByUser,
             group_by_date : submissionByDate,
             state: stateFilter,
+            sample_state: submissionFilter.sample_state ?? null,
             sort_by_views : submissionsQuery.sort_by_views,
             sort_order: submissionsQuery.sort_order || "desc",
             sort_by_state_duration: submissionsQuery.sort_by_state_duration || false,

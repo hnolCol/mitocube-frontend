@@ -82,3 +82,45 @@ export function StateSelection({ setSubmissionFilter, submissionFilter}) {
             </div>
     )
 }
+
+
+/**
+ * @description Filter by the samples' processing state: shows submissions with at least one
+ * sample currently in the selected state. Single select - clicking the active state clears
+ * the filter. Rendered below the submission state filter in the filter panel.
+ */
+export function SampleStateSelection({ setSubmissionFilter, submissionFilter }) {
+    const { data: sampleStates } = api.samples.processingStates.useGetSampleProcessingStates()
+    const activeTag = _.isNumber(submissionFilter?.sample_state) ? submissionFilter.sample_state : null
+
+    const handleClick = (tag) => {
+        setSubmissionFilter((prevValues) => ({
+            ...prevValues,
+            sample_state: activeTag === tag ? null : tag
+        }))
+    }
+
+    return <div className="margin-top--little">
+        <h4>Sample processing state</h4>
+        <div className="font-size--smallest" style={{ color: "#888", marginBottom: "0.25rem" }}>
+            At least one sample of the submission is in the selected processing state.
+        </div>
+        <div className="flex flex--wrap">
+            {_.isObject(sampleStates) && _.map(sampleStates, (state, name) =>
+                <button key={state.tag}
+                    title={`${name} — show submissions with at least one sample in this processing state`}
+                    onClick={() => handleClick(state.tag)}
+                    className="state__filter__button margin--very-little flex center-items justify-center"
+                    style={{
+                        backgroundColor: state.color,
+                        opacity: activeTag !== null && activeTag !== state.tag ? 0.3 : 1.0,
+                        color: isHexColorLight(state.color) ? "#000" : "#fff",
+                        fontSize: "0.65rem", padding: "0.2rem 0.4rem"
+                    }}>
+                    {name}
+                </button>)}
+        </div>
+
+        <Divider />
+    </div>
+}
