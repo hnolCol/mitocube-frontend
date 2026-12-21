@@ -92,6 +92,14 @@ export function StateSelection({ setSubmissionFilter, submissionFilter}) {
 export function SampleStateSelection({ setSubmissionFilter, submissionFilter }) {
     const { data: sampleStates } = api.samples.processingStates.useGetSampleProcessingStates()
     const activeTag = _.isNumber(submissionFilter?.sample_state) ? submissionFilter.sample_state : null
+    // two letter code per state: the initials of the words (PRE_LYSIS -> PL) or the
+    // first two letters of a single word (LYSED -> LY) - unique for the enum
+    const stateCode = (name) => {
+        const words = _.split(name, "_")
+        return words.length > 1 ?
+            `${words[0][0]}${words[1][0]}`.toUpperCase() :
+            name.slice(0, 2).toUpperCase()
+    }
 
     const handleClick = (tag) => {
         setSubmissionFilter((prevValues) => ({
@@ -125,7 +133,7 @@ export function SampleStateSelection({ setSubmissionFilter, submissionFilter }) 
                             opacity: activeTag !== null && activeTag !== state.tag ? 0.3 : 1.0,
                             color: isHexColorLight(state.color) ? "#000" : "#fff"
                         }}>
-                        {name[0].toUpperCase()}
+                        {stateCode(name)}
                     </button>
                 </PopoverNext>)}
         </div>
