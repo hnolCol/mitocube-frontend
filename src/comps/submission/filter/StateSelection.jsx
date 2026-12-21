@@ -82,3 +82,62 @@ export function StateSelection({ setSubmissionFilter, submissionFilter}) {
             </div>
     )
 }
+
+
+/**
+ * @description Filter by the samples' processing state: shows submissions with at least one
+ * sample currently in the selected state. Single select - clicking the active state clears
+ * the filter. Rendered below the submission state filter in the filter panel.
+ */
+export function SampleStateSelection({ setSubmissionFilter, submissionFilter }) {
+    const { data: sampleStates } = api.samples.processingStates.useGetSampleProcessingStates()
+    const activeTag = _.isNumber(submissionFilter?.sample_state) ? submissionFilter.sample_state : null
+    // two letter code per state: the initials of the words (PRE_LYSIS -> PL) or the
+    // first two letters of a single word (LYSED -> LY) - unique for the enum
+    const stateCode = (name) => {
+        const words = _.split(name, "_")
+        return words.length > 1 ?
+            `${words[0][0]}${words[1][0]}`.toUpperCase() :
+            name.slice(0, 2).toUpperCase()
+    }
+
+    const handleClick = (tag) => {
+        setSubmissionFilter((prevValues) => ({
+            ...prevValues,
+            sample_state: activeTag === tag ? null : tag
+        }))
+    }
+
+    return <div className="margin-top--little">
+        <h4>Sample processing state</h4>
+        <div className="font-size--smallest" style={{ color: "#888", marginBottom: "0.25rem" }}>
+            At least one sample of the submission is in the selected processing state.
+        </div>
+        <div className="flex flex--wrap">
+            {_.isObject(sampleStates) && _.map(sampleStates, (state, name) =>
+                <PopoverNext animation={PopoverAnimation.MINIMAL}
+                    interactionKind="hover" placement="top"
+                    key={state.tag}
+                    content={<div style={{ minWidth: "150px" }} className="padding--little flex center-items gap--little">
+                        <span style={{ width: "0.6rem", height: "0.6rem", borderRadius: "50%",
+                            display: "inline-block", flexShrink: 0, background: state.color }} />
+                        <span className="font-size--small">{name}</span>
+                        <span className="font-size--smallest" style={{ color: "#888" }}>at least one sample in this state</span>
+                    </div>}>
+                    <button
+                        title={name}
+                        onClick={() => handleClick(state.tag)}
+                        className="state__filter__button margin--very-little flex center-items justify-center"
+                        style={{
+                            backgroundColor: state.color,
+                            opacity: activeTag !== null && activeTag !== state.tag ? 0.3 : 1.0,
+                            color: isHexColorLight(state.color) ? "#000" : "#fff"
+                        }}>
+                        {stateCode(name)}
+                    </button>
+                </PopoverNext>)}
+        </div>
+
+        <Divider />
+    </div>
+}

@@ -141,8 +141,11 @@ export function ProcedureChip({ link, canEdit = false, onUnlink }) {
     const { data: procedure } = api.modularProcedures.query.useGetModularProcedureByTag(
         { tag: link.procedure_tag }, { enabled: _.isString(link.procedure_tag), staleTime: 300000 })
     return (
-        <span className="submission-metric-view" style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", minWidth: 0 }}>
-            <span>{link.done ? "✔" : "▸"} {procedure?.title || link.procedure_tag}</span>
+        <span className="submission-metric-view" style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem",
+            minWidth: 0, maxWidth: "100%", overflow: "hidden", minHeight: 0, margin: "0.1rem 0.25rem" }}>
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {link.done ? "✔" : "▸"} {procedure?.title || link.procedure_tag}
+            </span>
             {canEdit && !link.done ? (
                 <TinyXButton title="Unassign this submission from the module" onClick={onUnlink} />
             ) : null}
@@ -246,7 +249,7 @@ function ProcedureOption({ procedure_tag, sample_states, states_enum, onBlockedC
     }, [procedure_tag, blocked, onBlockedChange])
     return <option value={procedure_tag} disabled={blocked}>
         {procedure?.title || procedure_tag}{_.isFinite(_.toNumber(procedure?.version)) ? ` (v${procedure.version})` : ""}
-        {blocked && _.isString(requiredState) ? ` — requires samples in state ${requiredState}` : ""}
+        {blocked && _.isString(requiredState) ? ` — sample processing state ${requiredState} required` : ""}
     </option>
 }
 
@@ -386,7 +389,7 @@ export function OrganizeSubmissionCard({ row, maxTotalDays, isCurator = false, s
                     />
                 ))}
             </div>
-            <div className="flex center-items gap--little">
+            <div className="flex center-items gap--little" style={{ flexWrap: "wrap" }}>
                 <StateTimelineBar history={row.history} maxTotalDays={maxTotalDays} />
                 {_.isString(formatDurationPhrase(row.duration_days)) ? (
                     <span style={{ fontSize: "0.7rem", color: "#777", whiteSpace: "nowrap" }}>

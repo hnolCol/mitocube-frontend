@@ -15,8 +15,9 @@ import {
     ExecutionStateChip, ExecutionStateControls, ProcedureTitle, ProcedureOptionTitle, formatExecutionTime,
     isUserAtLeast, STATE_CHANGE_ROLE, EXECUTION_STATE_TAGS, StateHistory, WellTable, ExecutionDraftControls,
 } from "./Shared";
+import { ExecutionReportButtons } from "@/comps/modularprocedures/ExecutionReport";
 
-function ExecutionDetails({ execution, canChangeState, onStateChanged, onDeleted }) {
+function ExecutionDetails({ execution, canChangeState, onStateChanged, onDeleted, onInspect }) {
     const [exportSide, setExportSide] = useState(null)
     const [valuesDialogOpen, setValuesDialogOpen] = useState(false)
     return <div className="flex flex-column gap--small" style={{ borderTop: "1px solid #ddd", paddingTop: "0.75rem" }}>
@@ -30,6 +31,11 @@ function ExecutionDetails({ execution, canChangeState, onStateChanged, onDeleted
                     <ExecutionStateControls execution_tag={execution.tag} status={execution.status} compact
                         done_submission_tags={execution.done_submission_tags} onDone={onStateChanged} />
                 </div> : null}
+            {execution.status !== "DRAFT" ?
+                <button className="basic-button basic-button--small"
+                    title="Open the plate design of this execution in a read-only inspection view"
+                    onClick={onInspect}>Inspect</button> : null}
+            {execution.status !== "DRAFT" ? <ExecutionReportButtons execution={execution} /> : null}
             {canChangeState && execution.status === "DRAFT" ?
                 <ExecutionDraftControls execution_tag={execution.tag} onDeleted={onDeleted} /> : null}
         </div>
@@ -341,7 +347,7 @@ export function ModularProceduresExecutionsOverview({ userRole }) {
                                 <th className="padding--little">Wells</th>
                                 <th className="padding--little">Responsible</th>
                                 <th className="padding--little">Created</th>
-                                {canChangeState ? <th className="padding--little">Setup</th> : null}
+                                <th className="padding--little">Setup</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -363,27 +369,34 @@ export function ModularProceduresExecutionsOverview({ userRole }) {
                                 <td className="padding--little">{_.isString(execution.responsible_user_tag) ?
                                     <UserFullName tag={execution.responsible_user_tag} /> : "–"}</td>
                                 <td className="padding--little">{formatExecutionTime(execution.created_at)}</td>
-                                {canChangeState ? <td className="padding--little" onClick={(event) => event.stopPropagation()}>
+                                <td className="padding--little" onClick={(event) => event.stopPropagation()}>
                                     {execution.status === "DRAFT" ?
-                                        <div className="flex" style={{ gap: "0.5rem", flexWrap: "nowrap",
-                                            alignItems: "center", whiteSpace: "nowrap" }}>
-                                            <button className="basic-button basic-button--small"
-                                                style={{ margin: 0, padding: "0.15rem 0.5rem" }}
-                                                title="Continue the saved setup: plates, samples, transfer map, values and start"
-                                                onClick={() => navigate(`/modular-procedures/setup/${execution.tag}`)}>
-                                                Edit
-                                            </button>
-                                            <button className="basic-button basic-button--small"
-                                                style={{ margin: 0, padding: "0.15rem 0.5rem" }}
-                                                title="Delete this draft (only drafts can be deleted)"
-                                                onClick={() => deleteDraft({ tag: execution.tag }, {
-                                                    onSuccess: () => {
-                                                        setSelectedTag(null)
-                                                        refetchExecutions()
-                                                    }
-                                                })}>Delete</button>
-                                        </div> : null}
-                                </td> : null}
+                                        (canChangeState ?
+                                            <div className="flex" style={{ gap: "0.5rem", flexWrap: "nowrap",
+                                                alignItems: "center", whiteSpace: "nowrap" }}>
+                                                <button className="basic-button basic-button--small"
+                                                    style={{ margin: 0, padding: "0.15rem 0.5rem" }}
+                                                    title="Continue the saved setup: plates, samples, transfer map, values and start"
+                                                    onClick={() => navigate(`/modular-procedures/setup/${execution.tag}`)}>
+                                                    Edit
+                                                </button>
+                                                <button className="basic-button basic-button--small"
+                                                    style={{ margin: 0, padding: "0.15rem 0.5rem" }}
+                                                    title="Delete this draft (only drafts can be deleted)"
+                                                    onClick={() => deleteDraft({ tag: execution.tag }, {
+                                                        onSuccess: () => {
+                                                            setSelectedTag(null)
+                                                            refetchExecutions()
+                                                        }
+                                                    })}>Delete</button>
+                                            </div> : null) :
+                                        <button className="basic-button basic-button--small"
+                                            style={{ margin: 0, padding: "0.15rem 0.5rem" }}
+                                            title="Inspect the finished design: plates, sample placement, transfer map, parameters and values — read-only"
+                                            onClick={() => navigate(`/modular-procedures/setup/${execution.tag}`)}>
+                                            Inspect
+                                        </button>}
+                                </td>
                             </tr>)}
                         </tbody>
                     </table>}
@@ -414,6 +427,7 @@ export function ModularProceduresExecutionsOverview({ userRole }) {
         {_.isObject(selectedExecution) ?
             <ExecutionDetails execution={selectedExecution} canChangeState={canChangeState}
                 onEditDraft={() => navigate(`/modular-procedures/setup/${selectedExecution.tag}`)}
+                onInspect={() => navigate(`/modular-procedures/setup/${selectedExecution.tag}`)}
                 onStateChanged={(updatedExecution) => {
                     refetchSelected()
                     refetchExecutions()
