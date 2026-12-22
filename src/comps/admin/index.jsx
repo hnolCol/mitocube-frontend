@@ -9,6 +9,7 @@ const ADMIN_TAB_GROUPS = [
         tabs: [
             { text: "Attributes", to: "/admin/attributes" },
             { text: "Genotypes", to: "/admin/genotypes" },
+            { text: "Modifications", to: "/admin/modifications" },
             { text: "Phenotypes", to: "/admin/phenotypes" },
             { text: "Annotations", to: "/admin/annotations" },
             { text: "Proteomes", to: "/admin/proteomes" },
