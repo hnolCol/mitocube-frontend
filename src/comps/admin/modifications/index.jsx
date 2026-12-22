@@ -51,9 +51,11 @@ function ModificationForm({ formProps, setFormProps }) {
                     ))}
                 </div>
             </FormGroup>
-            <FormGroup label="Hidden">
-                <Switch checked={formProps.hidden === true} onChange={e => setField("hidden", e.target.checked)} label="Only selectable where the parent attribute gates it (e.g. after selecting PTM Enrichment)" />
-            </FormGroup>
+            {formProps.__edit === true && (
+                <FormGroup label="Hidden">
+                    <Switch checked={formProps.hidden === true} onChange={e => setField("hidden", e.target.checked)} label="Only selectable where the parent attribute gates it (e.g. after selecting PTM Enrichment)" />
+                </FormGroup>
+            )}
         </div>
     )
 }
