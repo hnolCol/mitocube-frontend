@@ -79,6 +79,7 @@ import { InstrumentView } from "./comps/performance/instruments/View";
 /* Admin area */
 import AdminHeader from "./comps/admin";
 import { AdminGenotypes } from "./comps/admin/genotypes/Genotypes";
+import { AdminModifications } from "./comps/admin/modifications";
 import { AdminProteomes } from "./comps/admin/proteomes/Proteomes";
 import { AdminResearchGroup } from "./comps/admin/researchgroup/ResearchGroups";
 import { AdminConsortium } from "./comps/admin/consortiums/Consortiums";
@@ -469,6 +470,7 @@ function App() {
             <Route path="/admin/pats" element={<PATsAdminView {...{ authenticationStatus, userRole: authenticationStatus.role }} />} />
             <Route path="/admin/attributes" element={<AttributesAdminView {...{ authenticationStatus, userRole: authenticationStatus.role }} />} />
             <Route path="/admin/genotypes" element={<AdminGenotypes authenticationStatus={authenticationStatus} />} />
+            <Route path="/admin/modifications" element={<AdminModifications authenticationStatus={authenticationStatus} />} />
             <Route path="/admin/proteomes" element={<AdminProteomes />} />
             {/* <Route path="/admin/sets" element={<AdminFilterSets />} /> */}
             <Route path="/admin/researchgroup" element={<AdminResearchGroup authenticationStatus={authenticationStatus} />} />
