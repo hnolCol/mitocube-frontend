@@ -37,7 +37,7 @@
     "@visx/tooltip": "^3.1.2",
     "@visx/zoom": "^3.3.0",
     "@vitejs/plugin-react-oxc": "^0.4.3",
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "baseline-browser-mapping": "^2.11.42",
     "cross-spawn": "^8.0.0",
     "d3-scale-chromatic": "^3.0.0",
