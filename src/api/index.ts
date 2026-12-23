@@ -62,6 +62,7 @@ import { similarSubmissionsAPI } from "./submission";
 import { platesAPI } from "./plates";
 import { depositionsAPI, depositionRequestsAPI } from "./depositions";
 import { yearReportAPI } from "./reports";
+import { notificationsAPI } from "./notifications";
 
 export const api = {
     annotations : {
@@ -153,6 +154,7 @@ export const api = {
     },
     metatexts: metatextAPI,
     states: stateAPI,
+    notifications: notificationsAPI,
     samples: {
         count: sampleCountAPI,
         core : sampleCoreAPI,
