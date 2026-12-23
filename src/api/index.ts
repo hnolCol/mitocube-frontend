@@ -62,6 +62,7 @@ import { similarSubmissionsAPI } from "./submission";
 import { platesAPI } from "./plates";
 import { depositionsAPI, depositionRequestsAPI } from "./depositions";
 import { yearReportAPI } from "./reports";
+import { performanceRunsAPI, qcStandardsAPI } from "./performance";
 
 export const api = {
     annotations : {
@@ -242,5 +243,9 @@ export const api = {
     },
     reports : {
         year : yearReportAPI
+    },
+    performance : {
+        runs : performanceRunsAPI,
+        qcStandards : qcStandardsAPI
     }
 };
