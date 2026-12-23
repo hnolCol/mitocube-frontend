@@ -1,9 +1,11 @@
 import _ from "lodash"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Menu, MenuItem, Popover } from "@blueprintjs/core"
 import viz from "@mitocube/viz"
 import { OptionButton } from "@/comps/core/base/buttons/OptionButton"
 import { DownloadSvgButton } from "@/comps/core/base/buttons/DownloadSvgButton"
+import { StatisticsFeedback } from "./StatisticsFeedback"
+import { useYearSelection } from "./useYearSelection"
 
 /**
  * Shared shell for per-year boxplot statistics. Expects quantile rows of the
@@ -25,15 +27,17 @@ export function PerYearBoxplotSection({
     pinnedYearCount = 3
 }) {
     const rows = _.isArray(data) ? data : []
-    const years = useMemo(() => _.uniq(rows.map(d => d.year)).sort((a, b) => a - b), [rows])
-    const pinnedYears = useMemo(() => _.takeRight(years, pinnedYearCount), [years, pinnedYearCount])
-    const [extraYears, setExtraYears] = useState([])
-    const [hiddenPinnedYears, setHiddenPinnedYears] = useState([])
+    const {
+        pinnedYears,
+        hiddenPinnedYears,
+        visibleYears,
+        visibleRows,
+        remainingYears,
+        togglePinnedYear,
+        removeExtraYear,
+        addExtraYear
+    } = useYearSelection({ rows, pinnedYearCount })
 
-    const visibleYears = years.filter(y => pinnedYears.includes(y) || extraYears.includes(y))
-    const shownYears = visibleYears.filter(y => !hiddenPinnedYears.includes(y))
-    const visibleRows = rows.filter(d => shownYears.includes(d.year))
-    const remainingYears = years.filter(y => !visibleYears.includes(y))
     const [chartAreaWidth, setChartAreaWidth] = useState(null)
     const chartAreaRef = useRef(null)
 
@@ -50,9 +54,13 @@ export function PerYearBoxplotSection({
     return <div className="bg--white div--round padding--medium margin-top--medium">
         <h4 className="margin--none-reset">{title}</h4>
         {description ? <p style={{ color: "#888", fontSize: "0.8rem", marginBottom: "0.5rem" }}>{description}</p> : null}
-        {isError ? <div className="font-color--error">Failed to load statistics. {_.get(error, "message", "")}</div> : null}
-        {isLoading ? <div>Loading...</div> : null}
-        {isSuccess && rows.length === 0 ? <div>No data available yet.</div> : null}
+        <StatisticsFeedback
+            isError={isError}
+            error={error}
+            isLoading={isLoading}
+            isSuccess={isSuccess}
+            hasData={rows.length > 0}
+        />
         {isSuccess && rows.length > 0 ? <div className="flex flex-column">
             <div className="flex" style={{ gap: "0.3rem", margin: "0.3rem 0" }}>
                 <span style={{ fontSize: "0.75rem", color: "#888", alignSelf: "center" }}>Years:</span>
@@ -64,7 +72,7 @@ export function PerYearBoxplotSection({
                             key={year}
                             className="basic-button--small"
                             style={{ backgroundColor: isShown ? undefined : "#f9f9f9", opacity: isShown ? undefined : 0.5 }}
-                            onClick={() => setHiddenPinnedYears(isShown ? _.union(hiddenPinnedYears, [year]) : hiddenPinnedYears.filter(y => y !== year))}
+                            onClick={() => togglePinnedYear(year)}
                         >
                             {year}
                         </button>
@@ -72,7 +80,7 @@ export function PerYearBoxplotSection({
                     return <OptionButton
                         key={year}
                         isSelected={true}
-                        onClick={() => setExtraYears(extraYears.filter(y => y !== year))}
+                        onClick={() => removeExtraYear(year)}
                     >
                         {year}
                     </OptionButton>
@@ -83,7 +91,7 @@ export function PerYearBoxplotSection({
                         {remainingYears.map(year => <MenuItem
                             key={year}
                             text={year}
-                            onClick={() => setExtraYears(_.union(extraYears, [year]))}
+                            onClick={() => addExtraYear(year)}
                         />)}
                     </Menu>}
                 >

@@ -1,6 +1,7 @@
 import _ from "lodash"
 import { useState } from "react"
 import { api } from "@/api"
+import { StatisticsFeedback } from "./StatisticsFeedback"
 
 /**
  * Submission state funnel: how many submissions currently sit in each state.
@@ -23,9 +24,13 @@ export function StateFunnelSection({ statisticsFilter }) {
         <p style={{ color: "#888", fontSize: "0.8rem", marginBottom: "0.5rem" }}>
             Number of submissions currently in each state. Large bars in intermediate states indicate where submissions get stuck.
         </p>
-        {isError ? <div className="font-color--error">Failed to load statistics. {_.get(error, "message", "")}</div> : null}
-        {isLoading ? <div>Loading...</div> : null}
-        {isSuccess && rows.length === 0 ? <div>No data available yet.</div> : null}
+        <StatisticsFeedback
+            isError={isError}
+            error={error}
+            isLoading={isLoading}
+            isSuccess={isSuccess}
+            hasData={rows.length > 0}
+        />
         {isSuccess && rows.length > 0 ? <div>
             {rows.map(row => <StateFunnelRow key={row.state_tag} tag={row.state_tag} value={row.value} max={max} total={total} />)}
         </div> : null}

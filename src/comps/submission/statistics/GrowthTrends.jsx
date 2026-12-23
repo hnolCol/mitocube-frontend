@@ -10,6 +10,7 @@ import { api } from "@/api"
 import { OptionButton } from "@/comps/core/base/buttons/OptionButton"
 import { DownloadSvgButton } from "@/comps/core/base/buttons/DownloadSvgButton"
 import { arrayObjectsToString, downloadTxtFile } from "@/services/downloads/txt"
+import { StatisticsFeedback } from "./StatisticsFeedback"
 
 const HEIGHT = 300
 const MARGIN = { top: 20, right: 70, bottom: 50, left: 70 }
@@ -279,9 +280,13 @@ export function ActiveUsersSection({ statisticsFilter }) {
         <p style={{ color: "#888", fontSize: "0.8rem", marginBottom: "0.5rem" }}>
             Distinct users with at least one submission per year. Shows whether growth is driven by more users or more submissions per user.
         </p>
-        {isError ? <div className="font-color--error">Failed to load statistics. {_.get(error, "message", "")}</div> : null}
-        {isLoading ? <div>Loading...</div> : null}
-        {isSuccess && !hasData ? <div>No data available yet.</div> : null}
+        <StatisticsFeedback
+            isError={isError}
+            error={error}
+            isLoading={isLoading}
+            isSuccess={isSuccess}
+            hasData={hasData}
+        />
         {isSuccess && hasData ? <div ref={chartAreaRef}>
             <svg width={width} height={HEIGHT}>
                 <AxisBottom

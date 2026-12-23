@@ -11,6 +11,7 @@ import { api } from "@/api"
 import { OptionButton } from "@/comps/core/base/buttons/OptionButton"
 import { DownloadSvgButton } from "@/comps/core/base/buttons/DownloadSvgButton"
 import { arrayObjectsToString, downloadTxtFile } from "@/services/downloads/txt"
+import { StatisticsFeedback } from "./StatisticsFeedback"
 
 const HEIGHT = 340
 const MARGIN = { top: 20, right: 70, bottom: 50, left: 70 }
@@ -168,9 +169,13 @@ export function YearlyTotalsSection({ statisticsFilter }) {
                     ? "Number of submissions (left axis) and samples (right axis) per year, one line per research group."
                     : "Number of submissions per year, one line per user. Sample counts are not available per user, so the samples axis is hidden."}
         </p>
-        {isError ? <div className="font-color--error">Failed to load statistics. {_.get(error, "message", "")}</div> : null}
-        {isLoading ? <div>Loading...</div> : null}
-        {isSuccess && !hasData ? <div>No data available yet.</div> : null}
+        <StatisticsFeedback
+            isError={isError}
+            error={error}
+            isLoading={isLoading}
+            isSuccess={isSuccess}
+            hasData={hasData}
+        />
         {isSuccess && hasData ? <div ref={chartAreaRef}>
             <svg width={width} height={HEIGHT}>
                 <AxisBottom
