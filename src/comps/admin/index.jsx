@@ -33,6 +33,12 @@ const ADMIN_TAB_GROUPS = [
         ]
     },
     {
+        text: "Quality Control",
+        tabs: [
+            { text: "QC Standards", to: "/admin/qc/standards" },
+        ]
+    },
+    {
         text: "Instrument Maintenance",
         tabs: [
             { text: "Symptoms", to: "/admin/symptoms" },
@@ -76,7 +82,7 @@ const CURATOR_ROLE = 3
 
 function AdminHeader({ authenticationStatus }) {
     const isCurator = _.get(authenticationStatus, "role", 0) >= CURATOR_ROLE
-    const curatorOnlyGroups = ["Access & Security", "Sharing"]
+    const curatorOnlyGroups = ["Access & Security", "Sharing", "Quality Control"]
     const groups = ADMIN_TAB_GROUPS.filter((group) => !curatorOnlyGroups.includes(group.text) || isCurator)
     return (
         <div className="no-scroll div--expand">
