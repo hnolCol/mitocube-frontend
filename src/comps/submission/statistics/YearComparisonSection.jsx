@@ -5,6 +5,8 @@ import { GroupedYearComparisonChart } from "@mitocube/viz/src/charts/yearcompari
 import { OptionButton } from "@/comps/core/base/buttons/OptionButton"
 import { DownloadSvgButton } from "@/comps/core/base/buttons/DownloadSvgButton"
 import { arrayObjectsToString, downloadTxtFile } from "@/services/downloads/txt"
+import { StatisticsFeedback } from "./StatisticsFeedback"
+import { useYearSelection } from "./useYearSelection"
 
 /**
  * Shared shell for year-comparison statistics. Expects rows of the form
@@ -25,11 +27,18 @@ export function YearComparisonSection({
     svgID = "year-comparison-chart"
 }) {
     const rows = _.isArray(data) ? data : []
-    const years = useMemo(() => _.uniq(rows.map(d => d.year)).sort((a, b) => a - b), [rows])
     const groups = useMemo(() => _.uniq(rows.map(d => d.group)), [rows])
-    const pinnedYears = useMemo(() => _.takeRight(years, 3), [years])
-    const [extraYears, setExtraYears] = useState([])
-    const [hiddenPinnedYears, setHiddenPinnedYears] = useState([])
+    const {
+        pinnedYears,
+        hiddenPinnedYears,
+        visibleYears,
+        shownYears,
+        visibleRows,
+        remainingYears,
+        togglePinnedYear,
+        removeExtraYear,
+        addExtraYear
+    } = useYearSelection({ rows })
     const [showAllGroups, setShowAllGroups] = useState(false)
     const [chartAreaWidth, setChartAreaWidth] = useState(null)
     const chartAreaRef = useRef(null)
@@ -44,10 +53,6 @@ export function YearComparisonSection({
         return () => observer.disconnect()
     }, [])
 
-    const shownYears = years.filter(y => (pinnedYears.includes(y) || extraYears.includes(y)) && !hiddenPinnedYears.includes(y))
-    const visibleYears = years.filter(y => pinnedYears.includes(y) || extraYears.includes(y))
-    const visibleRows = rows.filter(d => shownYears.includes(d.year))
-    const remainingYears = years.filter(y => !visibleYears.includes(y))
     const visibleGroups = _.uniq(visibleRows.map(d => d.group))
 
     return <div className="bg--white div--round padding--medium margin-top--medium">
@@ -56,9 +61,13 @@ export function YearComparisonSection({
             {controls}
         </div>
         {description ? <p style={{ color: "#888", fontSize: "0.8rem", marginBottom: "0.5rem" }}>{description}</p> : null}
-        {isError ? <div className="font-color--error">Failed to load statistics. {_.get(error, "message", "")}</div> : null}
-        {isLoading ? <div>Loading...</div> : null}
-        {isSuccess && rows.length === 0 ? <div>No data available yet.</div> : null}
+        <StatisticsFeedback
+            isError={isError}
+            error={error}
+            isLoading={isLoading}
+            isSuccess={isSuccess}
+            hasData={rows.length > 0}
+        />
         {isSuccess && rows.length > 0 ? <div className="flex flex-column">
             <div className="flex" style={{ gap: "0.3rem", margin: "0.3rem 0" }}>
                 <span style={{ fontSize: "0.75rem", color: "#888", alignSelf: "center" }}>Years:</span>
@@ -70,7 +79,7 @@ export function YearComparisonSection({
                             key={year}
                             className="basic-button--small"
                             style={{ backgroundColor: isShown ? undefined : "#f9f9f9", opacity: isShown ? undefined : 0.5 }}
-                            onClick={() => setHiddenPinnedYears(isShown ? _.union(hiddenPinnedYears, [year]) : hiddenPinnedYears.filter(y => y !== year))}
+                            onClick={() => togglePinnedYear(year)}
                         >
                             {year}
                         </button>
@@ -78,7 +87,7 @@ export function YearComparisonSection({
                     return <OptionButton
                         key={year}
                         isSelected={true}
-                        onClick={() => setExtraYears(extraYears.filter(y => y !== year))}
+                        onClick={() => removeExtraYear(year)}
                     >
                         {year}
                     </OptionButton>
@@ -96,7 +105,7 @@ export function YearComparisonSection({
                         {remainingYears.map(year => <MenuItem
                             key={year}
                             text={year}
-                            onClick={() => setExtraYears(_.union(extraYears, [year]))}
+                            onClick={() => addExtraYear(year)}
                         />)}
                     </Menu>}
                 >
