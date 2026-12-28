@@ -64,6 +64,7 @@ const ADMIN_TAB_GROUPS = [
         text: "Platform & Content",
         tabs: [
             { text: "News", to: "/admin/news" },
+            { text: "Notifications", to: "/admin/notifications" },
             { text: "Terms of Use", to: "/admin/terms-of-use" },
             { text: "Data Protection", to: "/admin/data-protection" },
             { text: "Impressum", to: "/admin/impressum" },
