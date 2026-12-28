@@ -9,6 +9,13 @@ import { RestrictedAreaCallout } from "@/comps/core/base/callouts/RestrictedArea
 
 const ADMIN_ROLE = 4 // must match UserRolesEnum.ADMIN in the backend
 
+// fixed recipient groups (must match NotificationRecipientGroupsEnum in the backend)
+const RECIPIENT_GROUPS = [
+    { group: "curators", label: "Curator and above" },
+    { group: "admins", label: "Admin only" },
+    { group: "creator", label: "Submission creator" },
+]
+
 /**
  * @description Dialog to add a new notification email address. The events
  * matrix (who gets which email) is managed in the table itself; here the
@@ -150,12 +157,13 @@ function NotificationEventTextSection({ eventText, isAdmin }) {
 
     const [subject, setSubject] = useState(eventText.subject)
     const [body, setBody] = useState(eventText.body)
+    const [recipientGroups, setRecipientGroups] = useState(eventText.recipient_groups || [])
     const [saved, setSaved] = useState(false)
     const { mutate: editNotificationEventText, isPending } = api.notifications.useEditNotificationEventText()
 
     const handleSave = () => {
         setSaved(false)
-        editNotificationEventText({ event: eventText.event, subject, body }, {
+        editNotificationEventText({ event: eventText.event, subject, body, recipient_groups: recipientGroups }, {
             onSuccess: () => setSaved(true)
         })
     }
@@ -173,6 +181,18 @@ function NotificationEventTextSection({ eventText, isAdmin }) {
                     fill
                     rows={4}
                 />
+            </FormGroup>
+            <FormGroup label="Recipients" helperText="User groups that receive this notification email in addition to the subscribed addresses.">
+                {_.map(RECIPIENT_GROUPS, group => (
+                    <Checkbox
+                        key={group.group}
+                        label={group.label}
+                        checked={_.includes(recipientGroups, group.group)}
+                        disabled={!isAdmin || isPending}
+                        onChange={e => setRecipientGroups(prev =>
+                            e.target.checked ? _.concat(prev, [group.group]) : _.without(prev, group.group))}
+                    />
+                ))}
             </FormGroup>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Button small text="Save text" intent="primary" disabled={!isAdmin || isPending} loading={isPending} onClick={handleSave} />
