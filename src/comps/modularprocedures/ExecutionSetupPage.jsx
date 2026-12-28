@@ -134,6 +134,7 @@ export function ExecutionSetupPage() {
     // QC run placement on the output plate: the selected QC standard (null = placement mode off).
     // Clicking a free output well places a QC run of that standard, clicking a QC well again removes it.
     const [qcPlaceStandardTag, setQCPlaceStandardTag] = useState(null)
+    const [inputQcPlaceStandardTag, setInputQcPlaceStandardTag] = useState(null)
     const { data: qcStandards } = api.performance.qcStandards.useGetQCStandards({})
     const [responsibleUserTags, setResponsibleUserTags] = useState([])
     const [metricStates, setMetricStates] = useState({
@@ -310,7 +311,8 @@ export function ExecutionSetupPage() {
         setInputPlateTag(execution.input_plate_tag || null)
         setOutputPlateTag(execution.output_plate_tag || null)
         setInputWells(_.fromPairs((execution.input_wells || []).map((well) =>
-            [well.position, { sample_tags: [...(well.sample_tags || [])], output_positions: [...(well.output_positions || [])] }])))
+            [well.position, { sample_tags: [...(well.sample_tags || [])], output_positions: [...(well.output_positions || [])],
+                             qc_standard_tag: well.qc_standard_tag || null }])))
         setOutputWells(_.fromPairs((execution.output_wells || []).map((well) =>
             [well.position, { condition_application_tags: [...(well.condition_application_tags || [])],
                              qc_standard_tag: well.qc_standard_tag || null }])))
@@ -328,6 +330,20 @@ export function ExecutionSetupPage() {
     const handleInputWellClick = (position) => {
         if (readOnly) return
         if (inputWellDisabled(position)) return
+        if (inputQcPlaceStandardTag) {
+            setInputWells((prev) => {
+                const existing = prev[position]
+                if (existing?.qc_standard_tag) {
+                    // clicking a QC well again removes it (same standard) or replaces the standard
+                    if (existing.qc_standard_tag === inputQcPlaceStandardTag) return _.omit(prev, position)
+                    return { ...prev, [position]: { ...existing, qc_standard_tag: inputQcPlaceStandardTag } }
+                }
+                if (existing && (existing.sample_tags || []).length > 0) return prev // never convert sample wells
+                return { ...prev, [position]: { sample_tags: [], output_positions: [], qc_standard_tag: inputQcPlaceStandardTag } }
+            })
+            return
+        }
+        if (inputWells[position]?.qc_standard_tag) return // QC wells never take samples
         if (pickedSample !== null) {
             setInputWells((prev) => {
                 const samples = prev[position]?.sample_tags || []
@@ -343,6 +359,7 @@ export function ExecutionSetupPage() {
         if (readOnly) return
         if (!_.isString(sample_tag) || sample_tag.length === 0) return
         if (inputWellDisabled(position)) return
+        if (inputWells[position]?.qc_standard_tag) return
         setInputWells((prev) => {
             const samples = prev[position]?.sample_tags || []
             if (samples.includes(sample_tag)) return prev
@@ -466,7 +483,8 @@ export function ExecutionSetupPage() {
             _.flatten(_.range(columns).map((columnIndex) =>
                 _.range(rows).map((rowIndex) => `${rowLabelOf(rowIndex)}${columnIndex + 1}`)))
         const freeWells = positionsInOrder.filter((position) =>
-            !inputWellDisabled(position) && !(inputWells[position]?.sample_tags || []).length)
+            !inputWellDisabled(position) && !(inputWells[position]?.sample_tags || []).length
+            && !inputWells[position]?.qc_standard_tag)
         const toPlace = _.flatten(submissionOrder.map((submission_tag) => unplacedBySubmission[submission_tag] || []))
         if (toPlace.length === 0) return
         // separate submissions: every submission starts in its own line (rows first: the next row
@@ -530,7 +548,8 @@ export function ExecutionSetupPage() {
             procedure_tag, tag: (execution && execution.tag) || execution_tag,
             input_plate_tag: inputPlateTag, output_plate_tag: outputPlateTag,
             input_wells: _.map(inputWells, (well, position) => ({
-                position, plate_tag: inputPlateTag, sample_tags: well.sample_tags || [] })),
+                position, plate_tag: inputPlateTag, sample_tags: well.sample_tags || [],
+                qc_standard_tag: well.qc_standard_tag || undefined })),
             output_wells: _.map(outputWells, (well, position) => ({
                 position, plate_tag: outputPlateTag,
                 sample_tags: [...(outputSamples[position] || [])],
@@ -660,7 +679,8 @@ export function ExecutionSetupPage() {
         input_plate_tag: inputPlateTag, output_plate_tag: outputPlateTag,
         responsible_user_tag: responsibleUserTags[0],
         input_wells: _.map(inputWells, (well, position) => ({
-            position, sample_tags: well.sample_tags, output_positions: well.output_positions || []
+            position, sample_tags: well.sample_tags, output_positions: well.output_positions || [],
+            qc_standard_tag: well.qc_standard_tag || undefined
         })),
         output_wells: _.map(outputWells, (well, position) => ({
             position, condition_application_tags: well.condition_application_tags || [],
@@ -672,7 +692,7 @@ export function ExecutionSetupPage() {
 
     // executions may only start when the declared per-well input values are complete: every
     // placed input well needs a value for every declared input attribute (in one of its traits)
-    const inputPositions = _.keys(inputWells)
+    const inputPositions = _.keys(inputWells).filter((position) => !inputWells[position]?.qc_standard_tag)
     let missingInputValues = 0
     declaredAttributes("INPUT").forEach((attribute_tag) => {
         const attributeTraits = traitsByAttribute[attribute_tag] || []
@@ -788,7 +808,9 @@ export function ExecutionSetupPage() {
     const wellTooltip = (position, well) => {
         const entries = (well.sample_tags || []).map((sample_tag) => `${sampleSubmissions[sample_tag] || "unknown submission"} : ${sample_tag}`)
         const outputs = (well.output_positions || []).join(", ")
+        const qcStandard = _.isArray(qcStandards) ? qcStandards.find((std) => std.tag === well.qc_standard_tag) : null
         const parts = [entries.length > 0 ? `${position} — ${entries.join(", ")}` : null,
+            well.qc_standard_tag ? `${position} — QC run: ${qcStandard ? `${qcStandard.name} (${qcStandard.vendor})` : well.qc_standard_tag}` : null,
             outputs.length > 0 ? `→ ${outputs}` : null]
         return parts.filter((part) => part).join(" ") || null
     }
@@ -1170,19 +1192,41 @@ export function ExecutionSetupPage() {
                         </div>
                         </>}
                     </div>
+                    {!readOnly ? <div className="flex center-items" style={{ gap: "0.5rem", margin: "0.25rem 0", flexWrap: "wrap" }}>
+                        <HTMLSelect
+                            value={inputQcPlaceStandardTag || ""}
+                            onChange={(e) => setInputQcPlaceStandardTag(e.target.value || null)}
+                            options={[
+                                { value: "", label: "Place QC runs..." },
+                                ...(_.isArray(qcStandards) ? qcStandards : []).map((std) => ({
+                                    value: std.tag,
+                                    label: `${std.name} (${std.vendor})${std.prefix ? ` - ${std.prefix}` : ""}`
+                                }))
+                            ]}
+                        />
+                        <span className="font-size--smallest" style={{ color: "#888" }}>
+                            {inputQcPlaceStandardTag
+                                ? "QC placement active: click free input wells to place a QC run (e.g. a digestion QC), click a QC well again to remove it."
+                                : "Select a QC standard to place QC runs on the input plate."}
+                        </span>
+                    </div> : null}
                     <PlateGrid plate={inputPlate} wells={inputWells} selectedWell={selectedInputWell}
                         onWellClick={handleInputWellClick} onWellAltClick={handleClearInputWell}
                         isWellDisabled={inputWellDisabled} onWellDrop={handleInputWellDrop}
                         isWellHighlighted={isInputWellHighlighted}
                         onWellHover={(position) => setHoveredWell(position === null ? null : { side: "input", position })}
                         isWellWarned={(position) => inputDraftPositions.includes(position)}
-                        wellStyle={(position, well) => wellFillStyle(well.sample_tags || [])}
+                        wellStyle={(position, well) => well.qc_standard_tag
+                            ? { border: "2px solid #0f9960", background: "rgba(15, 153, 96, 0.25)" }
+                            : wellFillStyle(well.sample_tags || [])}
                         wellTitle={wellTooltip}
-                        renderWell={(well, position) => well && _.size(well.sample_tags) > 0 ?
+                        renderWell={(well, position) => well && (_.size(well.sample_tags) > 0 || well.qc_standard_tag) ?
                             <span className="flex center-items" style={{ gap: "0.15rem", color: "#ffffff", fontWeight: 600,
                                 textShadow: "0 0 2px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.8)" }}>
                                 <span className="font-size--smallest">{position}</span>
-                                <span style={{ opacity: 0.9 }}>{_.size(well.sample_tags)}</span>
+                                {well.qc_standard_tag ?
+                                    <span className="font-size--smallest" style={{ opacity: 0.95 }}>QC</span> :
+                                    <span style={{ opacity: 0.9 }}>{_.size(well.sample_tags)}</span>}
                                 {(well.output_positions || []).length > 0 ?
                                     <span className="font-size--smallest" style={{ opacity: 0.8 }}>→{(well.output_positions || []).length}</span> : null}
                             </span> : ""} />
