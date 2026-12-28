@@ -2,7 +2,7 @@ import _ from "lodash"
 import { useState, useEffect, useMemo, useCallback } from "react"
 import { useQueries } from "@tanstack/react-query"
 import { useNavigate, useParams, useSearchParams } from "react-router"
-import { Callout, Tag } from "@blueprintjs/core"
+import { Callout, HTMLSelect, Tag } from "@blueprintjs/core"
 import { api } from "@/api"
 import { apiClient } from "@/api/client"
 import { APIAxiosError } from "@/comps/core/base/states/APIError"
@@ -131,6 +131,10 @@ export function ExecutionSetupPage() {
     const [selectedInputWell, setSelectedInputWell] = useState(null)
     const [outputWells, setOutputWells] = useState({})
     const [selectedOutputWell, setSelectedOutputWell] = useState(null)
+    // QC run placement on the output plate: the selected QC standard (null = placement mode off).
+    // Clicking a free output well places a QC run of that standard, clicking a QC well again removes it.
+    const [qcPlaceStandardTag, setQCPlaceStandardTag] = useState(null)
+    const { data: qcStandards } = api.performance.qcStandards.useGetQCStandards({})
     const [responsibleUserTags, setResponsibleUserTags] = useState([])
     const [metricStates, setMetricStates] = useState({
         OUTPUT: { metrics: [] },
@@ -308,7 +312,8 @@ export function ExecutionSetupPage() {
         setInputWells(_.fromPairs((execution.input_wells || []).map((well) =>
             [well.position, { sample_tags: [...(well.sample_tags || [])], output_positions: [...(well.output_positions || [])] }])))
         setOutputWells(_.fromPairs((execution.output_wells || []).map((well) =>
-            [well.position, { condition_application_tags: [...(well.condition_application_tags || [])] }])))
+            [well.position, { condition_application_tags: [...(well.condition_application_tags || [])],
+                             qc_standard_tag: well.qc_standard_tag || null }])))
         setResponsibleUserTags(execution.responsible_user_tag ? [execution.responsible_user_tag] : [])
         const inputMetrics = (execution.input_well_metrics || [])
             .concat(_.flatten((execution.input_wells || []).map((well) => well.metrics || [])))
@@ -354,6 +359,7 @@ export function ExecutionSetupPage() {
     const toggleOutputMapping = (position) => {
         if (readOnly) return false
         if (outputWellDisabled(position)) return false
+        if (outputWells[position]?.qc_standard_tag) return false
         if (selectedInputWell === null) return false
         const inputWell = inputWells[selectedInputWell]
         const mapped = inputWell?.output_positions || []
@@ -372,6 +378,20 @@ export function ExecutionSetupPage() {
     }
 
     const handleOutputWellClick = (position) => {
+        if (!readOnly && qcPlaceStandardTag) {
+            if (outputWellDisabled(position)) return
+            setOutputWells((prev) => {
+                const existing = prev[position]
+                if (existing?.qc_standard_tag) {
+                    // clicking a QC well again removes it (same standard) or replaces the standard
+                    if (existing.qc_standard_tag === qcPlaceStandardTag) return _.omit(prev, position)
+                    return { ...prev, [position]: { ...existing, qc_standard_tag: qcPlaceStandardTag } }
+                }
+                if (existing) return prev // never convert a sample well into a QC well
+                return { ...prev, [position]: { condition_application_tags: [], qc_standard_tag: qcPlaceStandardTag } }
+            })
+            return
+        }
         if (toggleOutputMapping(position)) return
         setSelectedOutputWell(selectedOutputWell === position ? null : position)
     }
@@ -513,7 +533,8 @@ export function ExecutionSetupPage() {
                 position, plate_tag: inputPlateTag, sample_tags: well.sample_tags || [] })),
             output_wells: _.map(outputWells, (well, position) => ({
                 position, plate_tag: outputPlateTag,
-                sample_tags: [...(outputSamples[position] || [])] })),
+                sample_tags: [...(outputSamples[position] || [])],
+                qc_standard_tag: well.qc_standard_tag || undefined })),
         }
     }
 
@@ -537,7 +558,7 @@ export function ExecutionSetupPage() {
             const rowIndex = position.charCodeAt(0) - 65
             const columnIndex = _.toInteger(position.slice(1)) - 1
             if (rowIndex < outputRows && columnIndex < outputColumns && (well.output_positions || []).length === 0
-                && !outputWellDisabled(position)) {
+                && !outputWellDisabled(position) && !outputWells[position]?.qc_standard_tag) {
                 next[position] = { ...well, output_positions: [position] }
                 mapped.push(position)
             }
@@ -571,7 +592,7 @@ export function ExecutionSetupPage() {
         const neededPerWell = Math.max(procedure?.min_output_wells_per_sample || 1, 1)
         const usedOutputs = new Set(_.flatten(_.map(inputWells, (well) => well.output_positions || [])))
         const freeOutputs = positionsInOrder.filter((position) =>
-            !usedOutputs.has(position) && !outputWellDisabled(position))
+            !usedOutputs.has(position) && !outputWellDisabled(position) && !outputWells[position]?.qc_standard_tag)
         const unmappedInputs = _.keys(inputWells)
             .filter((position) => (inputWells[position].output_positions || []).length === 0)
             .sort((a, b) => positionsInOrder.indexOf(a) - positionsInOrder.indexOf(b))
@@ -642,7 +663,8 @@ export function ExecutionSetupPage() {
             position, sample_tags: well.sample_tags, output_positions: well.output_positions || []
         })),
         output_wells: _.map(outputWells, (well, position) => ({
-            position, condition_application_tags: well.condition_application_tags || []
+            position, condition_application_tags: well.condition_application_tags || [],
+            qc_standard_tag: well.qc_standard_tag || undefined
         })),
         output_well_metrics: metricStates.OUTPUT.metrics.map((metric) => ({ ...metric, side: "OUTPUT" })),
         input_well_metrics: metricStates.INPUT.metrics.map((metric) => ({ ...metric, side: "INPUT" })),
@@ -783,7 +805,9 @@ export function ExecutionSetupPage() {
         const entries = _.uniq(outputSampleEntries[position] || []).map((sample_tag) =>
             `${sampleSubmissions[sample_tag] || "unknown submission"} : ${sample_tag}`)
         const cas = (well.condition_application_tags || []).join(", ")
+        const qcStandard = _.isArray(qcStandards) ? qcStandards.find((std) => std.tag === well.qc_standard_tag) : null
         const parts = [entries.length > 0 ? `${position} — ${entries.join(", ")}` : null,
+            well.qc_standard_tag ? `${position} — QC run: ${qcStandard ? `${qcStandard.name} (${qcStandard.vendor})` : well.qc_standard_tag}` : null,
             cas.length > 0 ? `parameters: ${cas}` : null]
         return parts.filter((part) => part).join(" ") || null
     }
@@ -1277,6 +1301,24 @@ export function ExecutionSetupPage() {
                         unless pooling several samples into the same outputs was intended.
                     </Callout> : null}
                 {outputPlate ? <>
+                    {!readOnly ? <div className="flex center-items" style={{ gap: "0.5rem", margin: "0.25rem 0", flexWrap: "wrap" }}>
+                        <HTMLSelect
+                            value={qcPlaceStandardTag || ""}
+                            onChange={(e) => setQCPlaceStandardTag(e.target.value || null)}
+                            options={[
+                                { value: "", label: "Place QC runs..." },
+                                ...(_.isArray(qcStandards) ? qcStandards : []).map((std) => ({
+                                    value: std.tag,
+                                    label: `${std.name} (${std.vendor})${std.prefix ? ` - ${std.prefix}` : ""}`
+                                }))
+                            ]}
+                        />
+                        <span className="font-size--smallest" style={{ color: "#888" }}>
+                            {qcPlaceStandardTag
+                                ? "QC placement active: click free output wells to place a QC run, click a QC well again to remove it."
+                                : "Select a QC standard to place QC runs on the output plate."}
+                        </span>
+                    </div> : null}
                     <PlateGrid plate={outputPlate} wells={outputWells} selectedWell={selectedOutputWell}
                         onWellClick={handleOutputWellClick} onWellAltClick={handleOutputWellRightClick}
                         isWellDisabled={outputWellDisabled}
@@ -1285,13 +1327,17 @@ export function ExecutionSetupPage() {
                         isWellWarned={(position) => outputDraftPositions.includes(position)}
                         paintMode={selectedInputWell !== null}
                         wellTitle={outputWellTooltip}
-                        wellStyle={(position, well) => wellFillStyle(outputSampleEntries[position] || [])}
+                        wellStyle={(position, well) => well.qc_standard_tag
+                            ? { border: "2px solid #0f9960", background: "rgba(15, 153, 96, 0.25)" }
+                            : wellFillStyle(outputSampleEntries[position] || [])}
                         renderWell={(well, position) => well ?
                             <span className="flex center-items" style={{ gap: "0.15rem", color: "#ffffff", fontWeight: 600,
                                 textShadow: "0 0 2px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.8)" }}>
                                 <span className="font-size--smallest">{position}</span>
-                                {(outputSampleEntries[position] || []).length > 0 ?
-                                    <span style={{ opacity: 0.9 }}>{_.size(outputSampleEntries[position])}</span> : null}
+                                {well.qc_standard_tag ?
+                                    <span className="font-size--smallest" style={{ opacity: 0.95 }}>QC</span> :
+                                    (outputSampleEntries[position] || []).length > 0 ?
+                                        <span style={{ opacity: 0.9 }}>{_.size(outputSampleEntries[position])}</span> : null}
                                 <span className="font-size--smallest" style={{ opacity: 0.75 }}>CA{well.condition_application_tags.length}</span>
                             </span> : ""} />
                     <div className="font-size--smallest" style={{ color: "#888", marginTop: "0.25rem" }}>

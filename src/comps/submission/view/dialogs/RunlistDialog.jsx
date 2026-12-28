@@ -1,4 +1,4 @@
-import { Button, Callout, Code, Collapse, Dialog, DialogBody, DialogFooter, Menu, MenuItem, Popover, Switch, Tag } from "@blueprintjs/core";
+import { Button, Callout, Code, Collapse, Dialog, DialogBody, DialogFooter, HTMLSelect, Menu, MenuItem, Popover, Switch, Tag } from "@blueprintjs/core";
 import { useState, useMemo } from "react";
 import { api } from "@/api";
 import _ from "lodash"
@@ -120,6 +120,13 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
     const [createPlateOpen, setCreatePlateOpen] = useState(false)
     const [showFractionation, setShowFractionation] = useState(false)
     const [showPooling, setShowPooling] = useState(false)
+
+    // QC runs: one entry per QC run to include in the runlist (the same standard may be added
+    // multiple times); each QC run occupies one free well and is named
+    // YYYYMMDD_<prefix of the standard>_<index>_<run_tag>
+    const [qcStandardTags, setQCStandardTags] = useState([])
+    const [qcStandardToAdd, setQCStandardToAdd] = useState("")
+    const { data: qcStandards } = api.performance.qcStandards.useGetQCStandards({}, { enabled: isOpen })
 
     // physical plates from the database
     const { data: dbPlates, refetch: refetchPlates } = api.plates.plates.useGetPlates({ enabled: isOpen })
@@ -245,7 +252,7 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
         submission,
         runlistProps.aggregate_on,
         runlistProps.fractionate ? runlistProps.n_fractions : 1
-    )
+    ) + qcStandardTags.length
     
     const allPlatesAssigned = plates.labels.every(label => !!plates.plateTags?.[label])
 
@@ -294,6 +301,8 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
         setRunlistProps(init_runprops)
         setPlates(initPlates)
         setInstrumentCombos([init_instrument_combo()])
+        setQCStandardTags([])
+        setQCStandardToAdd("")
     }
 
     const handleSubmit = () => {
@@ -329,7 +338,8 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
             n_fractions: runlistProps.n_fractions === "" || !runlistProps.fractionate ? undefined : _.toInteger(runlistProps.n_fractions),
             free_plate_positions: freePlatePositions,
             instrument_tags: instrumentCombos.map(c => c.instrument?.tag).filter(tag => !!tag),
-            plate_tags: plates.labels.map(label => plates.plateTags[label])
+            plate_tags: plates.labels.map(label => plates.plateTags[label]),
+            qc_standard_tags: qcStandardTags
         }
         
         submitRunlistProps({ tag: submission.tag, runlist_props })
@@ -479,6 +489,56 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
                         </div>
                     </div>
                     <hr />
+                    <h3>QC runs</h3>
+                    <div className="flex center-items">
+                        <div className="flex flex-column" style={{ minWidth: "min(280px,30vw)" }}>
+                            <div className="flex center-items" style={{ gap: "0.5rem" }}>
+                                <HTMLSelect
+                                    value={qcStandardToAdd}
+                                    onChange={(e) => setQCStandardToAdd(e.target.value)}
+                                    options={[
+                                        { value: "", label: "Select a QC standard..." },
+                                        ...(_.isArray(qcStandards) ? qcStandards : []).map(std => ({
+                                            value: std.tag,
+                                            label: `${std.name} (${std.vendor})${std.prefix ? ` - ${std.prefix}` : ""}`
+                                        }))
+                                    ]}
+                                />
+                                <Button small icon="plus" text="Add QC run"
+                                    disabled={!qcStandardToAdd}
+                                    onClick={() => {
+                                        setQCStandardTags(prev => [...prev, qcStandardToAdd])
+                                        setQCStandardToAdd("")
+                                    }} />
+                            </div>
+                            {qcStandardTags.length > 0 ? (
+                                <div className="flex flex-column margin-top--small" style={{ gap: "0.25rem" }}>
+                                    {qcStandardTags.map((tag, idx) => {
+                                        const std = (_.isArray(qcStandards) ? qcStandards : []).find(s => s.tag === tag)
+                                        return (
+                                            <div key={idx} className="flex center-items" style={{ gap: "0.35rem" }}>
+                                                <Tag minimal intent="primary">
+                                                    {std?.prefix || "QC"} #{idx + 1}{std ? ` - ${std.name}` : ""}
+                                                </Tag>
+                                                <Button small minimal icon="cross" title="Remove QC run"
+                                                    onClick={() => setQCStandardTags(prev => prev.filter((_, i) => i !== idx))} />
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                            ) : null}
+                        </div>
+                        <div style={{ maxWidth: "min(600px,70vw)", marginLeft: "2rem" }}>
+                            <Callout>
+                                <p>Add one or multiple QC runs of different QC standards to the runlist. Each QC run occupies one free well
+                                (selected below) and is placed after the sample runs. The run name follows the pattern
+                                <Code>{` <date:YYYYMMDD>_<prefix of the QC standard>_<index>_<run_tag>`}</Code>, e.g. <Code>20250131_Digest-QC_1_a1b2</Code>.
+                                QC runs are linked to the submission and its QC standards in the database.</p>
+                                <p>Define QC standards in the admin area (Quality Control &rarr; QC Standards).</p>
+                            </Callout>
+                        </div>
+                    </div>
+                    <hr />
                     <h3>Well plate format</h3>
                     <p>The runlist is created for a single or multiple well plates. Here you can define how the runlist should be formatted.</p>
                     <div className="flex center-items">
@@ -524,7 +584,7 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
                     <div className="margin-top--little">
                     <hr />
                     <h3>Well plate design</h3>
-                    <p>In total total of <strong>{getNumberOfSamples(submission, runlistProps.aggregate_on, runlistProps.fractionate ? runlistProps.n_fractions : 1)}</strong> free well plate positions are required. <br/>
+                    <p>In total total of <strong>{wellsNeeded}</strong> free well plate positions are required{ qcStandardTags.length > 0 ? ` (including ${qcStandardTags.length} QC run${qcStandardTags.length > 1 ? "s" : ""})` : ""}. <br/>
                     Current Selection : <strong>{_.sum(_.values(plates.selectedWells).map(selWells => selWells.selected.length))}</strong>.</p>
                     </div>
 
