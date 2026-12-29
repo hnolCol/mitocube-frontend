@@ -135,8 +135,8 @@ export function ExecutionSetupPage() {
     // Clicking a free output well places a QC run of that standard, clicking a QC well again removes it.
     const [qcPlaceStandardTag, setQCPlaceStandardTag] = useState(null)
     const [inputQcPlaceStandardTag, setInputQcPlaceStandardTag] = useState(null)
-    // "place surrounding QCs": the sample-well interval after which an additional QC well is
-    // placed in between, and the per-side result message of the last automatic placement
+    // auto-placed QC wells: the sample-well interval after which a submission gets an additional
+    // QC well, and the per-side result message of the last automatic placement
     const [qcSurroundInterval, setQcSurroundInterval] = useState(20)
     const [qcPlacementMessages, setQcPlacementMessages] = useState({ input: null, output: null })
     const { data: qcStandards } = api.performance.qcStandards.useGetQCStandards({})
@@ -838,17 +838,16 @@ export function ExecutionSetupPage() {
         return parts.filter((part) => part).join(" ") || null
     }
 
-    // "place surrounding QCs": for every submission with placed samples on this side, a QC well
-    // of the selected standard before its first and after its last sample well (in fill order,
-    // the measurement order of the plate), plus one after every qcSurroundInterval-th sample
-    // well in between when the submission has more samples than the interval. Every QC takes
-    // the NEAREST FREE well to its ideal position: begin QCs scan backwards (before the first
-    // sample well), end QCs scan forwards (after the last one) and an intermediate QC scans
-    // forwards only into the gap before the submission's next sample well. Existing sample, QC
-    // and mapped wells are never touched; a QC that finds no free well is skipped. Begins are
-    // placed first, then ends, then intermediates — so scarce free wells go to the begins and
-    // ends first, the same priority as the runlist creator.
-    const handlePlaceSurroundingQCs = (side) => {
+    // auto-place QC wells: for every submission with placed samples on this side, QC wells of
+    // the selected standard are added to the design — 2 per submission (its begin and end QC)
+    // plus one intermediate after every qcSurroundInterval sample wells when the submission has
+    // more sample wells than the interval. All QC wells are CLUSTERED TOGETHER in the last free
+    // wells in fill order (the last row when filling rows first, the last column when filling
+    // columns first) — the same placement as the runlist creator: the surrounding in measurement
+    // order only exists for submission runlists (which may be scrambled), not by plate position.
+    // Existing sample, QC and mapped wells are never touched; when the free wells do not
+    // suffice, the number of placed QC wells is limited to the free wells.
+    const handleAutoPlaceQCWells = (side) => {
         if (readOnly) return
         const standardTag = side === "input" ? inputQcPlaceStandardTag : qcPlaceStandardTag
         if (!_.isString(standardTag)) return
@@ -870,56 +869,35 @@ export function ExecutionSetupPage() {
                 (outputSampleEntries[position] || []).length === 0 && !outputPositionsUsed.includes(position)
         const wellSamples = side === "input" ?
             _.mapValues(inputWells, (well) => well.sample_tags || []) : outputSampleEntries
-        // the fill-order indices of every submission's sample wells (a well holding several
-        // samples of the same submission counts once)
-        const indicesBySubmission = {}
-        positionsInOrder.forEach((position, index) => {
-            _.uniq(wellSamples[position] || []).forEach((sample_tag) => {
-                const submission_tag = sampleSubmissions[sample_tag]
-                if (!_.isString(submission_tag)) return
-                ;(indicesBySubmission[submission_tag] = indicesBySubmission[submission_tag] || []).push(index)
-            })
-        })
-        _.forEach(indicesBySubmission, (indices, submission_tag) => {
-            indicesBySubmission[submission_tag] = [...new Set(indices)].sort((a, b) => a - b)
+        // the number of sample wells of every submission (a well holding several samples of
+        // the same submission counts once)
+        const wellCountBySubmission = {}
+        positionsInOrder.forEach((position) => {
+            _.uniq((wellSamples[position] || []).map((sample_tag) => sampleSubmissions[sample_tag]))
+                .filter((submission_tag) => _.isString(submission_tag))
+                .forEach((submission_tag) => {
+                    wellCountBySubmission[submission_tag] = (wellCountBySubmission[submission_tag] || 0) + 1
+                })
         })
         const interval = Math.max(0, _.toInteger(qcSurroundInterval) || 0)
-        const desired = []
+        // desired QC wells: 2 per submission plus one intermediate after every interval sample
+        // wells when the submission has more sample wells than the interval
+        let desired = 0
+        let nSubmissions = 0
         submissionOrder.forEach((submission_tag) => {
-            const indices = indicesBySubmission[submission_tag] || []
-            if (indices.length === 0) return
-            const first = indices[0]
-            const last = indices[indices.length - 1]
-            desired.push({ kind: "begin", submission_tag, ideal: first - 1, dir: -1, min: 0, max: first - 1 })
-            desired.push({ kind: "end", submission_tag, ideal: last + 1, dir: 1, min: last + 1, max: positionsInOrder.length - 1 })
-            if (interval > 0 && indices.length > interval) {
-                indices.forEach((sampleIndex, j) => {
-                    if ((j + 1) % interval === 0 && (j + 1) < indices.length) {
-                        // between this sample well and the submission's next sample well
-                        desired.push({ kind: "middle", submission_tag, ideal: sampleIndex + 1, dir: 1,
-                            min: sampleIndex + 1, max: indices[j + 1] - 1 })
-                    }
-                })
-            }
+            const n = wellCountBySubmission[submission_tag] || 0
+            if (n === 0) return
+            nSubmissions += 1
+            desired += 2 + (interval > 0 && n > interval ? Math.floor((n - 1) / interval) : 0)
         })
-        const phaseOf = { begin: 0, end: 1, middle: 2 }
-        desired.sort((a, b) => phaseOf[a.kind] - phaseOf[b.kind]) // stable: submission order within a phase
-        const taken = new Set(positionsInOrder.filter((position) => !isFree(position)))
-        const placements = []
-        desired.forEach((qc) => {
-            for (let index = qc.ideal; index >= qc.min && index <= qc.max; index += qc.dir) {
-                const position = positionsInOrder[index]
-                if (!taken.has(position)) {
-                    taken.add(position)
-                    placements.push({ position, kind: qc.kind, submission_tag: qc.submission_tag })
-                    break
-                }
-            }
-        })
+        const freePositions = positionsInOrder.filter((position) => isFree(position))
+        // cluster all QC wells together in the LAST free wells in fill order
+        const nPlace = Math.min(desired, freePositions.length)
+        const placements = freePositions.slice(freePositions.length - nPlace)
         if (side === "input") {
             setInputWells((prev) => {
                 const next = { ...prev }
-                placements.forEach(({ position }) => {
+                placements.forEach((position) => {
                     next[position] = { sample_tags: [], output_positions: [], qc_standard_tag: standardTag }
                 })
                 return next
@@ -927,18 +905,17 @@ export function ExecutionSetupPage() {
         } else {
             setOutputWells((prev) => {
                 const next = { ...prev }
-                placements.forEach(({ position }) => {
+                placements.forEach((position) => {
                     next[position] = { condition_application_tags: [], qc_standard_tag: standardTag }
                 })
                 return next
             })
         }
-        const skipped = desired.length - placements.length
-        setQcPlacementMessages((prev) => ({ ...prev, [side]: desired.length === 0 ?
+        const skipped = desired - placements.length
+        setQcPlacementMessages((prev) => ({ ...prev, [side]: desired === 0 ?
             "No placed samples on this plate yet — place the samples first." :
-            `Placed ${placements.length} of ${desired.length} QC well(s) around the samples of ` +
-            `${_.size(indicesBySubmission)} submission(s)` +
-            `${skipped > 0 ? ` — ${skipped} found no free well near the ideal position` : ""}.` }))
+            `Placed ${placements.length} of ${desired} QC well(s) for ${nSubmissions} submission(s), ` +
+            `clustered in the last free wells${skipped > 0 ? ` — ${skipped} skipped (not enough free wells)` : ""}.` }))
     }
 
     // the three columns share the full width of the parent equally and stretch to its full
@@ -1318,11 +1295,11 @@ export function ExecutionSetupPage() {
                         </span>
                         <input type="number" min={0} className="text-input" style={{ width: "4rem" }}
                             value={qcSurroundInterval}
-                            title="Surrounding QCs: an additional QC well after every N sample wells of a submission (0 = only the begin/end QCs)"
+                            title="Auto-placed QC wells: one additional QC well per submission after every N of its sample wells (0 = only 2 per submission)"
                             onChange={(e) => setQcSurroundInterval(Math.max(0, _.toInteger(e.target.value) || 0))} />
                         <button className="basic-button basic-button--small" disabled={!inputQcPlaceStandardTag}
-                            title="Place a QC well of the selected standard before and after the sample wells of every submission (in fill order), plus one after every N sample wells in between — every QC takes the nearest free well, existing sample/QC/mapped wells stay untouched"
-                            onClick={() => handlePlaceSurroundingQCs("input")}>Place surrounding QCs</button>
+                            title="Add QC wells of the selected standard for every submission with placed samples (2 per submission, plus one after every N sample wells when a submission has more samples than the interval) — all clustered together in the last free wells (last row / last column), existing sample/QC/mapped wells stay untouched"
+                            onClick={() => handleAutoPlaceQCWells("input")}>Auto-place QC wells</button>
                     </div> : null}
                     {qcPlacementMessages.input ?
                         <div className="font-size--smallest" style={{ color: "#c87619" }}>{qcPlacementMessages.input}</div> : null}
@@ -1480,11 +1457,11 @@ export function ExecutionSetupPage() {
                         </span>
                         <input type="number" min={0} className="text-input" style={{ width: "4rem" }}
                             value={qcSurroundInterval}
-                            title="Surrounding QCs: an additional QC well after every N sample wells of a submission (0 = only the begin/end QCs)"
+                            title="Auto-placed QC wells: one additional QC well per submission after every N of its sample wells (0 = only 2 per submission)"
                             onChange={(e) => setQcSurroundInterval(Math.max(0, _.toInteger(e.target.value) || 0))} />
                         <button className="basic-button basic-button--small" disabled={!qcPlaceStandardTag}
-                            title="Place a QC well of the selected standard before and after the sample wells of every submission (in fill order), plus one after every N sample wells in between — every QC takes the nearest free well, existing sample/QC/mapped wells stay untouched"
-                            onClick={() => handlePlaceSurroundingQCs("output")}>Place surrounding QCs</button>
+                            title="Add QC wells of the selected standard for every submission with placed samples (2 per submission, plus one after every N sample wells when a submission has more samples than the interval) — all clustered together in the last free wells (last row / last column), existing sample/QC/mapped wells stay untouched"
+                            onClick={() => handleAutoPlaceQCWells("output")}>Auto-place QC wells</button>
                     </div> : null}
                     {qcPlacementMessages.output ?
                         <div className="font-size--smallest" style={{ color: "#c87619" }}>{qcPlacementMessages.output}</div> : null}
