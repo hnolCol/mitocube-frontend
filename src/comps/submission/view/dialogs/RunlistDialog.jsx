@@ -125,7 +125,10 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
     // around the sample runs in measurement order (beginning, end, and — with qcInterval > 0 and
     // more sample runs than the interval — one after every qcInterval sample runs). Each QC run
     // occupies one free well and is named YYYYMMDD_<prefix of the standard>_<index>_<run_tag>.
-    // The number of QC runs is limited by the free wells (intermediates are dropped first).
+    // On the plate the QC runs are clustered together in the last free wells in fill order (last
+    // row / last column) — the surrounding happens in the runlist measurement order, which may be
+    // scrambled, not by plate position. The number of QC runs is limited by the free wells
+    // (intermediates are dropped first).
     const [qcStandardTags, setQCStandardTags] = useState([])
     const [qcStandardToAdd, setQCStandardToAdd] = useState("")
     const [qcInterval, setQCInterval] = useState(20)
@@ -560,7 +563,10 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
                                 <strong> around the sample runs</strong> — one QC run at the beginning, one at the end and, with an interval &gt; 0,
                                 one after every <em>interval</em> sample runs (if there are more sample runs than the interval).
                                 Each QC run occupies one free well (selected below); if the free wells do not suffice, intermediate
-                                QC runs are dropped first, then the end QC run.</p>
+                                QC runs are dropped first, then the end QC run. On the plate all QC runs are clustered together in
+                                the <strong>last free wells</strong> of the selection (last row when filling rows first, last column
+                                when filling columns first) — the surrounding happens in the runlist measurement order, which may be
+                                scrambled, not by plate position.</p>
                                 <p>The run name follows the pattern
                                 <Code>{` <date:YYYYMMDD>_<prefix of the QC standard>_<index>_<run_tag>`}</Code>, e.g. <Code>20250131_Digest-QC_1_a1b2</Code>.
                                 QC runs are linked to the submission and its QC standards in the database.</p>
@@ -618,6 +624,7 @@ export function RunlistCreatorDialog({ isOpen, submission, onClose }) {
                     Current Selection : <strong>{totalWellsSelected}</strong>.
                     {qcStandardTags.length > 0 ? <>
                         <br/>QC runs: <strong>{qcRunsPlacing} of {qcRunsDesired}</strong> will be placed around the sample runs
+                        in measurement order (clustered in the last free wells on the plate)
                         {qcRunsPlacing < qcRunsDesired ? " (limited by the free wells — select more wells to place all)" : ""}.
                     </> : null}</p>
                     </div>
