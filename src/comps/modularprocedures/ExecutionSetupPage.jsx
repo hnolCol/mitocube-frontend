@@ -139,6 +139,11 @@ export function ExecutionSetupPage() {
     // QC well, and the per-side result message of the last automatic placement
     const [qcSurroundInterval, setQcSurroundInterval] = useState(20)
     const [qcPlacementMessages, setQcPlacementMessages] = useState({ input: null, output: null })
+    // the auto-place rotation per side: the standards cycled across the auto-placed QC wells
+    // (empty = fall back to the click-placement standard of the side) and the per-side value of
+    // the "add standard" select
+    const [autoQcStandardTags, setAutoQcStandardTags] = useState({ input: [], output: [] })
+    const [autoQcStandardToAdd, setAutoQcStandardToAdd] = useState({ input: "", output: "" })
     const { data: qcStandards } = api.performance.qcStandards.useGetQCStandards({})
     const [responsibleUserTags, setResponsibleUserTags] = useState([])
     const [metricStates, setMetricStates] = useState({
@@ -838,10 +843,29 @@ export function ExecutionSetupPage() {
         return parts.filter((part) => part).join(" ") || null
     }
 
-    // auto-place QC wells: for every submission with placed samples on this side, QC wells of
-    // the selected standard are added to the design — 2 per submission (its begin and end QC)
+    // the standards of the auto-place rotation of a side: the list built with the "Add" button,
+    // or — while the list is empty — the click-placement standard of the side
+    const autoStandardTagsOf = (side) => {
+        const list = autoQcStandardTags[side] || []
+        if (list.length > 0) return list
+        const fallback = side === "input" ? inputQcPlaceStandardTag : qcPlaceStandardTag
+        return _.isString(fallback) ? [fallback] : []
+    }
+    const addAutoQcStandard = (side) => {
+        const tag = autoQcStandardToAdd[side]
+        if (!_.isString(tag) || tag.length === 0) return
+        setAutoQcStandardTags((prev) => ({ ...prev,
+            [side]: (prev[side] || []).includes(tag) ? prev[side] : [...(prev[side] || []), tag] }))
+        setAutoQcStandardToAdd((prev) => ({ ...prev, [side]: "" }))
+    }
+    const removeAutoQcStandard = (side, tag) =>
+        setAutoQcStandardTags((prev) => ({ ...prev, [side]: (prev[side] || []).filter((t) => t !== tag) }))
+
+    // auto-place QC wells: for every submission with placed samples on this side, QC wells are
+    // added to the design — 2 per submission (its begin and end QC)
     // plus one intermediate after every qcSurroundInterval sample wells when the submission has
-    // more sample wells than the interval. All QC wells are CLUSTERED TOGETHER in the last free
+    // more sample wells than the interval. The standards of the side's rotation are cycled across
+    // the placed wells in fill order. All QC wells are CLUSTERED TOGETHER in the last free
     // wells in fill order (the last row when filling rows first, the last column when filling
     // columns first) — the same placement as the runlist creator: the surrounding in measurement
     // order only exists for submission runlists (which may be scrambled), not by plate position.
@@ -849,8 +873,8 @@ export function ExecutionSetupPage() {
     // suffice, the number of placed QC wells is limited to the free wells.
     const handleAutoPlaceQCWells = (side) => {
         if (readOnly) return
-        const standardTag = side === "input" ? inputQcPlaceStandardTag : qcPlaceStandardTag
-        if (!_.isString(standardTag)) return
+        const standardTags = autoStandardTagsOf(side)
+        if (standardTags.length === 0) return
         const plate = side === "input" ? inputPlate : outputPlate
         if (!_.isObject(plate)) return
         const rows = plate.rows || 0
@@ -897,25 +921,32 @@ export function ExecutionSetupPage() {
         if (side === "input") {
             setInputWells((prev) => {
                 const next = { ...prev }
-                placements.forEach((position) => {
-                    next[position] = { sample_tags: [], output_positions: [], qc_standard_tag: standardTag }
+                placements.forEach((position, k) => {
+                    next[position] = { sample_tags: [], output_positions: [],
+                        qc_standard_tag: standardTags[k % standardTags.length] }
                 })
                 return next
             })
         } else {
             setOutputWells((prev) => {
                 const next = { ...prev }
-                placements.forEach((position) => {
-                    next[position] = { condition_application_tags: [], qc_standard_tag: standardTag }
+                placements.forEach((position, k) => {
+                    next[position] = { condition_application_tags: [],
+                        qc_standard_tag: standardTags[k % standardTags.length] }
                 })
                 return next
             })
         }
         const skipped = desired - placements.length
+        const rotation = standardTags.length > 1 ? ` (cycling ${standardTags.length} standards: ` +
+            `${standardTags.map((tag) => {
+                const std = _.isArray(qcStandards) ? qcStandards.find((s) => s.tag === tag) : null
+                return std ? (std.prefix || std.name) : tag
+            }).join(", ")})` : ""
         setQcPlacementMessages((prev) => ({ ...prev, [side]: desired === 0 ?
             "No placed samples on this plate yet — place the samples first." :
             `Placed ${placements.length} of ${desired} QC well(s) for ${nSubmissions} submission(s), ` +
-            `clustered in the last free wells${skipped > 0 ? ` — ${skipped} skipped (not enough free wells)` : ""}.` }))
+            `clustered in the last free wells${rotation}${skipped > 0 ? ` — ${skipped} skipped (not enough free wells)` : ""}.` }))
     }
 
     // the three columns share the full width of the parent equally and stretch to its full
@@ -1276,7 +1307,8 @@ export function ExecutionSetupPage() {
                         </div>
                         </>}
                     </div>
-                    {!readOnly ? <div className="flex center-items" style={{ gap: "0.5rem", margin: "0.25rem 0", flexWrap: "wrap" }}>
+                    {!readOnly ? <>
+                    <div className="flex center-items" style={{ gap: "0.5rem", margin: "0.25rem 0", flexWrap: "wrap" }}>
                         <HTMLSelect
                             value={inputQcPlaceStandardTag || ""}
                             onChange={(e) => setInputQcPlaceStandardTag(e.target.value || null)}
@@ -1293,14 +1325,41 @@ export function ExecutionSetupPage() {
                                 ? "QC placement active: click free input wells to place a QC run (e.g. a digestion QC), click a QC well again to remove it."
                                 : "Select a QC standard to place QC runs on the input plate."}
                         </span>
+                    </div>
+                    <div className="flex center-items" style={{ gap: "0.5rem", margin: "0.25rem 0", flexWrap: "wrap" }}>
+                        <HTMLSelect
+                            value={autoQcStandardToAdd.input || ""}
+                            onChange={(e) => setAutoQcStandardToAdd((prev) => ({ ...prev, input: e.target.value }))}
+                            options={[
+                                { value: "", label: "Add standard to rotation..." },
+                                ...(_.isArray(qcStandards) ? qcStandards : []).map((std) => ({
+                                    value: std.tag,
+                                    label: `${std.name} (${std.vendor})${std.prefix ? ` - ${std.prefix}` : ""}`
+                                }))
+                            ]}
+                        />
+                        <button className="basic-button basic-button--small"
+                            disabled={!autoQcStandardToAdd.input || (autoQcStandardTags.input || []).includes(autoQcStandardToAdd.input)}
+                            title="Add the standard to the auto-place rotation (cycled across the placed QC wells)"
+                            onClick={() => addAutoQcStandard("input")}>Add</button>
+                        {(autoQcStandardTags.input || []).map((tag, idx) => {
+                            const std = _.isArray(qcStandards) ? qcStandards.find((s) => s.tag === tag) : null
+                            return <Tag key={tag} minimal style={{ margin: "0.15rem 0.15rem 0 0" }}>
+                                {idx + 1}. {std?.prefix || "QC"}{std ? ` - ${std.name}` : ""}
+                                <button className="basic-button basic-button--small" style={{ marginLeft: "0.3rem", padding: "0 0.3rem" }}
+                                    title="Remove from the auto-place rotation"
+                                    onClick={() => removeAutoQcStandard("input", tag)}>×</button>
+                            </Tag>
+                        })}
                         <input type="number" min={0} className="text-input" style={{ width: "4rem" }}
                             value={qcSurroundInterval}
                             title="Auto-placed QC wells: one additional QC well per submission after every N of its sample wells (0 = only 2 per submission)"
                             onChange={(e) => setQcSurroundInterval(Math.max(0, _.toInteger(e.target.value) || 0))} />
-                        <button className="basic-button basic-button--small" disabled={!inputQcPlaceStandardTag}
-                            title="Add QC wells of the selected standard for every submission with placed samples (2 per submission, plus one after every N sample wells when a submission has more samples than the interval) — all clustered together in the last free wells (last row / last column), existing sample/QC/mapped wells stay untouched"
+                        <button className="basic-button basic-button--small" disabled={autoStandardTagsOf("input").length === 0}
+                            title="Add QC wells for every submission with placed samples (2 per submission, plus one after every N sample wells when a submission has more samples than the interval) — the standards of the rotation list (or the click-placement standard while the list is empty) are cycled across the wells, all clustered together in the last free wells (last row / last column); existing sample/QC/mapped wells stay untouched"
                             onClick={() => handleAutoPlaceQCWells("input")}>Auto-place QC wells</button>
-                    </div> : null}
+                    </div>
+                    </> : null}
                     {qcPlacementMessages.input ?
                         <div className="font-size--smallest" style={{ color: "#c87619" }}>{qcPlacementMessages.input}</div> : null}
                     <PlateGrid plate={inputPlate} wells={inputWells} selectedWell={selectedInputWell}
@@ -1438,7 +1497,8 @@ export function ExecutionSetupPage() {
                         unless pooling several samples into the same outputs was intended.
                     </Callout> : null}
                 {outputPlate ? <>
-                    {!readOnly ? <div className="flex center-items" style={{ gap: "0.5rem", margin: "0.25rem 0", flexWrap: "wrap" }}>
+                    {!readOnly ? <>
+                    <div className="flex center-items" style={{ gap: "0.5rem", margin: "0.25rem 0", flexWrap: "wrap" }}>
                         <HTMLSelect
                             value={qcPlaceStandardTag || ""}
                             onChange={(e) => setQCPlaceStandardTag(e.target.value || null)}
@@ -1455,14 +1515,41 @@ export function ExecutionSetupPage() {
                                 ? "QC placement active: click free output wells to place a QC run, click a QC well again to remove it."
                                 : "Select a QC standard to place QC runs on the output plate."}
                         </span>
+                    </div>
+                    <div className="flex center-items" style={{ gap: "0.5rem", margin: "0.25rem 0", flexWrap: "wrap" }}>
+                        <HTMLSelect
+                            value={autoQcStandardToAdd.output || ""}
+                            onChange={(e) => setAutoQcStandardToAdd((prev) => ({ ...prev, output: e.target.value }))}
+                            options={[
+                                { value: "", label: "Add standard to rotation..." },
+                                ...(_.isArray(qcStandards) ? qcStandards : []).map((std) => ({
+                                    value: std.tag,
+                                    label: `${std.name} (${std.vendor})${std.prefix ? ` - ${std.prefix}` : ""}`
+                                }))
+                            ]}
+                        />
+                        <button className="basic-button basic-button--small"
+                            disabled={!autoQcStandardToAdd.output || (autoQcStandardTags.output || []).includes(autoQcStandardToAdd.output)}
+                            title="Add the standard to the auto-place rotation (cycled across the placed QC wells)"
+                            onClick={() => addAutoQcStandard("output")}>Add</button>
+                        {(autoQcStandardTags.output || []).map((tag, idx) => {
+                            const std = _.isArray(qcStandards) ? qcStandards.find((s) => s.tag === tag) : null
+                            return <Tag key={tag} minimal style={{ margin: "0.15rem 0.15rem 0 0" }}>
+                                {idx + 1}. {std?.prefix || "QC"}{std ? ` - ${std.name}` : ""}
+                                <button className="basic-button basic-button--small" style={{ marginLeft: "0.3rem", padding: "0 0.3rem" }}
+                                    title="Remove from the auto-place rotation"
+                                    onClick={() => removeAutoQcStandard("output", tag)}>×</button>
+                            </Tag>
+                        })}
                         <input type="number" min={0} className="text-input" style={{ width: "4rem" }}
                             value={qcSurroundInterval}
                             title="Auto-placed QC wells: one additional QC well per submission after every N of its sample wells (0 = only 2 per submission)"
                             onChange={(e) => setQcSurroundInterval(Math.max(0, _.toInteger(e.target.value) || 0))} />
-                        <button className="basic-button basic-button--small" disabled={!qcPlaceStandardTag}
-                            title="Add QC wells of the selected standard for every submission with placed samples (2 per submission, plus one after every N sample wells when a submission has more samples than the interval) — all clustered together in the last free wells (last row / last column), existing sample/QC/mapped wells stay untouched"
+                        <button className="basic-button basic-button--small" disabled={autoStandardTagsOf("output").length === 0}
+                            title="Add QC wells for every submission with placed samples (2 per submission, plus one after every N sample wells when a submission has more samples than the interval) — the standards of the rotation list (or the click-placement standard while the list is empty) are cycled across the wells, all clustered together in the last free wells (last row / last column); existing sample/QC/mapped wells stay untouched"
                             onClick={() => handleAutoPlaceQCWells("output")}>Auto-place QC wells</button>
-                    </div> : null}
+                    </div>
+                    </> : null}
                     {qcPlacementMessages.output ?
                         <div className="font-size--smallest" style={{ color: "#c87619" }}>{qcPlacementMessages.output}</div> : null}
                     <PlateGrid plate={outputPlate} wells={outputWells} selectedWell={selectedOutputWell}
