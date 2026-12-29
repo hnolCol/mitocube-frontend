@@ -1,4 +1,4 @@
-import { Alert, Button, Callout, Dialog, DialogBody, DialogFooter, Intent, Tag } from "@blueprintjs/core";
+import { Alert, Button, Callout, Dialog, DialogBody, DialogFooter, HTMLTable, Intent, Tag } from "@blueprintjs/core";
 import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import _ from "lodash";
@@ -279,20 +279,20 @@ export function ModularProceduresExecutionsOverview({ userRole }) {
         api.modularProcedures.execute.useGetModularProcedureExecution(
             { tag: selectedTag }, { enabled: _.isString(selectedTag) })
 
-    return <div className="div--expand padding--medium">
+    return <div className="div--expand padding--medium flex-column--full-height">
         <Alert isOpen={alertProps.isOpen} intent="success" confirmButtonText="OK"
             onClose={() => setAlertProps({ isOpen: false })}>
             <p>{alertProps.message}</p>
         </Alert>
         <div className="flex flex-column margin--medium padding--medium gap--medium-small">
             <div className="flex justify-between center-items">
-                <h3 style={{ margin: 0 }}>Modular Procedure Executions</h3>
+                <h3 className="margin--none">Modular Procedure Executions</h3>
                 <div className="flex center-items" style={{ gap: "0.5rem" }}>
-                    {canChangeState ? <button className="basic-button basic-button--small basic-button--highlighted"
+                    {canChangeState ? <Button icon="plus" intent="primary" small text="New execution"
                         title="Create an empty execution with a backend-generated ID, set up the plate design, save it and start it later"
-                        onClick={() => setNewDraftDialogOpen(true)}>New execution</button> : null}
-                    <button className="basic-button basic-button--small"
-                        onClick={() => navigate("/modular-procedures")}>Back to the board</button>
+                        onClick={() => setNewDraftDialogOpen(true)} /> : null}
+                    <Button small minimal icon="arrow-left" text="Back to the board"
+                        onClick={() => navigate("/modular-procedures")} />
                 </div>
             </div>
             <p className="font-size--small" style={{ color: "#888" }}>
@@ -324,8 +324,8 @@ export function ModularProceduresExecutionsOverview({ userRole }) {
                     {EXECUTION_STATE_TAGS.map((state) => <option key={state} value={state}>{state}</option>)}
                 </select>
                 {searchString.length > 0 || plateFilter.length > 0 || statusFilter.length > 0 || procedureFilter.length > 0 ?
-                    <button className="basic-button basic-button--small"
-                        onClick={() => { setSearchString(""); setPlateFilter(""); setStatusFilter(""); setProcedureFilter("") }}>Clear</button> : null}
+                    <Button small minimal icon="cross" text="Clear"
+                        onClick={() => { setSearchString(""); setPlateFilter(""); setStatusFilter(""); setProcedureFilter("") }} /> : null}
                 <Tag minimal intent="primary">{executions?.length ?? 0} execution(s)</Tag>
             </div>
         </div>
@@ -336,70 +336,61 @@ export function ModularProceduresExecutionsOverview({ userRole }) {
                     <Callout intent="warning" icon="warning-sign">
                         No executions visible{searchString.length > 0 || plateFilter.length > 0 || statusFilter.length > 0 || procedureFilter.length > 0 ? " for these filters — try clearing them. You may not have access to this submission, plate or module." : " yet."}
                     </Callout> :
-                    <table className="font-size--small" style={{ borderCollapse: "collapse", width: "100%" }}>
+                    <HTMLTable striped interactive style={{ width: "100%" }}>
                         <thead>
-                            <tr style={{ textAlign: "left", borderBottom: "2px solid #ccc" }}>
-                                <th className="padding--little">Procedure</th>
-                                <th className="padding--little">Execution</th>
-                                <th className="padding--little">State</th>
-                                <th className="padding--little">Input plate</th>
-                                <th className="padding--little">Output plate</th>
-                                <th className="padding--little">Wells</th>
-                                <th className="padding--little">Responsible</th>
-                                <th className="padding--little">Created</th>
-                                <th className="padding--little">Setup</th>
+                            <tr>
+                                <th>Procedure</th>
+                                <th>Execution</th>
+                                <th>State</th>
+                                <th>Input plate</th>
+                                <th>Output plate</th>
+                                <th>Wells</th>
+                                <th>Responsible</th>
+                                <th>Created</th>
+                                <th>Setup</th>
                             </tr>
                         </thead>
                         <tbody>
                             {executions.map((execution) => <tr key={execution.tag}
                                 onClick={() => setSelectedTag(selectedTag === execution.tag ? null : execution.tag)}
                                 style={{
-                                    borderBottom: "1px solid #eee",
                                     background: selectedTag === execution.tag ? "#e8f4fd" : undefined,
                                     cursor: "pointer"
                                 }}>
-                                <td className="padding--little"><ProcedureTitle procedure_tag={execution.procedure_tag} /></td>
-                                <td className="padding--little">{execution.tag}</td>
-                                <td className="padding--little"><ExecutionStateChip status={execution.status} /></td>
-                                <td className="padding--little">{execution.input_plate_tag}</td>
-                                <td className="padding--little">{execution.output_plate_tag}</td>
-                                <td className="padding--little">{execution.n_input_wells} → {execution.n_output_wells}
+                                <td><ProcedureTitle procedure_tag={execution.procedure_tag} /></td>
+                                <td>{execution.tag}</td>
+                                <td><ExecutionStateChip status={execution.status} /></td>
+                                <td>{execution.input_plate_tag}</td>
+                                <td>{execution.output_plate_tag}</td>
+                                <td>{execution.n_input_wells} → {execution.n_output_wells}
                                     <span title="Distinct submissions placed in the input wells" style={{ color: "#888" }}>
                                         &nbsp;({execution.n_submissions || 0} submission{(execution.n_submissions || 0) !== 1 ? "s" : ""})</span></td>
-                                <td className="padding--little">{_.isString(execution.responsible_user_tag) ?
+                                <td>{_.isString(execution.responsible_user_tag) ?
                                     <UserFullName tag={execution.responsible_user_tag} /> : "–"}</td>
-                                <td className="padding--little">{formatExecutionTime(execution.created_at)}</td>
-                                <td className="padding--little" onClick={(event) => event.stopPropagation()}>
+                                <td>{formatExecutionTime(execution.created_at)}</td>
+                                <td onClick={(event) => event.stopPropagation()}>
                                     {execution.status === "DRAFT" ?
                                         (canChangeState ?
-                                            <div className="flex" style={{ gap: "0.5rem", flexWrap: "nowrap",
-                                                alignItems: "center", whiteSpace: "nowrap" }}>
-                                                <button className="basic-button basic-button--small"
-                                                    style={{ margin: 0, padding: "0.15rem 0.5rem" }}
+                                            <div className="flex center-items gap--tiny" style={{ flexWrap: "nowrap", whiteSpace: "nowrap" }}>
+                                                <Button small minimal icon="edit" text="Edit"
                                                     title="Continue the saved setup: plates, samples, transfer map, values and start"
-                                                    onClick={() => navigate(`/modular-procedures/setup/${execution.tag}`)}>
-                                                    Edit
-                                                </button>
-                                                <button className="basic-button basic-button--small"
-                                                    style={{ margin: 0, padding: "0.15rem 0.5rem" }}
+                                                    onClick={() => navigate(`/modular-procedures/setup/${execution.tag}`)} />
+                                                <Button small minimal icon="trash" intent="danger" text="Delete"
                                                     title="Delete this draft (only drafts can be deleted)"
                                                     onClick={() => deleteDraft({ tag: execution.tag }, {
                                                         onSuccess: () => {
                                                             setSelectedTag(null)
                                                             refetchExecutions()
                                                         }
-                                                    })}>Delete</button>
+                                                    })} />
                                             </div> : null) :
-                                        <button className="basic-button basic-button--small"
-                                            style={{ margin: 0, padding: "0.15rem 0.5rem" }}
+                                        <Button small minimal icon="eye-open" text="Inspect"
                                             title="Inspect the finished design: plates, sample placement, transfer map, parameters and values — read-only"
-                                            onClick={() => navigate(`/modular-procedures/setup/${execution.tag}`)}>
-                                            Inspect
-                                        </button>}
+                                            onClick={() => navigate(`/modular-procedures/setup/${execution.tag}`)} />}
                                 </td>
                             </tr>)}
                         </tbody>
-                    </table>}
+                    </HTMLTable>}
             </div>}
         {selectedIsError ? <div className="padding--medium"><APIAxiosError error={selectedError} /></div> : null}
         {newDraftDialogOpen ? <Dialog isOpen={newDraftDialogOpen}
