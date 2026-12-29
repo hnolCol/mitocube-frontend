@@ -102,6 +102,7 @@ import { Impressum } from "./comps/core/documents/Impressum";
 import { PlatesAdmin } from "./comps/admin/plates/PlatesAdmin";
 import { ModularProceduresAdmin } from "./comps/admin/modularprocedures/ModularProceduresAdmin";
 import { StatesAdmin } from "./comps/admin/states/StatesAdmin";
+import { QCStandardsAdmin } from "./comps/admin/qc/QCStandardsAdmin";
 import { ModularProcedureBoard } from "./comps/modularprocedures/ModularProcedureBoard";
 import { ModularProceduresExecutionsOverview } from "./comps/modularprocedures/ModularProceduresExecutionsOverview";
 import { ExecutionSetupPage } from "./comps/modularprocedures/ExecutionSetupPage";
@@ -491,6 +492,7 @@ function App() {
               <Route path="/admin/modular-procedures" element={<ModularProceduresAdmin userRole={authenticationStatus.role} />} />
               <Route path="/admin/reports" element={<AdminReports {...{ authenticationStatus }} />} />
               <Route path="/admin/states" element={<StatesAdmin userRole={authenticationStatus.role} />} />
+              <Route path="/admin/qc/standards" element={<QCStandardsAdmin userRole={authenticationStatus.role} />} />
           </Route>
 
           <Route
